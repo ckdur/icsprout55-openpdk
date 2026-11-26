@@ -175,6 +175,10 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
   - Via array spacing (`V1_S_2`..`V4_S_2`, `CT_S_1a`): `hacking/svrf2klayout/cutspacing2lef.py` writes them into the
     tech LEFs as cut layer `SPACING s ADJACENTCUTS 3 WITHIN d` (also re-run after `itf2lef.py`); pdngen honours it
     (4 x 4 arrays at 0.13) but ignores the VIARULE GENERATE pitch.
+  - Dense line-end spacing (`MET1_S_5`, `M2_S_5`..`M5_S_5`) as `SPACING W ENDOFLINE W WITHIN 0 PARALLELEDGE W
+    WITHIN W` and the different-net via spacing (`V1_S_3`..`V4_S_3`, `SPACING 0.13` + `SPACING 0.11 SAMENET`):
+    `hacking/spacing2lef.py`, run last (after `cutspacing2lef.py`). Without them OpenROAD routed `MET1_S_5` /
+    `M2_S_5` / `V1_S_3` (generated libraries); pin access of the vendor libraries is unchanged by them.
   - `rule_decks/` holds the earlier hand translation; it is no longer included by the decks.
 - `testing/` — regression: `wrap_lib.py`/`lvs_wrap.py` place a whole library under a top cell `ALL` (DRC: abutted,
   alternately mirrored rows like a placed design, FILLER4 at the row ends and a filler row below / above; LVS: grid +
@@ -219,12 +223,14 @@ Open work is tracked in the SymbioticEDA Plane tracker (bugs.ckdur.dev, workspac
   `OpenROAD.IRDropReport` then fails with `PSM-0069` and `KLayout.Render` writes a zero-height image.
   `demo_counter` sets both lengths to 1 um and completes (2026-11-13, Netgen and KLayout LVS clean).
 - RCX: Cbest / Cworst ITF corners are not generated (no STA corner uses them).
-- Generated libraries `ics55t9` / `ics55t7` (stdcell-gen 9dcd1cd, 2026-11-18): pin access in the generator, 32 /
-  53 cells still excluded for it (164 / 138 before); TAPCELL fills its implants (`PP_S_1` between stacked taps),
-  the LEF has the VIA1 cuts as OBS (`V1_W_1`), tables from 0.5 fF / 12 ps with the loads scaled by drive
-  strength. `demo_counter` (2026-11-18) completes with both: route DRC, LVS, antenna, power grid, slew / cap 0;
-  KLayout DRC only `CHIPEDGE_EN_1` plus `MET1_S_5` at a router VIA1 on `DEL005` (ics55t9, STDCE-38) and
-  `M2_S_5` (ics55t7, tech LEF). Open: those, no latches in the liberty. See `stdcell_gen/README.md`.
+- Generated libraries `ics55t9` / `ics55t7` (stdcell-gen 17c3ab1, 2026-11-27, handoff in
+  stdcell-gen `docs/ics55_pdk_feedback_2026-11-26.md`): LEF synced with the GDS (`lef_sync.py`), 31 / 44 cells laid
+  out again, pin access exclusions 32 / 53 -> 0 / 6 (ics55t7: AO221D4 AO222D4 DFCSNQD1 IIND4D2 IND4D4 MAOI222D4; no
+  usable set+reset flip-flop in ics55t7) plus AOI31D2 / XOR3D2, OA31D1, AOI21D2 (router fails at them in a bigger design), Calibre
+  LVS of every cell clean, no `DECAP_CELLS` (the ics55t7 DCAP* short to routed MET1, like the vendor 9-track ones). `demo_counter` (run tags
+  `fix3_ics55t9` / `fix3_ics55t7`): KLayout and Calibre DRC only `CHIPEDGE_EN_1`. Open: latches not in the liberty
+  (lctime), hold constraints of the flip-flops grow ~0.47 x data slew (hold repair does not converge on a
+  100-flip-flop design), liberty is pre-layout (no parasitics). See `stdcell_gen/README.md`.
 - `demo_chip` with OpenROAD 26Q4: the detailed routing crash (pad MET5 pins), the unconnected VDD pad and
   `PSM-0025` are fixed (`io_lef_openpdk.py`, `pad_supply_terminals.tcl`; PDN checked alone: both nets connected,
   no unconnected shapes). Full run 2026-11-15 (`runs/debug_ics`): route DRC 0, power grid 0, OpenROAD and KLayout
@@ -250,7 +256,7 @@ Open work is tracked in the SymbioticEDA Plane tracker (bugs.ckdur.dev, workspac
   not substitute `ICS55.TapEndcapInsertion` only gets the row end `FILLER1`, and the cells in its top / bottom
   rows report `NP_EN_3` / `PP_EN_3`; 9-track: not checked). OpenROAD `tapcell` inserts no taps in rows shorter
   than `FP_TAPCELL_DIST` (15 µm), so tiny dies need absolute sizing.
-- No decap insertion for the 9-track libraries (`DECAP_CELLS` empty). OpenROAD fill insertion runs after detailed
+- No decap insertion for the 9-track libraries and `ics55t7` (`DECAP_CELLS` empty). OpenROAD fill insertion runs after detailed
   routing and is not routing aware, and the `FILLCAP*` / `GFILL*` cells have their internal nodes on MET1, so they
   short to whatever MET1 the router already put in the gap. The plain `FILL*` cells have no devices and no MET1
   outside the rails. The same hazard exists for `FILLCAP4H7R` in the 7-track libraries, it just does not trigger on

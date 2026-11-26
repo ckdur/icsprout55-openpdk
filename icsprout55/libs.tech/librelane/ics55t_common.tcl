@@ -25,7 +25,8 @@ set ::env(PLACE_SITE) "obssite"
 # --- Excluded cells -----------------------------------------------------------------
 # Physical cells, the bus holder, and the latches / clock gates (not characterized, so
 # not in the liberty either), plus the cells with a signal pin the detailed router cannot
-# reach (hacking/pin_access_scan.tcl: 32 in ics55t9, 53 in ics55t7).
+# reach (hacking/pin_access_scan.tcl: none in ics55t9, 6 in ics55t7 since the 2026-11-26 fixes;
+# ics55t7 then has no set+reset flip-flop, DFCSNQD1 is one of them).
 set ::env(SYNTH_EXCLUDED_CELL_FILE) "$scl_tech_dir/synth_exclude.cells"
 set ::env(PNR_EXCLUDED_CELL_FILE) "$scl_tech_dir/synth_exclude.cells"
 
@@ -49,11 +50,12 @@ set ::env(SYNTH_TIELO_CELL) "TIEL/zn"
 
 # --- Fill / decap / diode -----------------------------------------------------------
 set ::env(FILL_CELLS) [list "FILL1" "FILL2" "FILL4" "FILL8" "FILL16" "FILL32" "FILL64"]
-if { $tracks == 7 } {
-    set ::env(DECAP_CELLS) [list "DCAP" "DCAP4" "DCAP8" "DCAP16" "DCAP64"]
-} else {
-    set ::env(DECAP_CELLS) [list]
-}
+# No decaps: OpenROAD inserts DECAP_CELLS after detailed routing without looking at the routing,
+# and the DCAP* cells of ics55t7 have MET1 inside the cell, so they short to the router's MET1 in
+# the gaps they fill (a 3500-cell test design, 2026-11-27: 177 MET1_S_1 / MET1_A_2 / MET1_W_1 / MET1_S_5 markers,
+# all in DCAP / DCAP4 / DCAP64, and 31 Netgen LVS errors). Same reason as for the vendor 9-track
+# libraries.
+set ::env(DECAP_CELLS) [list]
 # Antenna diode: its liberty cell (junction capacitance) is in the delivered liberty and the
 # per pin antenna areas in the delivered cell LEF (stdcell-gen lef_antenna.py, the same
 # areas as Magic's LEF writer)

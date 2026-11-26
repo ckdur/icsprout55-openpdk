@@ -50,37 +50,10 @@ LNSNQD2
 LNSNQD4
 TAPCELL
 # Signal pins the OpenROAD detailed router has no access point for (DRT-0073), found by
-# hacking/pin_access_scan.tcl on stdcell-gen 9dcd1cd (32 cells, 2026-11-18; 164 / 138 before the
-# pin access of the generator)
-AN3D4
-AN4D4
-AO211D4
-AO21D4
-AOI211D2
-AOI211XD1
-AOI221D2
-AOI221XD4
-AOI222D2
-AOI222XD4
-CKND2
-CKNXD2
-DFKCND1
-DFND1
-DFSNQD1
-IIND4D2
-LHSNQD2
-LHSNQD4
-LNSNQD4
-MAOI222D1
-MUX2ND4
-MUX4ND1
-MUX4ND2
-NR4D2
-OA21D4
-OA221D4
-OA222D0
-OA22D4
-OAI221D0
-OAI222D4
-OAI33D4
-OR4D8
+# hacking/pin_access_scan.tcl with the tech LEF spacing rules of hacking/spacing2lef.py on stdcell-gen
+# 9dcd1cd + the pin access search of 2026-11-26 (stdcell-gen docs/ics55_pdk_feedback_2026-11-26.md):
+# 0 cells (32 on 9dcd1cd counting the latches; the latches that fail it are in the list above anyway)
+# Reachable in the pin access scan, but the detailed router of a real design leaves a short on it
+# (a3 is a 0.10 x 0.62 MET1 pin boxed in by the MET2 of a1 and a2; mix test design 2026-11-27, MET1
+# short of a3 to VDD / zn in two runs); no setting of the generator search frees it
+AOI31D2

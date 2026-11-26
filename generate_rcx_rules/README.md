@@ -61,6 +61,11 @@ B=../icsprout55-pdk/prtech/techLEF/N551P6M_ecos.lef
 python3 itf2lef.py $B ${ITF}_TYP.itf     25  $LT/N551P6M_ecos.lef
 python3 itf2lef.py $B ${ITF}_RCworst.itf 125 $LT/N551P6M_ecos_max.lef
 python3 itf2lef.py $B ${ITF}_RCbest.itf  -40 $LT/N551P6M_ecos_min.lef
+# then the rules added on top (each re-runnable, in place): antenna and via array spacing
+# (hacking/svrf2klayout/ant2lef.py, cutspacing2lef.py, see its README), and last (it replaces the
+# plain cut SPACING that cutspacing2lef.py looks for) the dense line-end spacing MET1_S_5 /
+# M2_S_5..M5_S_5 and the different-net via spacing V1_S_3..V4_S_3
+python3 ../hacking/spacing2lef.py $LT/N551P6M_ecos.lef $LT/N551P6M_ecos_max.lef $LT/N551P6M_ecos_min.lef
 ```
 
 ## Method

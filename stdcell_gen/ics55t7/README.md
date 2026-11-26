@@ -1,6 +1,6 @@
 # ics55t7 standard cell library
 
-Made by stdcell-gen (9dcd1cd) on 2026-11-18: `make -f Makefile.ics55t7 deliverable`.
+Made by stdcell-gen (17c3ab1) on 2026-11-27: `make -f Makefile.ics55t7 deliverable`.
 
 | | |
 |---|---|
