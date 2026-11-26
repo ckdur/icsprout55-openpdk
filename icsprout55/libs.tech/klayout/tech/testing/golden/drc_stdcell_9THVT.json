@@ -1,8 +1,8 @@
 {
  "ACT_D_1_min": {
-  "count": 88,
+  "count": 1,
   "cells": {
-   "zall_zjcx55_basic_9t_c60_hvt": 88
+   "zall_zjcx55_basic_9t_c60_hvt": 1
   }
  },
  "ACT_D_4_min": {
@@ -1426,33 +1426,33 @@
   }
  },
  "M2_D_1_min": {
-  "count": 88,
+  "count": 1,
   "cells": {
-   "zall_zjcx55_basic_9t_c60_hvt": 88
+   "zall_zjcx55_basic_9t_c60_hvt": 1
   }
  },
  "M3_D_1_min": {
-  "count": 88,
+  "count": 1,
   "cells": {
-   "zall_zjcx55_basic_9t_c60_hvt": 88
+   "zall_zjcx55_basic_9t_c60_hvt": 1
   }
  },
  "M4_D_1_min": {
-  "count": 88,
+  "count": 1,
   "cells": {
-   "zall_zjcx55_basic_9t_c60_hvt": 88
+   "zall_zjcx55_basic_9t_c60_hvt": 1
   }
  },
  "M5_D_1_min": {
-  "count": 88,
+  "count": 1,
   "cells": {
-   "zall_zjcx55_basic_9t_c60_hvt": 88
+   "zall_zjcx55_basic_9t_c60_hvt": 1
   }
  },
  "MET1_D_1_min": {
-  "count": 88,
+  "count": 1,
   "cells": {
-   "zall_zjcx55_basic_9t_c60_hvt": 88
+   "zall_zjcx55_basic_9t_c60_hvt": 1
   }
  },
  "NVT3_A_1": {
@@ -2190,15 +2190,15 @@
   }
  },
  "PO_D_2_min": {
-  "count": 88,
+  "count": 1,
   "cells": {
-   "zall_zjcx55_basic_9t_c60_hvt": 88
+   "zall_zjcx55_basic_9t_c60_hvt": 1
   }
  },
  "T4M2_D_1_min": {
-  "count": 88,
+  "count": 1,
   "cells": {
-   "zall_zjcx55_basic_9t_c60_hvt": 88
+   "zall_zjcx55_basic_9t_c60_hvt": 1
   }
  }
 }

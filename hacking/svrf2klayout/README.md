@@ -161,7 +161,8 @@ DRC
   does not) and KLayout is identical; 91 more agree with Calibre on every tile; 0 disagree.
   All 368 rules that fire on that layout match Calibre.
 * Real layouts (`tests/results/drc_real_layout_diffs.txt`): H7CR library 49 of 60 firing rules match,
-  IO library 68 of 71. The others differ by a few markers (mostly 45-degree geometry).
+  IO library 68 of 71. The others differ by a few markers (mostly 45-degree geometry). That file
+  predates the runtime fixes of 2026-11-26 below; the current state is in the testing README.
 * Known approximations: DENSITY windows (BACKUP/GRADIENT), `DRAWN ACUTE/OFFGRID` (not supported),
   projection enclosure against diagonal edges, WITH WIDTH on non-orthogonal shapes.
 * Seal ring (`ics55_sealring.py`, 300 x 300 um test die): identical to Calibre on all 712 rules,
@@ -177,6 +178,33 @@ DRC
     straight and 45 degree edges).
   - `WITH EDGE`: coincident edge parts extended 1 dbu into the polygon instead of the edge centres,
     whose quarter points on 45 degree edges rounded off the polygon (`exp_srck3`).
+
+* Runtime fixes of 2026-11-26, settled with Calibre micro tests (`~/claude-fill/verify_efc7dfd/{ctfix,disc}`)
+  and checked per flagged shape / covered area on the H7CR_M2 and IO wrappers:
+  - `CONNECT l0 l1 .. ln BY v`: a via joins l0 and lk only where it overlaps both and then carries
+    their net; a via on one layer only (or on lk and lm without l0) is a net of its own (CT_S_2,
+    V1_S_3: contacts on M1 or poly only were taken as connected). The via layer is split into its
+    joining parts and the floating rest, which take its place in the connectivity.
+  - CONNECTED / NOT CONNECTED REGION: the edge pair polygons between the same two polygons are
+    merged (one Calibre polygon per corner pair, CT_S_2 231 -> 155 vs Calibre 158).
+  - ENC: pairs with a layer2 edge shielded by other layer2 edges (the next thin polygon behind a
+    coincident edge, the far side of a slot) are dropped, a skewed pair at a jog is kept
+    (RV_EN_1_2 / RV_EN_3_4 on the IO filler cells; NP_EN_3 / PP_EN_3).
+  - ENC ... OPPOSITE against a non-orthogonal layer2 edge: measured along the normal of the layer1
+    edge (CT_EN_4a_4b_4c missed contacts at 45 degree M1).
+  - RECTANGLE ENC: a GOOD value without OPPOSITE is measured euclidean (corners count), with OPPOSITE
+    in projection; a layer2 edge that only touches the rectangle in a point is no enclosure of 0
+    (V1_EN_2a_2b_2c missed 7 vias at M1 notches).
+  - DENSITY GRADIENT: neighbours are the next window of the same row / column only (not diagonal,
+    not an overlapping BACKUP window); density output windows are merged like Calibre's.
+  - Two-layer corner edge output (`INT a [b] < d ABUT==90 INTERSECTING ONLY`): only the piece of
+    length d at the own corner (MET1_S_5 false markers). EXT single layer: corner pairs through
+    the interior of the polygon are dropped (PO_S_1). REGION output keeps point-touching regions
+    apart (PO_S_2).
+  - Follow-up: the CONNECTED REGION merge also joins pieces that only share an edge, not a single
+    point (PO_S_14 / PO_S_15 lost part of a real violation, also before these fixes); EXT edge
+    output drops pairs whose shortest connection crosses the first edge's own polygon (MET1_S_4
+    false markers).
 
 LVS
 * Per-cell runs (tap + cell + tap) of all 784 H7CR cells: same verdict as Calibre on 777

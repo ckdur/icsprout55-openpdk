@@ -102,10 +102,10 @@ or waived.
 
 | Testcase | Markers | Rules | Largest contributors |
 |----------|---------|-------|----------------------|
-| `drc_stdcell_H7C{R,H,L}` | 52720 | 35 | LU_S_2_NTAP 14250, CT_EN_4a_4b_4c 13660, LU_S_2_PTAP 13548, CT_S_4 3752, MET1_S_4 1862, MET1_W_2 1145, NW1_R_1 909, MET1_S_5 906, MET1_A_1 487, PO_EX_1 394 |
-| `drc_stdcell_H7CR_M2`    | 53383 | 38 | as above plus V1_EN_2a_2b_2c 553, ... |
-| `drc_stdcell_9T{S,H,L}VT` | 24854 / 24855 / 24855 | 13 | LU_S_2_NTAP 12611, LU_S_2_PTAP 10820, NW1_R_1 717, density minima |
-| `drc_io`                 | 3685 | 56 | SAB_S_5 720, SAB_S_6 422, CT_EN_4d 408, SAB_R_1 398, SAB_S_4 360, PO_S_11 268, POLYres_S_2 222 |
+| `drc_stdcell_H7C{R,H,L}` | 52760 | 34 | LU_S_2_NTAP 14250, CT_EN_4a_4b_4c 13856, LU_S_2_PTAP 13548, CT_S_4 3752, MET1_S_4 1879, MET1_W_2 1145, NW1_R_1 909, MET1_S_5 888, MET1_A_1 487, PO_EX_1 394 |
+| `drc_stdcell_H7CR_M2`    | 53418 | 37 | as above plus V1_EN_2a_2b_2c 560, ... |
+| `drc_stdcell_9T{S,H,L}VT` | 24158 / 24159 / 24159 | 13 / 14 / 14 | LU_S_2_NTAP 12611, LU_S_2_PTAP 10820, NW1_R_1 717, density minima |
+| `drc_io`                 | 9496 | 54 | CT_S_1a 5832, SAB_S_5 720, SAB_S_6 422, CT_EN_4d 408, SAB_R_1 398, SAB_S_4 360, PO_S_11 268, POLYres_S_2 222 |
 
 What is behind them:
 
@@ -143,14 +143,15 @@ What is behind them:
   plus the 0.005/0.01um spacer cells `P65_1233_FILLER0005` / `FILLER001`, whose
   layers are only complete when abutted to the pads.
 
-Agreement with Calibre 2012.2 (details in `hacking/svrf2klayout/README.md` and
-`hacking/svrf2klayout/tests/results/`): on the H7CR library 49 of the 60 firing
-rules have identical markers and on the IO library 68 of 71; the others differ
-by a few markers. Known ones in the goldens: `PO_S_1` (3 markers on SDFFSQX1/2/3
-that Calibre does not report: two corners of the same PO polygon measured
-through its interior), `CT_EN_4a_4b_4c`, `PO_S_14`, `PO_S_15`, `PO_S_2`,
-`MET1_S_4`, `MET1_S_5`, `LU_S_2_PTAP` (std cells) and `RV_EN_1_2`, `RV_EN_3_4`,
-`T4M2_D_3` (IO). The 9-track libraries were not run through Calibre.
+Agreement with Calibre 2012.2 (2026-11-27, flat runs of both tools): on the H7CR, H7CH,
+H7CL, H7CR_M2 and IO wrappers every one of the 712 rules matches in the sense that each
+marker of one tool overlaps a marker of the other. That does not prove identical shapes,
+and a few counts differ on the 7-track wrappers (KLayout / Calibre): `CT_S_2` 155 / 158
+(Calibre splits three 45 degree corner regions in two), `MET1_S_4` 1879 / 1877 (small
+slivers at 45 degree vertices, about 0.006 um2 beyond Calibre's markers) and
+`CT_EN_4a_4b_4c` 13856 / 13855. The goldens are deep mode runs; deep mode reports some
+markers in cell coordinates and was compared with flat on H7CR_M2 only. The 9-track
+goldens were only compared with Calibre for one density rule on the 9TSVT library.
 
 Six rules (NW1_W_1, NW1_S_1, ACT_S_1, PO_A_1, MET1_A_1, Mn_A_1) were relaxed
 in an earlier hand-written deck to let the 7-track cells pass. They are at the
