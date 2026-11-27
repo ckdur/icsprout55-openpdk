@@ -58,7 +58,9 @@ stdcell_gen/
 - **Fillers / ends**: `FILL1 FILL2 FILL4 FILL8 FILL16 FILL32 FILL64` (site multiples). No endcap cells:
   close the rows with fillers. `FILL1` alone has a MET1 minimum-area marker that disappears when
   abutted. Decaps: `DCAP DCAP4 DCAP8 DCAP16 DCAP64` (ics55t7 only); not used as LibreLane
-  `DECAP_CELLS`: inserted after routing, their internal MET1 shorts to the routed MET1.
+  `DECAP_CELLS` (inserted after routing, their internal MET1 shorts to the routed MET1) but as
+  `ICS55_DECAP_CELLS` of the routing aware step `ICS55.FillInsertion` (PDK LibreLane plugin, substitute
+  `OpenROAD.FillInsertion`; 3221 decaps, 82 % of the filled area, DRC / LVS clean on a 3500 cell test design).
 - **Ties**: `TIEH/z`, `TIEL/zn`. **Antenna diode**: `ANTENNA/i`, in the liberty (junction
   capacitance 0.315 fF). Every signal pin of the LEF has `ANTENNAGATEAREA` / `ANTENNADIFFAREA`
   (extracted from the layout, the same areas as Magic's LEF writer).
