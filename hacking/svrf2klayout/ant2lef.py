@@ -107,14 +107,19 @@ def rewrite(lef, rs):
         if t[:1] == ['LAYER'] and len(t) == 2:
             layer = t[1]
             has_thick = False
-        if layer and t and (t[0].startswith('ANTENNA') or (t[0] == '#' and 'antenna' in ln)):
+        # the base LEF's own antenna rules and their comments (upstream has them since ICS55 v2,
+        # without the OXIDE2 limits) are replaced by the ones of the runset
+        if layer and t and (t[0].startswith('ANTENNA') or
+                            (t[0].startswith('#') and ('antenna' in ln or 'OXIDE' in ln))):
             continue
         if layer and t and t[0] == 'THICKNESS':
-            has_thick = True
+            thick = layer_lines(by_layer[layer])[1] if layer in by_layer else None
+            if thick:
+                continue  # the side wall rules need the thickness of the runset, written below
         if layer and t[:1] == ['END'] and t[1:2] == [layer]:
             if layer in by_layer:
                 lines, thick = layer_lines(by_layer[layer])
-                if thick and not has_thick:
+                if thick:
                     out.append('  THICKNESS %g ;   # antenna side wall thickness of the Calibre runset' % thick)
                 out.append('  # antenna rules of the Calibre antenna runset (hacking/svrf2klayout/ant2lef.py)')
                 out += lines

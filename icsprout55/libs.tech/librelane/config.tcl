@@ -5,11 +5,11 @@ set ::env(DEF_UNITS_PER_MICRON) 1000
 
 # Standard cell library default (also settable via --scl/STD_CELL_LIBRARY)
 if { ![info exist ::env(STD_CELL_LIBRARY)] } {
-    set ::env(STD_CELL_LIBRARY) "ics55_LLSC_H7CR"
+    set ::env(STD_CELL_LIBRARY) "ICsprout55_9TSVT_basic"
 }
 
 if { ![info exist ::env(PAD_CELL_LIBRARY)] } {
-	set ::env(PAD_CELL_LIBRARY) "ICsprout_55LLULP1233_IO_251013"
+	set ::env(PAD_CELL_LIBRARY) "IC055L_GPIO3P3V_CDG"
 }
 
 # Power/ground pins
@@ -130,13 +130,14 @@ set ::env(SCL_POWER_PINS) [list "VDD"]
 set ::env(SCL_GROUND_PINS) [list "VSS"]
 
 # --- Views ------------------------------------------------------------------
-# Two standard cell families live in this PDK and they ship different view
+# The standard cell families of this PDK ship different view
 # sets, so the cell LEF / GDS pair (and the liberty file names below) are
 # picked per library. The technology LEF above is the same for both.
 #
-#   ics55_LLSC_H7C{R,H,L}  7-track public libraries (icsprout55-pdk submodule)
-#   ICsprout55_9T{S,H,L}VT_basic  9-track private libraries, installed from
-#                          ICsprout_55LLULP1225_STD_0818 by install.sh
+#   ICsprout55_9T{S,H,L}VT_basic  9-track vendor libraries (ICS55 v2, icsprout55-pdk
+#                          submodule), the default
+#   ics55_LLSC_H7C{R,H,L}  7-track vendor libraries (ICS55 v1), experimental, only
+#                          installed by "INSTALL_V1=1 install.sh"
 #   ics55t9 / ics55t7      generated libraries (stdcell-gen), installed from
 #                          stdcell_gen/<lib> by install.sh
 #
@@ -151,7 +152,7 @@ if { [regexp {^ics55t[79]$} $::env(STD_CELL_LIBRARY)] } {
     set scl_lib_ss "$scl_dir/liberty/$::env(STD_CELL_LIBRARY)_ss_1p08v_125c.lib"
     set scl_lib_ff "$scl_dir/liberty/$::env(STD_CELL_LIBRARY)_ff_1p32v_m40c.lib"
 } elseif { [regexp {^ICsprout55_9T[A-Z]+_basic$} $::env(STD_CELL_LIBRARY)] } {
-    # The private libraries have a single cell LEF / GDS pair with the signal
+    # A single cell LEF / GDS pair with the signal
     # pins on MET1, so there is no _ecos / _M2 split to worry about here.
     set scl_lef "$scl_dir/lef/$::env(STD_CELL_LIBRARY).lef"
     set scl_gds "$scl_dir/gds/$::env(STD_CELL_LIBRARY).gds"
@@ -209,12 +210,19 @@ if { [info exists scl_fill_views] } {
     set ::env(CELL_CDLS) [list "$scl_dir/cdl/$::env(STD_CELL_LIBRARY).cdl" "$fill_cdl"]
 }
 
-# The _openpdk LEF is the vendor _ecos one with the pad terminals moved to RDL
-set ::env(PAD_LEFS) "$io_dir/lef/ICSIOA_N55_3P3_1P6M1TM_openpdk.lef"
-set ::env(PAD_GDS) "$io_dir/gds/ICSIOA_N55_3P3_1P6M1TM.gds"
-set ::env(PAD_VERILOG_MODELS) "$io_dir/verilog/icsIOA_N55_3P3.v"
-set ::env(PAD_SPICE_MODELS) "$io_dir/spice/ICSIOA_N55_3P3_lvs.spice"
-set ::env(PAD_CDLS) "$io_dir/cdl/ICSIOA_N55_3P3.cdl"
+# IO cells and their separate bond pad cells (IC055L_GPIO3P3V_CDG/config.tcl)
+set ::env(PAD_LEFS) [list \
+    "$io_dir/lef/IC055L_GPIO3P3V_CDG_6M.lef" \
+    "$io_dir/lef/IC055L_PAD_1P6M_5IM_T4M2.lef" \
+]
+set ::env(PAD_GDS) [list \
+    "$io_dir/gds/IC055L_GPIO3P3V_CDG_6M_0901.gds" \
+    "$io_dir/gds/IC055L_PAD_1P6M_5IM_T4M2.gds" \
+]
+# with the supply pins of the LEF (hacking/io_verilog.py, install.sh)
+set ::env(PAD_VERILOG_MODELS) "$io_dir/verilog/IC055L_GPIO3P3V_CDG_openpdk.v"
+set ::env(PAD_SPICE_MODELS) "$io_dir/spice/IC055L_GPIO3P3V_CDG_lvs.spice"
+set ::env(PAD_CDLS) "$io_dir/cdl/IC055L_GPIO3P3V_CDG.cdl"
 
 # --- Timing libraries (tech.yml: sta.libs) ------------------------------------
 # Exactly one entry must match DEFAULT_CORNER (nom_tt_025C_1v20). The RC corner
@@ -223,21 +231,21 @@ set ::env(PAD_CDLS) "$io_dir/cdl/ICSIOA_N55_3P3.cdl"
 set ::env(LIB) [dict create]
 dict set ::env(LIB) "*_tt_025C_1v20" "\
     $scl_lib_tt\
-    $io_dir/liberty/ICSIOA_N55_3P3_tt_1p2_3p3_25c.lib\
+    $io_dir/liberty/ic055l_gpio3p3v_cdg_tt_v1p20_v3p30_25c_nldm.lib\
 "
 dict set ::env(LIB) "*_ss_125C_1v08" "\
     $scl_lib_ss\
-    $io_dir/liberty/ICSIOA_N55_3P3_ss_1p08_2p97_125c.lib\
+    $io_dir/liberty/ic055l_gpio3p3v_cdg_ss_v1p08_v2p97_125c_nldm.lib\
 "
 dict set ::env(LIB) "*_ff_n40C_1v32" "\
     $scl_lib_ff\
-    $io_dir/liberty/ICSIOA_N55_3P3_ff_1p32_3p63_m40c.lib\
+    $io_dir/liberty/ic055l_gpio3p3v_cdg_ff_v1p32_v3p63_m40c_nldm.lib\
 "
 
 # --- Excluded cells ------------------------------------------------------------
 # Defaults (no exclusions). /dev/null satisfies the required-Path check and reads empty.
-# The 7-track standard cell configs (ics55_LLSC_H7C_common.tcl) point them to their
-# exclude lists; the 9-track libraries have no exclusions.
+# The 7-track and generated standard cell configs point them to their exclude lists; the
+# vendor 9-track libraries have no exclusions.
 set ::env(SYNTH_EXCLUDED_CELL_FILE) "/dev/null"
 set ::env(PNR_EXCLUDED_CELL_FILE) "/dev/null"
 

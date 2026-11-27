@@ -8,8 +8,8 @@ ngspice demos using the decrypted ICsprout55 HSPICE models in
 | `mos_iv.sp`  | Id-Vds curves and Idsat of 1.2V LVT NMOS/PMOS (W=1u, L=min)    |
 | `inv_vtc.sp` | Inverter transfer curve, switching threshold and peak gain    |
 | `ringosc.sp` | 11-stage ring oscillator: period, frequency, stage delay      |
-| `stdcell_ringosc.sp` | Same ring built from `INVX1H7H` standard cells        |
-| `stdcell_dff.sp` | `DFFQX1H7H` capture check and clock-to-Q delay            |
+| `stdcell_ringosc.sp` | Same ring built from `INVX1_9THVT` standard cells     |
+| `stdcell_dff.sp` | `DFFQX1_9THVT` capture check and clock-to-Q delay         |
 
 Run everything with `./run.sh` (needs ngspice >= 42). CSV waveforms and logs
 are written to `out/`.

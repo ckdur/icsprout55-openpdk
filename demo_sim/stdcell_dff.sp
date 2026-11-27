@@ -1,15 +1,16 @@
-* DFFQX1H7H standard cell: capture check and clock-to-Q delay
+* DFFQX1_9THVT standard cell: capture check and clock-to-Q delay
 .include 'models.inc'
-.include '../icsprout55/libs.ref/ics55_LLSC_H7CH/spice/ics55_LLSC_H7CH.spice'
+.include '../icsprout55/libs.ref/ICsprout55_9THVT_basic/spice/ICsprout55_9THVT_basic.spice'
 
 Vdd vdd 0 1.2
 * 1 GHz clock, D toggles every 2 clock cycles, launched mid-period
 Vck ck 0 pulse(0 1.2 0.5n 20p 20p 480p 1n)
 Vd  d  0 pulse(0 1.2 0.2n 20p 20p 1.98n 4n)
 
-Xff ck d q vdd 0 DFFQX1H7H
+* pins: CK D Q VDD VSS VNW VPW
+Xff ck d q vdd 0 vdd 0 DFFQX1_9THVT
 * Load the output with a fanout-of-4 inverter
-Xld q vdd 0 qb INVX4H7H
+Xld q vdd 0 qb vdd 0 INVX4_9THVT
 
 .control
 tran 1p 8n

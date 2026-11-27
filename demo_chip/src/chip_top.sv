@@ -26,8 +26,7 @@ module chip_top #(
     inout wire VDD,
     inout wire VSS,
     `endif
-    inout  wire clk_XI_PAD,
-    //inout  wire clk_XO_PAD,
+    inout  wire clk_PAD,
     inout  wire rst_n_PAD,
 `ifdef ANALOG_COMPATIBLE
     inout  wire [NUM_ANALOG_PADS-1:0] analog_PAD,
@@ -48,46 +47,61 @@ module chip_top #(
     wire [NUM_ANALOG_PADS-1:0] analog_PADRES;
 `endif
 
+    // Pads of IC055L_GPIO3P3V_CDG. Supplies of the ring: VDD / VSS core, VDDD / VSSD IO, and
+    // POC, the power-on control signal that the one PVDDPOC pad drives along the ring (the
+    // cells connect it by abutment).
+`ifdef USE_POWER_PINS
+    wire POC;
+`endif
+
     // Power/ground pad instances
     generate
+    // exactly one PVDDPOC per pad ring: further IO supply pads are PVDD2, in a loop of their own
     for (genvar i=0; i<NUM_IOVDD_PADS; i++) begin : iovdd_pads
         (* keep *)
-        P65_1233_VDDIO3 iovdd_pad  (
+        PVDDPOC iovdd_pad (
             `ifdef USE_POWER_PINS
-            .VDDIO  (IOVDD)
+            .VDD    (VDD),
+            .VSS    (VSS),
+            .VDDD   (IOVDD),
+            .VSSD   (IOVSS),
+            .POC    (POC)
             `endif
         );
     end
     for (genvar i=0; i<NUM_IOVSS_PADS; i++) begin : iovss_pads
         (* keep *)
-        P65_1233_VSSIO3 iovss_pad  (
+        PVSS2 iovss_pad (
             `ifdef USE_POWER_PINS
-            .VDDIO  (IOVDD),
-            .VSSIO  (IOVSS),
             .VDD    (VDD),
-            .VSS    (VSS)
+            .VSS    (VSS),
+            .VDDD   (IOVDD),
+            .VSSD   (IOVSS),
+            .POC    (POC)
             `endif
         );
     end
     for (genvar i=0; i<NUM_VDD_PADS; i++) begin : vdd_pads
         (* keep *)
-        P65_1233_VDD3 vdd_pad  (
+        PVDD1 vdd_pad (
             `ifdef USE_POWER_PINS
-            .VDDIO  (IOVDD),
-            .VSSIO  (IOVSS),
             .VDD    (VDD),
-            .VSS    (VSS)
+            .VSS    (VSS),
+            .VDDD   (IOVDD),
+            .VSSD   (IOVSS),
+            .POC    (POC)
             `endif
         );
     end
     for (genvar i=0; i<NUM_VSS_PADS; i++) begin : vss_pads
         (* keep *)
-        P65_1233_VSS3 vss_pad  (
+        PVSS1 vss_pad (
             `ifdef USE_POWER_PINS
-            .VDDIO  (IOVDD),
-            .VSSIO  (IOVSS),
             .VDD    (VDD),
-            .VSS    (VSS)
+            .VSS    (VSS),
+            .VDDD   (IOVDD),
+            .VSSD   (IOVSS),
+            .POC    (POC)
             `endif
         );
     end
@@ -95,118 +109,107 @@ module chip_top #(
 
     // Signal IO pad instances
 
-    // Clock crystal oscillator
-    P65_1233_PWE clk_pad (
-        `ifdef USE_POWER_PINS
-        .VDDIO  (IOVDD),
-        .VSSIO  (IOVSS),
-        .VDD    (VDD),
-        .VSS    (VSS),
-        `endif
-        .E      (1'b1),
-        .XC     (clk_PAD2CORE),
-        .XIN    (clk_XI_PAD),
-        .XOUT   ()  // clk_XO_PAD
-    );
-    
-    // Normal input
-    wire rst_n_A_unused;
-    P65_1233_PBMUX rst_n_pad (
-        `ifdef USE_POWER_PINS
-        .VDDIO  (IOVDD),
-        .VSSIO  (IOVSS),
-        .VDD    (VDD),
-        .VSS    (VSS),
-        `endif
-        .C      (rst_n_PAD2CORE),
-        .A      (rst_n_A_unused),
-        .PAD    (rst_n_PAD),
-        .IE     (1'b1),
-        .CS     (1'b0),
-        .I      (1'b0),
-        .OE     (1'b0),
-        .OD     (1'b0),
-        .PU     (1'b0),
-        .PD     (1'b0),
-        .DS0    (1'b0),
-        .DS1    (1'b0)
-    );
-
-    wire [NUM_INPUT_PADS-1:0] input_A_unused;
-    generate
-    for (genvar i=0; i<NUM_INPUT_PADS; i++) begin : inputs
-        P65_1233_PBMUX input_pad (
+    // Clock input (the oscillator cell is POSCX)
+    PDISDU clk_pad (
             `ifdef USE_POWER_PINS
-            .VDDIO  (IOVDD),
-            .VSSIO  (IOVSS),
             .VDD    (VDD),
             .VSS    (VSS),
+            .VDDD   (IOVDD),
+            .VSSD   (IOVSS),
+            .POC    (POC),
             `endif
-            .C      (input_PAD2CORE[i]),
-            .A      (input_A_unused[i]),
-            .PAD    (input_PAD[i]),
+            .PAD    (clk_PAD),
+            .C      (clk_PAD2CORE),
             .IE     (1'b1),
-            .CS     (1'b0),
-            .I      (1'b0),
-            .OE     (1'b0),
-            .OD     (1'b0),
             .PU     (1'b0),
             .PD     (1'b0),
-            .DS0    (1'b0),
-            .DS1    (1'b0)
+            .ST     (1'b0)
+        );
+
+    // Reset input
+    PDISDU rst_n_pad (
+            `ifdef USE_POWER_PINS
+            .VDD    (VDD),
+            .VSS    (VSS),
+            .VDDD   (IOVDD),
+            .VSSD   (IOVSS),
+            .POC    (POC),
+            `endif
+            .PAD    (rst_n_PAD),
+            .C      (rst_n_PAD2CORE),
+            .IE     (1'b1),
+            .PU     (1'b0),
+            .PD     (1'b0),
+            .ST     (1'b0)
+        );
+
+    generate
+    for (genvar i=0; i<NUM_INPUT_PADS; i++) begin : inputs
+        PDISDU input_pad (
+            `ifdef USE_POWER_PINS
+            .VDD    (VDD),
+            .VSS    (VSS),
+            .VDDD   (IOVDD),
+            .VSSD   (IOVSS),
+            .POC    (POC),
+            `endif
+            .PAD    (input_PAD[i]),
+            .C      (input_PAD2CORE[i]),
+            .IE     (1'b1),
+            .PU     (1'b0),
+            .PD     (1'b0),
+            .ST     (1'b0)
         );
     end
     endgenerate
 
-    wire [NUM_OUTPUT_PADS-1:0] output_A_unused;
     wire [NUM_OUTPUT_PADS-1:0] output_C_unused;
     generate
     for (genvar i=0; i<NUM_OUTPUT_PADS; i++) begin : outputs
-        P65_1233_PBMUX output_pad (
+        PDBSDU output_pad (
             `ifdef USE_POWER_PINS
-            .VDDIO  (IOVDD),
-            .VSSIO  (IOVSS),
             .VDD    (VDD),
             .VSS    (VSS),
+            .VDDD   (IOVDD),
+            .VSSD   (IOVSS),
+            .POC    (POC),
             `endif
-            .C      (output_C_unused[i]),
-            .A      (output_A_unused[i]),
             .PAD    (output_PAD[i]),
-            .IE     (1'b0),
-            .CS     (1'b0),
-            .I      (output_CORE2PAD[i]),
+            .A      (output_CORE2PAD[i]),    // core to pad
             .OE     (1'b1),
-            .OD     (1'b0), // TODO: Activate open-drain?
+            .C      (output_C_unused[i]),     // pad to core, gated by IE
+            .IE     (1'b0),
             .PU     (1'b0),
             .PD     (1'b0),
-            .DS0    (1'b0), // TODO: In output mode, what should be the DS?
-            .DS1    (1'b0)
+            .S0     (1'b0),    // drive strength
+            .S1     (1'b0),
+            .S2     (1'b0),
+            .ST     (1'b0)     // Schmitt trigger
         );
     end
     endgenerate
 
-    wire [NUM_BIDIR_PADS-1:0] bidir_A_unused;
     generate
     for (genvar i=0; i<NUM_BIDIR_PADS; i++) begin : bidirs
-        P65_1233_PBMUX bidir_pad (
+        PDBSDU bidir_pad (
             `ifdef USE_POWER_PINS
-            .VDDIO  (IOVDD),
-            .VSSIO  (IOVSS),
             .VDD    (VDD),
             .VSS    (VSS),
+            .VDDD   (IOVDD),
+            .VSSD   (IOVSS),
+            .POC    (POC),
             `endif
-            .C      (bidir_PAD2CORE[i]),
-            .A      (bidir_A_unused[i]),
             .PAD    (bidir_PAD[i]),
-            .IE     (!bidir_CORE2PAD_OE[i]),
-            .CS     (1'b0),
-            .I      (bidir_CORE2PAD[i]),
+            .A      (bidir_CORE2PAD[i]),    // core to pad
             .OE     (bidir_CORE2PAD_OE[i]),
-            .OD     (1'b0), // TODO: Activate open-drain?
+            .C      (bidir_PAD2CORE[i]),     // pad to core, gated by IE
+            .IE     (!bidir_CORE2PAD_OE[i]),
             .PU     (1'b0),
             .PD     (1'b0),
-            .DS0    (1'b0), // TODO: In output mode, what should be the DS?
-            .DS1    (1'b0)
+            .S0     (1'b0),    // drive strength
+            .S1     (1'b0),
+            .S2     (1'b0),
+            .ST     (1'b0)     // Schmitt trigger
         );
     end
     endgenerate
@@ -215,15 +218,12 @@ module chip_top #(
     generate
     for (genvar i=0; i<NUM_ANALOG_PADS; i++) begin : analogs
         (* keep *)
-        // NOTE: Can be also P65_1233_PAR_5
-        P65_1233_PAR analog_pad (
+        PANA2 analog_pad (
             `ifdef USE_POWER_PINS
-            .VDDA   (IOVDD), // TODO: This is wrong
-            .VSSA   (IOVSS),
-            .VDD    (VDD),
+            .AVDDD  (IOVDD), // TODO: analog supplies of their own (PVDDANA2 / PVSSANA2)
+            .AVSSD  (IOVSS),
             .VSS    (VSS),
             `endif
-            .A      (analog_PADRES[i]),
             .PAD    (analog_PAD[i])
         );
     end

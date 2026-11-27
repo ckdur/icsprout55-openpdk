@@ -1,4 +1,4 @@
-# Resistances from ICsprout_55LLULP_StarRC_1P6M_5Ic_V1p1_RCbest at -40 C (generate_rcx_rules/itf2lef.py, base N551P6M_ecos.lef)
+# Resistances from ICsprout_55LLULP_1P6M_5lc_V1p1_RCbest at -40 C (generate_rcx_rules/itf2lef.py, base N551P6M_ecos.lef)
 # Copyright 2025 ICsprout Integrated Circuit Co., Ltd.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -43,6 +43,23 @@ END NP
 LAYER PP
   TYPE MASTERSLICE ;
 END PP
+
+# Threshold implant layers referenced by the LVT/HVT standard-cell LEF OBS.
+LAYER NVT1
+  TYPE MASTERSLICE ;
+END NVT1
+
+LAYER PVT1
+  TYPE MASTERSLICE ;
+END PVT1
+
+LAYER NVT3
+  TYPE MASTERSLICE ;
+END NVT3
+
+LAYER PVT3
+  TYPE MASTERSLICE ;
+END PVT3
 
 LAYER NW1
   TYPE MASTERSLICE ;
@@ -753,9 +770,9 @@ END T4M2_MET5
 VIARULE RDL_T4M2 GENERATE DEFAULT
   LAYER T4M2 ;
     ENCLOSURE 1.5 1.5 ;
-  LAYER RV ;
-    ENCLOSURE 1.5 1.5 ;
   LAYER RDL ;
+    ENCLOSURE 1.5 1.5 ;
+  LAYER RV ;
     RECT -1.5 -1.5 1.5 1.5 ;
     SPACING 6 BY 6 ;
 END RDL_T4M2

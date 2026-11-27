@@ -82,7 +82,57 @@ def _num(v):
     return float(v)
 
 
+# names of the upstream .tech layers / vias -> the ITF ones used by the generators
+_TECH_NAMES = {"MET1": "M1", "MET2": "M2", "MET3": "M3", "MET4": "M4", "MET5": "M5", "T4M2": "TM",
+               "VIA1": "V1", "VIA2": "V2", "VIA3": "V3", "VIA4": "V4", "T4V2": "TV"}
+_TECH_BLOCK = re.compile(r"^(dielectric|metal|via)\s+(\S+)\s*\{(.*?)^\}", re.M | re.S)
+
+
+def read_tech(path):
+    """The corner technology files of upstream icsprout55-pdk (techfile/ICsprout55_<corner>.tech):
+    the same cross-section as the ITF without the front end conductors and contacts. Every block
+    names the one below it (``above``); a metal sits on that one and does not raise the stack."""
+    text = open(path, encoding="latin-1").read().replace("\r", "")
+    name = re.search(r"^#\s*technology\s*:\s*(\S+)", text, re.M)
+    scale = re.search(r"^HALF_NODE_SCALE_FACTOR\s+(\S+)", text, re.M)
+    blocks = [(k, n, dict(l.split(None, 1) for l in b.split("\n") if len(l.split()) > 1))
+              for k, n, b in _TECH_BLOCK.findall(text)]
+    layered = {n: (k, p) for k, n, p in blocks if k != "via"}
+    temps = {float(p["Tnom"]) for k, p in layered.values() if k == "metal"}
+    if len(temps) != 1:
+        raise ValueError("metals with different Tnom: %s" % temps)
+    st = Stack(technology=name.group(1) if name else "?", temperature=temps.pop(),
+               half_node=float(scale.group(1)) if scale else 1.0)
+
+    def base(n):
+        """Height of the bottom of block n."""
+        below = layered[n][1].get("above")
+        if below is None:
+            return 0.0
+        k, p = layered[below]
+        return base(below) + (float(p["thickness"]) if k == "dielectric" else 0.0)
+
+    for n, (kind, p) in sorted(layered.items(), key=lambda it: base(it[0])):
+        z = round(base(n), 6)
+        if kind == "metal":
+            m = _TECH_NAMES.get(n, n)
+            st.conductors[m] = Conductor(
+                name=m, zb=z, t=float(p["THICKNESS"]), wmin=float(p.get("MINWIDTH", 0)),
+                smin=float(p.get("MINSPACE", 0)), rpsq=float(p.get("Resistance", 0)),
+                crt1=float(p.get("Coeff_RT1", 0)), crt2=float(p.get("Coeff_RT2", 0)))
+        elif float(p["thickness"]) > 0:
+            st.dielectrics.append(Dielectric(n, z, round(z + float(p["thickness"]), 6), float(p["constant"])))
+    for kind, n, p in blocks:
+        if kind == "via":
+            v = _TECH_NAMES.get(n, n)
+            lo, up = (_TECH_NAMES.get(p[k], p[k]) for k in ("LowerLayer", "UpperLayer"))
+            st.vias[v] = Via(v, lo, up, float(p["Resistance"]), float(p.get("Area", 0)))
+    return st
+
+
 def read_itf(path):
+    if str(path).endswith(".tech"):
+        return read_tech(path)
     text = open(path, encoding="latin-1").read().replace("\r", "")
     text = re.sub(r"\$.*", "", text)  # ITF comments
     head = dict(_KV.findall(text.split("DIELECTRIC", 1)[0]))

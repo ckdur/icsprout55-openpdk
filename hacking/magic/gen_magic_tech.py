@@ -856,6 +856,11 @@ def generate(drc=None):
     # ---------------------------------------------------------------- lef
     o('lef')
     o('  masterslice poly POLY')
+    # implant layers in the OBS of the 9-track cell LEFs (and declared by the tech LEF of ICS55 v2):
+    # without these LEF read fails ("Don't know how to parse layer"), which is fatal in LibreLane
+    for mt, lef in (('nimp', 'NP'), ('pimp', 'PP'), ('nvt1', 'NVT1'), ('pvt1', 'PVT1'),
+                    ('nvt3', 'NVT3'), ('pvt3', 'PVT3')):
+        o('  masterslice %s %s' % (mt, lef))
     for mt in METALS:
         o('  routing %s %s' % (mt[0], mt[6]))
         o('  obs obs%s %s' % (mt[0], mt[6]))

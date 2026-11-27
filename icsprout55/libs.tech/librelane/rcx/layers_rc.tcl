@@ -1,4 +1,4 @@
-# ICsprout_55LLULP_StarRC_1P6M_5Ic_V1p1_TYP, 25 C: generate_rcx_rules/itf2rcx.py --tcl
+# ICsprout_55LLULP_1P6M_5lc_V1p1_TYP, 25 C: generate_rcx_rules/itf2rcx.py --tcl
 # min width line, neighbours at 2x min spacing, mean of empty / dense surroundings
 dict set ::env(LAYERS_RC) "nom_*" MET1 res 0.00124667
 dict set ::env(LAYERS_RC) "nom_*" MET1 cap 0.000143059
@@ -20,7 +20,7 @@ dict set ::env(VIAS_R) "nom_*" VIA3 res 0.002
 dict set ::env(VIAS_R) "nom_*" VIA4 res 0.002
 dict set ::env(VIAS_R) "nom_*" T4V2 res 0.00025
 dict set ::env(VIAS_R) "nom_*" RV res 8e-05
-# ICsprout_55LLULP_StarRC_1P6M_5Ic_V1p1_RCworst, 125 C: generate_rcx_rules/itf2rcx.py --tcl
+# ICsprout_55LLULP_1P6M_5lc_V1p1_RCworst, 125 C: generate_rcx_rules/itf2rcx.py --tcl
 # min width line, neighbours at 2x min spacing, mean of empty / dense surroundings
 dict set ::env(LAYERS_RC) "max_*" MET1 res 0.00219178
 dict set ::env(LAYERS_RC) "max_*" MET1 cap 0.000138842
@@ -42,7 +42,7 @@ dict set ::env(VIAS_R) "max_*" VIA3 res 0.0022
 dict set ::env(VIAS_R) "max_*" VIA4 res 0.0022
 dict set ::env(VIAS_R) "max_*" T4V2 res 0.000275
 dict set ::env(VIAS_R) "max_*" RV res 8.8e-05
-# ICsprout_55LLULP_StarRC_1P6M_5Ic_V1p1_RCbest, -40 C: generate_rcx_rules/itf2rcx.py --tcl
+# ICsprout_55LLULP_1P6M_5lc_V1p1_RCbest, -40 C: generate_rcx_rules/itf2rcx.py --tcl
 # min width line, neighbours at 2x min spacing, mean of empty / dense surroundings
 dict set ::env(LAYERS_RC) "min_*" MET1 res 0.000751612
 dict set ::env(LAYERS_RC) "min_*" MET1 cap 0.000148028

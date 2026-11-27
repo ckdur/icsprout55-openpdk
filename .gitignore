@@ -22,3 +22,6 @@ hacking/__pycache__
 generate_rcx_rules/__pycache__
 generate_rcx_rules/solutions/*.cache
 __pycache__/
+
+# downloads and the ICS55 v1 checkout of install.sh
+/.cache/

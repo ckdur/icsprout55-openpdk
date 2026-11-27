@@ -118,8 +118,8 @@ GND_NETS:
 - VSS
 
 # Clock
-CLOCK_PORT: clk_XI_PAD
-CLOCK_NET: clk_pad/XC
+CLOCK_PORT: clk_PAD
+CLOCK_NET: clk_pad/C
 
 CLOCK_PERIOD: 20
 
@@ -202,6 +202,6 @@ PDN_MACRO_CONNECTIONS:
 # Custom PDN config to connect macros
 PDN_CFG: dir::pdn_cfg.tcl
 
-# Ignore some stuff
+# Pads with outputs the design leaves open
 IGNORE_DISCONNECTED_MODULES:
-- P65_1233_PWE
+- PDBSDU
