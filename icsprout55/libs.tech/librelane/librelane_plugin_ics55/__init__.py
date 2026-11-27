@@ -53,16 +53,42 @@ view (the Magic extraction) is not replaced by the KLayout netlist.
   meta:
     substituting_steps:
       OpenROAD.TapEndcapInsertion: ICS55.TapEndcapInsertion
+
+  ICS55.FillInsertion  OpenROAD.FillInsertion with routing aware decaps.
+                    OpenROAD filler_placement runs after detailed routing and
+                    does not look at the routing, so decaps with internal MET1
+                    short to the routed MET1 in the gaps. This step places
+                    ICS55_DECAP_CELLS (and DECAP_CELLS, if a design sets it)
+                    widest first only where none of the decap's MET1 comes within
+                    ICS55_DECAP_MET1_MARGIN of routed MET1 (wires, vias, patches,
+                    PDN vias), checks the result with the detailed router's DRC
+                    engine (drt::check_drc), removes every decap at a new marker
+                    and retries narrower ones there until a round adds nothing,
+                    then fills the rest with FILL_CELLS. The PDK keeps
+                    DECAP_CELLS empty, so the upstream step never inserts decaps.
+                    Optional per library: ICS55_DECAP_EDGE_KEEPOUT (row above /
+                    below must hold fillers only across the given x range, for
+                    decaps whose layout is not clean against any vertical
+                    neighbour) and ICS55_DECAP_DENSITY_LAYERS (no decap where it
+                    would bring a window of the row area below the AA / PO
+                    density minimum, layer areas per cell from CELL_GDS).
+                    Metrics: design__instance__count__decap,
+                    design__instance__area__decap / __filler (um^2).
+
+  meta:
+    substituting_steps:
+      OpenROAD.FillInsertion: ICS55.FillInsertion
 """
 
 import os
+from decimal import Decimal
 from typing import List, Optional
 
 from librelane.config import Variable
 from librelane.state import DesignFormat
 from librelane.steps import Step
 from librelane.steps.klayout import LVS as KLayoutLVS
-from librelane.steps.openroad import TapEndcapInsertion
+from librelane.steps.openroad import FillInsertion, TapEndcapInsertion
 
 
 @Step.factory.register()
@@ -111,3 +137,131 @@ class ICS55TapEndcapInsertion(TapEndcapInsertion):
         if self.config["ENDCAP_HORIZONTAL_CELLS"]:
             return os.path.join(os.path.dirname(__file__), "scripts", "tapcell_boundary.tcl")
         return super().get_script_path()
+
+
+@Step.factory.register()
+class ICS55FillInsertion(FillInsertion):
+    """
+    Routing aware decap insertion, then the filler cells.
+
+    The decaps (ICS55_DECAP_CELLS, plus DECAP_CELLS if set) go into the free
+    row sites widest first, skipping positions where the decap's MET1 would come
+    within ICS55_DECAP_MET1_MARGIN of routed MET1, where an edge keep-out is not
+    free or where a density window would drop below its minimum; the detailed
+    router's DRC engine (drt::check_drc) then checks the routed design, every
+    decap touching a new marker is removed and its position offered to the
+    narrower decaps in the next round, until a round adds nothing. FILL_CELLS
+    fill the rest (as OpenROAD.FillInsertion).
+    """
+
+    id = "ICS55.FillInsertion"
+    name = "Routing Aware Decap + Fill Insertion (ICS55)"
+
+    config_vars = FillInsertion.config_vars + [
+        Variable(
+            "ICS55_DECAP_CELLS",
+            Optional[List[str]],
+            "Decap cells (wildcards allowed) placed by the routing aware decap "
+            "insertion of ICS55.FillInsertion. Kept apart from DECAP_CELLS, which "
+            "OpenROAD.FillInsertion places without looking at the routing.",
+            pdk=True,
+        ),
+        Variable(
+            "ICS55_DECAP_MET1_MARGIN",
+            Decimal,
+            "Minimum distance between a decap's MET1 (obstruction and supply pin "
+            "shapes apart from the rail) and routed MET1 of another net, checked "
+            "before the router's DRC engine. 0.15 um is the largest MET1 spacing "
+            "of the Calibre deck below 1.5 um wide metal (MET1_S_2), which the "
+            "tech LEF does not carry.",
+            default=Decimal("0.15"),
+            units="µm",
+        ),
+        Variable(
+            "ICS55_DECAP_EDGE_KEEPOUT",
+            Optional[List[str]],
+            "Row-to-row keep-outs of decaps whose layout reaches too close to the "
+            "top / bottom cell edge for an arbitrary neighbour: entries 'MASTER:"
+            "top|bottom:X1:X2' (um, unmirrored master coordinates). Across that "
+            "edge the x range X1..X2 of the neighbouring row must hold no cell "
+            "other than fillers (cells with only rail shapes); it is then reserved "
+            "for the fillers. 'MASTER:left|right:D': within D of that side the "
+            "same row may only hold fillers or decaps.",
+            pdk=True,
+        ),
+        Variable(
+            "ICS55_DECAP_DENSITY_LAYERS",
+            Optional[List[str]],
+            "Density aware decap insertion: entries 'LAYER/DATATYPE:MIN' (GDS layer, "
+            "minimum density of the row area per window). A decap is refused where it "
+            "would bring a window below MIN + ICS55_DECAP_DENSITY_MARGIN, counting the "
+            "free sites as filled with the densest FILL_CELLS cell that fits (for "
+            "libraries whose fillers carry AA / PO, the 7-track FILLDENS). The layer "
+            "areas per cell come from CELL_GDS (KLayout). Unset: no density check.",
+            pdk=True,
+        ),
+        Variable(
+            "ICS55_DECAP_DENSITY_WINDOW",
+            Decimal,
+            "Window size of the density aware decap insertion.",
+            default=Decimal("100"),
+            units="µm",
+        ),
+        Variable(
+            "ICS55_DECAP_DENSITY_STEP",
+            Decimal,
+            "Window step of the density aware decap insertion (finer than the DRC "
+            "rule's 50 um, so that other window alignments are covered as well).",
+            default=Decimal("25"),
+            units="µm",
+        ),
+        Variable(
+            "ICS55_DECAP_DENSITY_MARGIN",
+            Decimal,
+            "Density margin kept above the minimum of ICS55_DECAP_DENSITY_LAYERS.",
+            default=Decimal("0.01"),
+        ),
+        Variable(
+            "ICS55_DECAP_BOUNDARY_LAYER",
+            str,
+            "GDS layer of the cell placement boundary, to which the layer areas of "
+            "ICS55_DECAP_DENSITY_LAYERS are clipped.",
+            default="351/12",
+            pdk=True,
+        ),
+    ]
+
+    def get_script_path(self):
+        return os.path.join(os.path.dirname(__file__), "scripts", "decap_fill.tcl")
+
+    def _areas_path(self):
+        return os.path.join(self.step_dir, "cell_layer_areas.txt")
+
+    def prepare_env(self, env, state):
+        env = super().prepare_env(env, state)
+        if self.config["ICS55_DECAP_DENSITY_LAYERS"]:
+            env["_ICS55_CELL_LAYER_AREAS"] = self._areas_path()
+        return env
+
+    def run(self, state_in, **kwargs):
+        rules = self.config["ICS55_DECAP_DENSITY_LAYERS"]
+        if rules:
+            gds = [str(g) for g in self.config["CELL_GDS"]]
+            self.run_subprocess(
+                [
+                    "klayout",
+                    "-b",
+                    "-r",
+                    os.path.join(os.path.dirname(__file__), "scripts", "cell_layer_area.py"),
+                    "-rd",
+                    "gds=" + " ".join(gds),
+                    "-rd",
+                    "layers=" + " ".join(r.split(":")[0] for r in rules),
+                    "-rd",
+                    "boundary=" + self.config["ICS55_DECAP_BOUNDARY_LAYER"],
+                    "-rd",
+                    "output=" + self._areas_path(),
+                ],
+                log_to=os.path.join(self.step_dir, "cell_layer_area.log"),
+            )
+        return super().run(state_in, **kwargs)

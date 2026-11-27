@@ -58,14 +58,21 @@ set ::env(SYNTH_TIEHI_CELL) "TIEHIX1${sfx}/Y"
 set ::env(SYNTH_TIELO_CELL) "TIELOX1${sfx}/Y"
 
 # --- Fill / decap / tap cells ----------------------------------------------------
-# NOTE: no decap cells. OpenROAD fill insertion runs after detailed routing and
-# is not routing aware, and the FILLCAP* / GFILL* cells of these libraries have
-# their internal nodes on MET1 (see the MET1 OBS of the FILLCAP32 cells). Inserting
-# them shorts those nodes to whatever MET1 the router already put in the gap --
-# found with the demo_counter LVS, where three FILLCAP32 decaps landed on the
-# MET1 jogs to the output buffers. The plain FILL* cells have no devices and no
-# MET1 outside the rails, so they are safe.
+# Decaps only through the routing aware step ICS55.FillInsertion (librelane_plugin_ics55,
+# substitute OpenROAD.FillInsertion). OpenROAD fill insertion runs after detailed
+# routing and is not routing aware, and the FILLCAP* / GFILL* cells of these libraries
+# have their internal nodes on MET1 (see the MET1 OBS of the FILLCAP32 cells). Inserting
+# them with DECAP_CELLS shorts those nodes to whatever MET1 the router already put in
+# the gap -- found with the demo_counter LVS, where three FILLCAP32 decaps landed on the
+# MET1 jogs to the output buffers -- so DECAP_CELLS stays empty. The plain FILL* cells
+# have no devices and no MET1 outside the rails, so they are safe.
 set ::env(DECAP_CELLS) [list]
+set ::env(ICS55_DECAP_CELLS) [list \
+    "FILLCAP32${sfx}" \
+    "FILLCAP16${sfx}" \
+    "FILLCAP8${sfx}" \
+    "FILLCAP4${sfx}" \
+]
 # Listed explicitly instead of as "FILL*": that wildcard would also match the
 # FILLCAP decaps and the GFILL* variants, which carry a well tie on MET1.
 set ::env(FILL_CELLS) [list \

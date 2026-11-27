@@ -72,7 +72,10 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
   The cell LEF/GDS pair and the liberty file names are picked per standard cell family (`regexp` on
   `STD_CELL_LIBRARY`); the technology LEF (`N551P6M_ecos.lef`) is the same for both families.
 - Three standard cell families are supported:
-  - `ics55_LLSC_H7C{R,H,L}` — 7-track, public, from the `icsprout55-pdk` submodule. Default (`H7CR`). Shared
+  - `ics55_LLSC_H7C{R,H,L}` — 7-track, public, from the `icsprout55-pdk` submodule. Default (`H7CR`).
+    **Experimental: for flow testing, not for tapeout** (liberty not regenerated for the fixed layouts, see below).
+    No further work on the unusable cells (decision of 2026-11-27); std cell work goes to the generated
+    libraries, and the default is to be revisited once their latches and hold timing work. Shared
     configuration in `libs.tech/librelane/ics55_LLSC_H7C_common.tcl`, sourced by each library's `config.tcl`;
     the three Vt flavours differ only in the cell name suffix (`H7R`/`H7H`/`H7L`). The installed GDS and cell
     LEFs are the DRC fixed ones from `stdcell_fixed/` (made by `hacking/stdcell_fix/make_fixed.py`, see its
@@ -81,8 +84,9 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
     `synth_exclude.cells` / `pnr_exclude.cells` (209) are those 179 plus the cells whose layout does not match
     their CDL (the 18 vendor mismatches and the 14 with a swapped series stack, found by per-cell LVS of every
     usable cell). Async reset flops map to the set flops with `QN` (no `DFFR*` is usable),
-    `latch_map.v` builds the negative enable reset latches from `LATHR*` / `LATHSR*`, `DECAP_CELLS` is
-    `FILLCAP4` only. `FILL_CELLS` = `FILLDENS{4..64}` (density filler cells: floating well-type AA + field
+    `latch_map.v` builds the negative enable reset latches from `LATHR*` / `LATHSR*`, the decap is
+    `FILLCAP4` only (`ICS55_DECAP_CELLS`, routing aware step `ICS55.FillInsertion`, with edge keep-outs and the
+    density check, see the plugin below). `FILL_CELLS` = `FILLDENS{4..64}` (density filler cells: floating well-type AA + field
     poly, no devices, `hacking/stdcell_fix/density_fill.py`, own GDS / LEF / CDL added to the `CELL_*` lists)
     plus `FILLER1` / `FILLER2` for gaps below 4 sites (OpenROAD fills largest first, so the bigger plain
     fillers are left out): dummy fill cannot enter the rows, the AA / PO density of the core comes from them.
@@ -114,6 +118,19 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
   `OpenROAD.TapEndcapInsertion`): `place_endcaps` with `ENDCAP_CELL` at the row ends and
   `ENDCAP_HORIZONTAL_CELLS` in the top / bottom row of every row block, then `place_tapcells`
   (`scripts/tapcell_boundary.tcl`); without `ENDCAP_HORIZONTAL_CELLS` it is the upstream step.
+  Step `ICS55.FillInsertion` (substitutes `OpenROAD.FillInsertion`, demo_counter / demo_antenna,
+  `scripts/decap_fill.tcl`): routing aware decaps. Upstream `filler_placement` runs after detailed routing and does
+  not look at the routing, so decaps with internal MET1 short to routed MET1; every PDK library therefore keeps
+  `DECAP_CELLS` empty and lists its decaps in `ICS55_DECAP_CELLS` (7-track `FILLCAP4`, 9-track `FILLCAP4..32`,
+  `ics55t7` `DCAP*`, `ics55t9` none). The step places them widest first where none of their MET1 (OBS, supply
+  stubs) comes within `ICS55_DECAP_MET1_MARGIN` (0.15, MET1_S_2) of routed MET1 / vias / PDN vias, checks the
+  result with `drt::check_drc`, removes decaps at new markers and retries narrower ones, then places
+  `FILL_CELLS`. `ICS55_DECAP_EDGE_KEEPOUT` (7-track `FILLCAP4`: poly and VSS stub too close to the top / bottom
+  edge, PO_S_2 / MET1_S_2 against the row across) keeps the facing x range of the next row filler only;
+  `ICS55_DECAP_DENSITY_LAYERS` (7-track: AA / PO 20 %) refuses decaps that would bring a 100 um window of the row
+  area below the minimum (`FILLCAP4` has less AA / PO than `FILLDENS`; per cell layer areas from `CELL_GDS`,
+  `scripts/cell_layer_area.py`). Metrics `design__instance__count__decap`, `design__instance__area__decap` /
+  `__filler`.
   `scripts/pad_supply_terminals.tcl` (`ics55_pad_supply_terminals`, called from a chip's `PDN_CFG`, see
   `demo_chip/pdn_cfg.tcl`): BTerms for `VDD_NETS` / `GND_NETS` on the bond pads of the power pads. The Chip flow
   gives only netlist ports (`IOVDD`, `IOVSS`) a bond pad terminal; without one PSM has no source on VDD / VSS
@@ -227,7 +244,7 @@ Open work is tracked in the SymbioticEDA Plane tracker (bugs.ckdur.dev, workspac
   stdcell-gen `docs/ics55_pdk_feedback_2026-11-26.md`): LEF synced with the GDS (`lef_sync.py`), 31 / 44 cells laid
   out again, pin access exclusions 32 / 53 -> 0 / 6 (ics55t7: AO221D4 AO222D4 DFCSNQD1 IIND4D2 IND4D4 MAOI222D4; no
   usable set+reset flip-flop in ics55t7) plus AOI31D2 / XOR3D2, OA31D1, AOI21D2 (router fails at them in a bigger design), Calibre
-  LVS of every cell clean, no `DECAP_CELLS` (the ics55t7 DCAP* short to routed MET1, like the vendor 9-track ones). `demo_counter` (run tags
+  LVS of every cell clean, ics55t7 DCAP* only through `ICS55.FillInsertion` (upstream insertion shorts them to routed MET1). `demo_counter` (run tags
   `fix3_ics55t9` / `fix3_ics55t7`): KLayout and Calibre DRC only `CHIPEDGE_EN_1`. Open: latches not in the liberty
   (lctime), hold constraints of the flip-flops grow ~0.47 x data slew (hold repair does not converge on a
   100-flip-flop design), liberty is pre-layout (no parasitics). See `stdcell_gen/README.md`.
@@ -256,11 +273,23 @@ Open work is tracked in the SymbioticEDA Plane tracker (bugs.ckdur.dev, workspac
   not substitute `ICS55.TapEndcapInsertion` only gets the row end `FILLER1`, and the cells in its top / bottom
   rows report `NP_EN_3` / `PP_EN_3`; 9-track: not checked). OpenROAD `tapcell` inserts no taps in rows shorter
   than `FP_TAPCELL_DIST` (15 µm), so tiny dies need absolute sizing.
-- No decap insertion for the 9-track libraries and `ics55t7` (`DECAP_CELLS` empty). OpenROAD fill insertion runs after detailed
-  routing and is not routing aware, and the `FILLCAP*` / `GFILL*` cells have their internal nodes on MET1, so they
-  short to whatever MET1 the router already put in the gap. The plain `FILL*` cells have no devices and no MET1
-  outside the rails. The same hazard exists for `FILLCAP4H7R` in the 7-track libraries, it just does not trigger on
-  the demos.
+- Decaps (SYMBI-34) only with `ICS55.FillInsertion` substituted (a design without it gets no decaps, `DECAP_CELLS`
+  is empty in every library). Verified 2026-11-27 on a MET1 congested 140 um test design (`mix`, ~3500 cells):
+  upstream insertion gave ics55t7 144 KLayout / 142 Calibre MET1 markers + 31 Netgen LVS errors, 9TSVT 1626
+  MET1 markers + KLayout LVS fail, H7CR 25 markers (PO_S_2 / MET1_S_2 of FILLCAP4 against the row across); the
+  step: no decap related KLayout or Calibre marker, Netgen / KLayout LVS clean, decap share of the filled area
+  ics55t7 82 % (3221 DCAP*), 9TSVT 76 % (1752 FILLCAP*), H7CR 33 % (1830 FILLCAP4, limited by the edge keep-outs;
+  without them 4925 FILLCAP4 gave 3344 PO_S_2 + 116 MET1_S_2 + 1 ACT_S_2, Calibre confirmed). demo_counter
+  (H7CR): 1303 FILLCAP4, 44 %, flow complete, KLayout / Calibre DRC only CHIPEDGE_EN_1 and density minima.
+  Limits: the router's checker and the margin cover MET1 only (the decaps have no other routing layer); cell to
+  cell interactions are only handled through `ICS55_DECAP_EDGE_KEEPOUT` (needed for 7-track `FILLCAP4`; the
+  `DCAP*` / 9-track `FILLCAP*` were clean stacked and abutted on the test design, not proven for every
+  neighbour); on the 140 um die the die level AA / PO density of H7CR drops by ~1 % (19.4 -> 18.2 % AA, the row
+  area stays >= 24 % AA / 22 % PO); `demo_chip` (Chip flow) does not substitute the step yet (not run); KLayout DRC takes longer with many decaps (ics55t7 test: 1.5 -> 7.5 min). 9-track runs
+  need Magic off (its LEF reader rejects the `NP` / `PP` pin layers of the 9-track LEF), so Netgen LVS was not
+  run there. Inserting the decaps before detailed routing instead (all free sites, the router sees the OBS) was
+  also clean on ics55t7 (3389 DCAP*, detailed routing 7.9 instead of 5.9 min, routed MET1 150 instead of 967 um)
+  but costs routability and is blind to MET1 rules missing from the tech LEF; not used.
 - 7-track DRC fix (`stdcell_fixed/`): 179 cells per library still fail DRC and are excluded, among them every
   asynchronous reset / set+reset flop, the scan flops, most XOR / XNOR and `FILLCAP8/16/32`. Only left / right
   abutment is checked (`testing/abut_check.py`); poly ends of vertically adjacent rows can still meet `PO_S_9`
