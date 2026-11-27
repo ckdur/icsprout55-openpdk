@@ -34,7 +34,7 @@ CLKINVX4_9TLVT
 CLKINVX5_9TLVT
 CLKINVX6_9TLVT
 CLKINVX8_9TLVT
-# scan flip-flops (there is no scan insertion flow yet)
+# scan flip-flops: placed by scan insertion (step ICS55.ScanInsertion), not by synthesis
 SDFFKRNQX0P5_9TLVT
 SDFFKRNQX1_9TLVT
 SDFFKRNQX2_9TLVT

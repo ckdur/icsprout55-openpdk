@@ -10,6 +10,11 @@ Pins named in --shared (default VSS) use one common net in ALL: the substrate
 is a single global net in the extracted layout, and with -rd tapless=true it is
 joined to VSS inside every cell.
 
+The 9-track cells have separate well bias pins VNW / VPW. The cells alone have no
+taps, and tapless=true ties the extracted wells to the rails, so these pins are
+tied the same way in the schematic (removed from the cell, their nodes renamed to
+VDD / VSS). A placed design with taps is compared with the pins as they are.
+
 Usage:
   python3 lvs_wrap.py <library.gds> <library.cdl> <out.gds> <out.cdl> [--shared VSS,...]
 """
@@ -39,14 +44,43 @@ def subckt_pins(cdl_path):
     return pins
 
 
+WELL_PINS = {'VNW': 'VDD', 'VPW': 'VSS'}
+
+
+def tie_well_pins(text):
+    """The netlist without the well pins WELL_PINS: removed from the .SUBCKT lines, their
+    nodes renamed to the rail inside (continuation lines joined)."""
+    lines = []
+    for line in text.splitlines():
+        if line.startswith('+') and lines:
+            lines[-1] += ' ' + line[1:].strip()
+        else:
+            lines.append(line)
+    inside = False
+    for i, line in enumerate(lines):
+        toks = line.split()
+        if not toks or toks[0].startswith('*'):
+            continue
+        if toks[0].upper() == '.SUBCKT':
+            inside = True
+            lines[i] = ' '.join(toks[:2] + [t for t in toks[2:] if t.upper() not in WELL_PINS])
+        elif toks[0].upper() == '.ENDS':
+            inside = False
+        elif inside and any(t.upper() in WELL_PINS for t in toks[1:]):
+            lines[i] = ' '.join(toks[:1] + [WELL_PINS.get(t.upper(), t) for t in toks[1:]])
+    return '\n'.join(lines) + '\n'
+
+
 def main(gds, cdl, out_gds, out_cdl, shared=('VSS',)):
     wrap(gds, out_gds, grid=True)
     layout = db.Layout()
     layout.read(out_gds)
     cells = sorted(layout.cell(ci).name for ci in layout.cell('ALL').each_child_cell())
-    pins = subckt_pins(cdl)
     with open(cdl, encoding='latin-1') as f:
-        text = f.read()
+        text = tie_well_pins(f.read())
+    with open(out_cdl, 'w') as f:
+        f.write(text)
+    pins = subckt_pins(out_cdl)
     inst = []
     missing = []
     for i, name in enumerate(cells):

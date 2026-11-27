@@ -54,6 +54,21 @@ view (the Magic extraction) is not replaced by the KLayout netlist.
     substituting_steps:
       OpenROAD.TapEndcapInsertion: ICS55.TapEndcapInsertion
 
+  ICS55.ScanInsertion  Scan chain insertion (OpenROAD DFT): every flip-flop becomes
+                    the scan version of the same cell and the chains are
+                    stitched, with new ports for scan enable / in / out (one
+                    chain per clock edge unless set otherwise; OpenROAD may use
+                    an existing output port as a chain's scan out). Put it right
+                    after the floorplan, so the new ports are placed with the
+                    others (list them in FP_PIN_ORDER_CFG if the design has one).
+                    The chain order is not placement aware. scan_replace alone
+                    swaps the asynchronous set flop DFFSNQ for the synchronous
+                    set SDFFKSNQ (scripts/scan_replace.tcl corrects it).
+
+  meta:
+    substituting_steps:
+      "+OpenROAD.Floorplan": ICS55.ScanInsertion
+
   ICS55.FillInsertion  OpenROAD.FillInsertion with routing aware decaps.
                     OpenROAD filler_placement runs after detailed routing and
                     does not look at the routing, so decaps with internal MET1
@@ -88,7 +103,7 @@ from librelane.config import Variable
 from librelane.state import DesignFormat
 from librelane.steps import Step
 from librelane.steps.klayout import LVS as KLayoutLVS
-from librelane.steps.openroad import FillInsertion, TapEndcapInsertion
+from librelane.steps.openroad import FillInsertion, OpenROADStep, TapEndcapInsertion
 
 
 @Step.factory.register()
@@ -265,3 +280,29 @@ class ICS55FillInsertion(FillInsertion):
                 log_to=os.path.join(self.step_dir, "cell_layer_area.log"),
             )
         return super().run(state_in, **kwargs)
+
+
+@Step.factory.register()
+class ICS55ScanInsertion(OpenROADStep):
+    """
+    Replaces every flip-flop with the scan version of the same cell and stitches
+    the scan chains (OpenROAD DFT).
+    """
+
+    id = "ICS55.ScanInsertion"
+    name = "Scan Chain Insertion (ICS55)"
+
+    config_vars = OpenROADStep.config_vars + [
+        Variable(
+            "ICS55_SCAN_CHAINS",
+            Optional[int],
+            "Maximum number of scan chains (set_dft_config -max_chains). Unset: OpenROAD's "
+            "default, one chain per clock domain and edge.",
+        ),
+        Variable("ICS55_SCAN_ENABLE_PATTERN", str, "Name of the scan enable port.", default="scan_en"),
+        Variable("ICS55_SCAN_IN_PATTERN", str, "Names of the scan input ports, {} is the chain number.", default="scan_in_{}"),
+        Variable("ICS55_SCAN_OUT_PATTERN", str, "Names of the scan output ports, {} is the chain number.", default="scan_out_{}"),
+    ]
+
+    def get_script_path(self):
+        return os.path.join(os.path.dirname(__file__), "scripts", "scan_insertion.tcl")

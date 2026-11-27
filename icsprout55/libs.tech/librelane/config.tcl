@@ -128,8 +128,8 @@ set ::env(SCL_GROUND_PINS) [list "VSS"]
 #
 #   ICsprout55_9T{S,H,L}VT_basic  9-track vendor libraries (ICS55 v2, icsprout55-pdk
 #                          submodule), the default
-#   ics55_LLSC_H7C{R,H,L}  7-track vendor libraries (ICS55 v1), experimental, only
-#                          installed by "INSTALL_V1=1 install.sh"
+#   ics55_LLSC_H7C{R,H,L}  7-track vendor libraries (ICS55 v1), deprecated; install.sh
+#                          no longer installs them
 #   ics55t9 / ics55t7      generated libraries (stdcell-gen), installed from
 #                          stdcell_gen/<lib> by install.sh
 #

@@ -4,8 +4,6 @@
 # archives (GDS, liberty) and the views generated or fixed in this repository.
 #
 #   bash ./install.sh                     # v2 and the generated libraries
-#   INSTALL_V1=1 bash ./install.sh        # also the ICS55 v1 data: the experimental 7-track
-#                                         # libraries and the former IO library
 #   STD_LIBERTY=all bash ./install.sh     # every NLDM corner instead of the three STA corners
 #   ASSET_DIR=<dir> bash ./install.sh     # where the Release archives are kept (downloads
 #                                         # only what is missing; default .cache/assets)
@@ -102,75 +100,6 @@ python3 hacking/cdl_convert.py $IO_SRC/cdl/IC055L_GPIO3P3V_CDG.cdl $IO_DST/cdl/I
 python3 hacking/io_verilog.py $IO_DST/lef/IC055L_GPIO3P3V_CDG_6M.lef $IO_DST/verilog/IC055L_GPIO3P3V_CDG_openpdk.v
 python3 hacking/cdl_to_spice.py $IO_DST/cdl/IC055L_GPIO3P3V_CDG.cdl $IO_DST/spice/IC055L_GPIO3P3V_CDG.spice
 python3 hacking/magic/lvs_netlist.py $IO_DST/spice/IC055L_GPIO3P3V_CDG.spice $IO_DST/spice/IC055L_GPIO3P3V_CDG_lvs.spice
-
-# ----------------------------------------------------------------------------
-# ICS55 v1: the experimental 7-track libraries and the former IO library
-# ----------------------------------------------------------------------------
-# Upstream moved them to its branch ics55-v1. They are taken from the commit this repository
-# was verified with, whose own Makefile downloads the matching Release.
-V1_COMMIT=dc12bb4691c7cacdd37f6a78e7d30a0ecebb27c9
-if [ "${INSTALL_V1:-0}" = 1 ]; then
-  V1_SRC=$PWD/.cache/ics55-v1
-  if [ ! -d "$V1_SRC" ]; then
-    git -C $PDK_SRC cat-file -e "$V1_COMMIT^{commit}" 2>/dev/null || git -C $PDK_SRC fetch origin ics55-v1
-    git -C $PDK_SRC worktree add --detach "$V1_SRC" $V1_COMMIT
-  fi
-  make -C "$V1_SRC" start download unzip RELEASE_TAG=v1.10.103
-
-cp -r $V1_SRC/IP/IO/ICsprout_55LLULP1233_IO_251013 icsprout55/libs.ref
-for lib in ics55_LLSC_H7CH ics55_LLSC_H7CL ics55_LLSC_H7CR; do
-  cp -r $V1_SRC/IP/STD_cell/ics55_LLSC_H7C_V1p10C100/$lib icsprout55/libs.ref
-done
-
-# 7-track cells with the DRC violations fixed (GDS and cell LEFs; liberty, CDL and the
-# cells listed in stdcell_fixed/<lib>/unusable.cells are the vendor ones), made by
-# hacking/stdcell_fix/make_fixed.py
-for lib in ics55_LLSC_H7CH ics55_LLSC_H7CL ics55_LLSC_H7CR; do
-  for f in stdcell_fixed/$lib/gds/*.gz stdcell_fixed/$lib/lef/*.gz; do
-    view=$(basename $(dirname $f))
-    gunzip -c $f > icsprout55/libs.ref/$lib/$view/$(basename $f .gz)
-  done
-done
-
-# density filler cells (hacking/stdcell_fix/density_fill.py): own GDS / LEF / CDL per library
-for lib in ics55_LLSC_H7CH ics55_LLSC_H7CL ics55_LLSC_H7CR; do
-  mkdir -p icsprout55/libs.ref/$lib/spice
-  cp stdcell_fixed/$lib/filldens/${lib}_filldens.gds icsprout55/libs.ref/$lib/gds/
-  cp stdcell_fixed/$lib/filldens/${lib}_filldens.lef icsprout55/libs.ref/$lib/lef/
-  cp stdcell_fixed/$lib/filldens/${lib}_filldens.cdl icsprout55/libs.ref/$lib/cdl/
-  cp stdcell_fixed/$lib/filldens/${lib}_filldens.cdl icsprout55/libs.ref/$lib/spice/${lib}_filldens.spice
-done
-
-# The installed CDLs are converted from the vendor ones (LVS-ready, see hacking/cdl_convert.py)
-# and the ngspice-compatible copies are generated from the vendor CDLs too
-STD_SRC=$V1_SRC/IP/STD_cell/ics55_LLSC_H7C_V1p10C100
-for lib in ics55_LLSC_H7CH ics55_LLSC_H7CL ics55_LLSC_H7CR; do
-  python3 hacking/cdl_convert.py $STD_SRC/$lib/cdl/$lib.cdl icsprout55/libs.ref/$lib/cdl/$lib.cdl
-  mkdir -p icsprout55/libs.ref/$lib/spice
-  python3 hacking/cdl_to_spice.py $STD_SRC/$lib/cdl/$lib.cdl icsprout55/libs.ref/$lib/spice/$lib.spice
-  # netgen reference netlist (helper subcircuits inlined, split gates reduced, see hacking/magic/lvs_netlist.py)
-  python3 hacking/magic/lvs_netlist.py icsprout55/libs.ref/$lib/spice/$lib.spice icsprout55/libs.ref/$lib/spice/${lib}_lvs.spice
-  # cell LEF with the per-pin antenna data (gate / diffusion area from Magic's LEF writer,
-  # libs.tech/librelane/<lib>/antenna.pins, see hacking/magic/lef_antenna.py)
-  python3 hacking/magic/lef_antenna.py merge icsprout55/libs.ref/$lib/lef/${lib}_ecos.lef \
-    icsprout55/libs.tech/librelane/$lib/antenna.pins icsprout55/libs.ref/$lib/lef/${lib}_ecos_openpdk.lef
-  # liberty of the antenna diode cells ANT2/ANT4, which the vendor liberty lacks (DIODE_CELL)
-  python3 hacking/antenna_liberty.py icsprout55/libs.ref/$lib/cdl/$lib.cdl icsprout55/libs.ref/$lib/lef/${lib}_ecos.lef \
-    icsprout55/libs.tech/ngspice/dio/dio_core.mdl $lib icsprout55/libs.ref/$lib/liberty/${lib}_antenna.lib
-done
-IO_SRC=$V1_SRC/IP/IO/ICsprout_55LLULP1233_IO_251013
-IO_DST=icsprout55/libs.ref/ICsprout_55LLULP1233_IO_251013
-# --lef: empty subcircuits for the corner / spacer cells, needed by OpenROAD write_cdl
-python3 hacking/cdl_convert.py $IO_SRC/cdl/ICSIOA_N55_3P3.cdl $IO_DST/cdl/ICSIOA_N55_3P3.cdl \
-  --lef hacking/ICSIOA_N55_3P3_1P6M1TM_openpdk.lef
-mkdir -p $IO_DST/spice
-python3 hacking/cdl_to_spice.py $IO_SRC/cdl/ICSIOA_N55_3P3.cdl $IO_DST/spice/ICSIOA_N55_3P3.spice
-python3 hacking/magic/lvs_netlist.py $IO_DST/spice/ICSIOA_N55_3P3.spice $IO_DST/spice/ICSIOA_N55_3P3_lvs.spice
-
-# The vendor _ecos.lef has the pad terminals on the top metal; this one moves them to
-# RDL, where they belong. PAD_LEFS (libs.tech/librelane/config.tcl) uses this file.
-cp hacking/ICSIOA_N55_3P3_1P6M1TM_openpdk.lef icsprout55/libs.ref/ICsprout_55LLULP1233_IO_251013/lef/ICSIOA_N55_3P3_1P6M1TM_openpdk.lef
-fi
 
 # ----------------------------------------------------------------------------
 # Generated standard cells (stdcell-gen, stdcell_gen/README.md): ics55t9, ics55t7

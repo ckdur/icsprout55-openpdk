@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ICS55 KLayout DRC and LVS regression on the PDK standard cells and IO library.
+"""ICS55 KLayout DRC and LVS regression on the vendor 9-track standard cells and the IO library.
 
 DRC testcases run tech/ics55.drc and compare the markers per rule and per
 cell against golden/<testcase>.json; antenna testcases (ant_*) do the same with
@@ -40,40 +40,35 @@ LVS_DECK = TECH_DIR / 'ics55.lvs'
 LIBS_REF = TESTING_DIR.parents[3] / 'libs.ref'
 GOLDEN_DIR = TESTING_DIR / 'golden'
 
-STDCELL_GDS = 'ics55_LLSC_H7C{v}/gds/ics55_LLSC_H7C{v}{suffix}.gds'
-STDCELL_CDL = 'ics55_LLSC_H7C{v}/cdl/ics55_LLSC_H7C{v}.cdl'
-# Private 9-track libraries; only present when install.sh found the vendor
-# directory, so their testcases skip themselves when the GDS is missing.
-STDCELL_9T_GDS = 'ICsprout55_9T{v}VT_basic/gds/ICsprout55_9T{v}VT_basic.gds'
-IO_GDS = 'ICsprout_55LLULP1233_IO_251013/gds/ICSIOA_N55_3P3_1P6M1TM.gds'
-IO_CDL = 'ICsprout_55LLULP1233_IO_251013/cdl/ICSIOA_N55_3P3.cdl'
+# The vendor 9-track libraries (ICS55 v2). Their GDS holds the 719 cells in one container cell,
+# which wrap_lib.unpack_container removes before the cells are placed.
+STDCELL_GDS = 'ICsprout55_9T{v}VT_basic/gds/ICsprout55_9T{v}VT_basic.gds'
+STDCELL_CDL = 'ICsprout55_9T{v}VT_basic/cdl/ICsprout55_9T{v}VT_basic.cdl'
+IO_GDS = 'IC055L_GPIO3P3V_CDG/gds/IC055L_GPIO3P3V_CDG_6M_0901.gds'
+IO_CDL = 'IC055L_GPIO3P3V_CDG/cdl/IC055L_GPIO3P3V_CDG.cdl'
 
 # IO supply rails are split inside a standalone IO cell and connect through the ring
-IO_IMPLICIT_NETS = 'VDDIO VSSIO VDD VSS'
+IO_IMPLICIT_NETS = 'VDD VSS VDDD VSSD POC'
 
-# DRC: name -> (gds, filler cell to abut with or None, wrap in "ALL" top)
-# LVS: name -> (gds, cdl, mode) with mode 'library' (all cells under "ALL") or 'per_cell'
+# DRC / antenna: name -> (kind, gds, filler cell to abut with or None, wrap in "ALL" top)
+#   wrapped without a filler: the cells in a grid, apart from each other
+# LVS: name -> (kind, gds, cdl, mode) with mode 'library' (all cells under "ALL") or 'per_cell'
 TESTCASES = {
-    'drc_stdcell_H7CR': ('drc', STDCELL_GDS.format(v='R', suffix=''), 'FILLER4H7R', True),
-    'drc_stdcell_H7CH': ('drc', STDCELL_GDS.format(v='H', suffix=''), 'FILLER4H7H', True),
-    'drc_stdcell_H7CL': ('drc', STDCELL_GDS.format(v='L', suffix=''), 'FILLER4H7L', True),
-    'drc_stdcell_H7CR_M2': ('drc', STDCELL_GDS.format(v='R', suffix='_M2'), 'FILLER4H7R', True),
-    # The 9-track library GDS is one top cell holding all 719 cells already, so
-    # it is checked as it is (no wrapper, no fillers).
-    'drc_stdcell_9TSVT': ('drc', STDCELL_9T_GDS.format(v='S'), None, False),
-    'drc_stdcell_9THVT': ('drc', STDCELL_9T_GDS.format(v='H'), None, False),
-    'drc_stdcell_9TLVT': ('drc', STDCELL_9T_GDS.format(v='L'), None, False),
-    'drc_io': ('drc', IO_GDS, None, False),
-    'lvs_stdcell_H7CR': ('lvs', STDCELL_GDS.format(v='R', suffix=''), STDCELL_CDL.format(v='R'), 'library'),
-    'lvs_stdcell_H7CH': ('lvs', STDCELL_GDS.format(v='H', suffix=''), STDCELL_CDL.format(v='H'), 'library'),
-    'lvs_stdcell_H7CL': ('lvs', STDCELL_GDS.format(v='L', suffix=''), STDCELL_CDL.format(v='L'), 'library'),
-    # The _M2 layouts (MET2 pins, matching the _ecos LEF) are the ones used by the LibreLane flow
-    'lvs_stdcell_H7CR_M2': ('lvs', STDCELL_GDS.format(v='R', suffix='_M2'), STDCELL_CDL.format(v='R'), 'library'),
-    'lvs_stdcell_H7CH_M2': ('lvs', STDCELL_GDS.format(v='H', suffix='_M2'), STDCELL_CDL.format(v='H'), 'library'),
-    'lvs_stdcell_H7CL_M2': ('lvs', STDCELL_GDS.format(v='L', suffix='_M2'), STDCELL_CDL.format(v='L'), 'library'),
+    # the 9-track cells as the vendor placed them in the container (apart from each other)
+    'drc_stdcell_9TSVT': ('drc', STDCELL_GDS.format(v='S'), None, False),
+    'drc_stdcell_9THVT': ('drc', STDCELL_GDS.format(v='H'), None, False),
+    'drc_stdcell_9TLVT': ('drc', STDCELL_GDS.format(v='L'), None, False),
+    # abutted like a placed design (alternately mirrored rows, fillers around)
+    'drc_abut_9TSVT': ('drc', STDCELL_GDS.format(v='S'), 'FILL4_9TSVT', True),
+    'drc_abut_9THVT': ('drc', STDCELL_GDS.format(v='H'), 'FILL4_9THVT', True),
+    'drc_abut_9TLVT': ('drc', STDCELL_GDS.format(v='L'), 'FILL4_9TLVT', True),
+    'drc_io': ('drc', IO_GDS, None, True),
+    'lvs_stdcell_9TSVT': ('lvs', STDCELL_GDS.format(v='S'), STDCELL_CDL.format(v='S'), 'library'),
+    'lvs_stdcell_9THVT': ('lvs', STDCELL_GDS.format(v='H'), STDCELL_CDL.format(v='H'), 'library'),
+    'lvs_stdcell_9TLVT': ('lvs', STDCELL_GDS.format(v='L'), STDCELL_CDL.format(v='L'), 'library'),
     'lvs_io': ('lvs', IO_GDS, IO_CDL, 'per_cell'),
     'ant_vehicle': ('ant', str(TESTING_DIR / 'antenna' / 'ant_test.gds'), None, False),
-    'ant_stdcell_H7CR_M2': ('ant', STDCELL_GDS.format(v='R', suffix='_M2'), 'FILLER4H7R', True),
+    'ant_stdcell_9TSVT': ('ant', STDCELL_GDS.format(v='S'), 'FILL4_9TSVT', True),
 }
 
 
@@ -96,7 +91,7 @@ def run_drc(name, run_dir):
     cmd = ['-r', str(ANT_DECK if kind == 'ant' else DRC_DECK)]
     if wrapped:
         wrapper = run_dir / f'{name}.gds'
-        wrap(str(gds), str(wrapper), filler)
+        wrap(str(gds), str(wrapper), filler, grid=filler is None)
         cmd += ['-rd', f'input={wrapper}', '-rd', 'topcell=ALL']
     else:
         cmd += ['-rd', f'input={gds}']
@@ -133,6 +128,24 @@ def drc_total(result):
 
 #---------------- LVS ----------------
 
+def has_elements(netlist, cell):
+    """Whether a SPICE / CDL netlist has device or instance lines, in the .SUBCKT of cell (in the
+    whole netlist with cell None). A cell that only holds instances of empty stubs counts too."""
+    inside = cell is None
+    for line in netlist.splitlines():
+        toks = line.split()
+        if not toks or toks[0][0] in '*+':
+            continue
+        key = toks[0].upper()
+        if key == '.SUBCKT' and cell is not None:
+            inside = toks[1].upper() == cell.upper()
+        elif key == '.ENDS' and cell is not None:
+            inside = False
+        elif inside and key[0] in 'MDRCQX':
+            return True
+    return False
+
+
 def run_lvs(name, run_dir):
     """Return {cell: status} for every cell compared."""
     _, gds_rel, cdl_rel, mode = TESTCASES[name]
@@ -162,7 +175,12 @@ def run_lvs(name, run_dir):
                      '-rd', f'target_netlist={cell_dir / f"{cell}.cir"}',
                      '-rd', f'log={cell_dir / f"{cell}.log"}', '-rd', f'implicit_nets={IO_IMPLICIT_NETS}'])
         status = circuit_status(str(report)).get(cell)
-        if status is None:
+        extracted = has_elements((cell_dir / f'{cell}.cir').read_text(), None)
+        if not extracted and has_elements(cdl.read_text(encoding='latin-1'), cell):
+            # Never a pass: KLayout reports "Netlists match" when it extracts nothing (the ICS55
+            # v2 IO GDS has no active / gate poly layers, so no device can be recognised)
+            status = 'no_layout_devices'
+        elif status is None:
             # Cells without devices (IO corner / spacers) are simplified away on
             # both sides; the overall verdict is in the log
             log = (cell_dir / f'{cell}.log').read_text()

@@ -164,9 +164,19 @@ def place_rows(layout, top, filler, boundary, rows):
     return result
 
 
+def unpack_container(layout):
+    """A library GDS may hold all its cells in one container cell that has no shapes of its own
+    (the vendor 9-track ones, "zall_..."): drop the container, the cells become top cells."""
+    tops = [c for c in layout.top_cells() if c.name != 'ALL']
+    if len(tops) == 1 and tops[0].child_cells() > 1 and all(
+            tops[0].shapes(li).is_empty() for li in layout.layer_indexes()):
+        layout.delete_cell(tops[0].cell_index())
+
+
 def wrap(src, dst, filler=None, grid=False, order='name', flip=True):
     layout = db.Layout()
     layout.read(src)
+    unpack_container(layout)
     if filler and layout.cell(filler) is None:
         sys.exit(f'Filler cell {filler} not found in {src}')
     if not grid and not filler:

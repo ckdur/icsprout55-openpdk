@@ -13,8 +13,8 @@ and the scripts used to derive them.
 
 The `icsprout55-pdk` submodule is upstream's ICS55 v2: **default std cells `ICsprout55_9TSVT_basic`** (public vendor
 9-track, also HVT / LVT) and **IO `IC055L_GPIO3P3V_CDG`** with separate bond pad cells. The vendor 7-track is
-deprecated (no more tests or work on it; `INSTALL_V1=1 bash ./install.sh` still installs it and the former IO from
-the commit used before). Where the text below says 7-track default, "private" 9-track or the
+deprecated: no more tests or work on it, and `install.sh` no longer installs it or the former IO (its LibreLane
+configs, `stdcell_fixed/` and `hacking/stdcell_fix/` are still in the tree). Where the text below says 7-track default, "private" 9-track or the
 `ICsprout_55LLULP1233` IO, it describes the state before this move. `adpll_gen` is a submodule (larger 9-track
 test design, own OpenROAD flow: `cd adpll_gen && make PDK=ics55`).
 
@@ -27,12 +27,20 @@ test design, own OpenROAD flow: `cd adpll_gen && make PDK=ics55`).
 - The tools container's entrypoint replaces `PDK` from the contents of `PDK_ROOT`: set it after the entrypoint
   (`docker run ... <image> env PDK=...`) or inside the shell.
 - 9-track timing: 9 STA corners (ss / ff at -40 and 125 C), synthesis excludes delay, clock and scan cells.
+- Scan: plugin step `ICS55.ScanInsertion` (`"+OpenROAD.Floorplan"`, demo_counter `config_scan.json`). OpenROAD's
+  `scan_replace` alone turns the asynchronous set flop `DFFSNQ` into the **synchronous** set `SDFFKSNQ` and ignores
+  `set_dont_use`; `scripts/scan_replace.tcl` swaps every flop to `S<its own name>` (checked by simulation against
+  the netlist before insertion; LVS / DRC cannot see this). Chains are per clock edge, not placement ordered.
+  No ATPG / fault coverage flow.
+- `hacking/lef_implants.py` also renames the `BENC*` LEF pins `MET1` / `MET2` to `M1` / `M2` (vendor LEF bug,
+  all three libraries and the former private kit).
   Timing derate, uncertainty and output load are not validated.
 - State: `demo_counter` passes (Netgen + KLayout LVS, KLayout DRC only `CHIPEDGE_EN_1`); `adpll_gen` routes with
   0 violations, both LVS match, KLayout DRC = Calibre (density, CHIPEDGE), setup timing not met in its 1 GHz
   digital paths. `demo_antenna` (4 mm die) and `demo_sim` use 9-track cells. **Open:** `demo_chip` is rewritten
-  for the new IO but not run; the regression (`testing/`) still has the 7-track and former IO testcases
-  (9-track and new IO ones are in work).
+  for the new IO but not run. The regression (`testing/`) has 9-track and new IO testcases only.
+- **The ICS55 v2 IO GDS has no active (2/1) and no drawn gate poly (41/1) layers**: no IO transistor can be
+  extracted (LVS: `no_layout_devices`, never a pass) and `CT_EN_1` etc. fire on it (Calibre too).
 
 ## Environment
 
