@@ -12,6 +12,20 @@ and every via (RPV). `hacking/decrypted_output/kItf*.txt` (recovered from the EC
 the same files. The vendor's own `itf_to_ict.pl` conversion (`innovus/captbl/ict/*.ict` in the 9-track
 kit) gives exactly the layer heights that `itf.py` computes.
 
+## Public source: upstream `techfile/*.tech`
+
+Upstream icsprout55-pdk (ICS55 v2, `techfile/ICsprout55_<corner>.tech`) publishes the same cross-section
+for the five corners, without the poly / diffusion conductors and the contacts, which OpenRCX does not use.
+`itf.py` reads both formats (by the `.tech` suffix), so every command below also works with
+`ITF=../icsprout55-pdk/techfile/ICsprout55` and `<corner>.tech` (the submodule has the files once it is
+moved to ICS55 v2). Checked 2026-11-27: metals, vias and the permittivity profile are identical to the ITF in
+all five corners (ILD1b1 is written 0.035 um thinner only because the ITF measures it from the gate oxide
+and so includes ILD1a), and the shipped rules, `layers_rc.tcl` and tech LEF resistances come out the same
+(only the technology name in the headers changed). They were rewritten from the stored FasterCap
+solutions, not solved again. Upstream's `.captab` capacitance tables are not an input (one width per layer);
+as a cross check, our TYP solutions at those widths agree with them: vendor total capacitance 2 % higher in
+the median (574 points with two equal neighbour spacings, 84 isolated lines).
+
 ## Files
 
 - `itf.py` — ITF reader; builds the bottom-up planar stack (conductors sit on the dielectric below them,
