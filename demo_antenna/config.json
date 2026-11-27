@@ -5,8 +5,8 @@
   "CLOCK_PERIOD": 25,
   "FP_PIN_ORDER_CFG": "dir::pin_order.cfg",
   "FP_SIZING": "absolute",
-  "DIE_AREA": [0, 0, 3000, 200],
-  "CORE_AREA": [10, 10, 2990, 190],
+  "DIE_AREA": [0, 0, 4000, 200],
+  "CORE_AREA": [10, 10, 3990, 190],
   "IO_PIN_H_LENGTH": 1.0,
   "IO_PIN_V_LENGTH": 1.0,
 
@@ -30,7 +30,6 @@
     "flow": "Classic",
     "substituting_steps": {
       "OpenROAD.TapEndcapInsertion": "ICS55.TapEndcapInsertion",
-      "OpenROAD.FillInsertion": "ICS55.FillInsertion",
       "Checker.IllegalOverlap": null,
       "KLayout.XOR": null,
       "Checker.XOR": null,

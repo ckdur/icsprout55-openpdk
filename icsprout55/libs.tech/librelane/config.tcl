@@ -31,18 +31,10 @@ set ::env(TECH_LEFS) [list \
     "min_*" "$::env(PDK_ROOT)/$::env(PDK)/libs.tech/librelane/N551P6M_ecos_min.lef" \
 ]
 
-# Timing corners (IPVT). The nom_* corners are the bring-up ones; max_ss (setup)
-# and min_ff (hold) pair the slow/fast liberty with the RCworst/RCbest
-# extraction, the RC corners the 7-track liberty is characterised with.
+# Timing corners (IPVT): STA_CORNERS is set with the liberty files below, since the libraries
+# differ in the temperatures they have.
 set ::env(DEFAULT_CORNER) "nom_tt_025C_1v20"
 set ::env(TIMING_VIOLATION_CORNERS) "*"
-set ::env(STA_CORNERS) [list \
-    "nom_tt_025C_1v20" \
-    "nom_ss_125C_1v08" \
-    "nom_ff_n40C_1v32" \
-    "max_ss_125C_1v08" \
-    "min_ff_n40C_1v32" \
-]
 
 # Routing layers
 set ::env(RT_MIN_LAYER) "MET1"
@@ -162,6 +154,10 @@ if { [regexp {^ics55t[79]$} $::env(STD_CELL_LIBRARY)] } {
     set scl_lib_tt "$scl_dir/liberty/${lib_base}_tt_v1p2_25c_basic_nldm.lib"
     set scl_lib_ss "$scl_dir/liberty/${lib_base}_ss_v1p08_125c_basic_nldm.lib"
     set scl_lib_ff "$scl_dir/liberty/${lib_base}_ff_v1p32_-40c_basic_nldm.lib"
+    # the other end of the temperature range for both: at 55 nm and 1.08 V slow cells can be
+    # slower cold than hot (temperature inversion), and hold is checked with fast cells hot too
+    set scl_lib_ss_cold "$scl_dir/liberty/${lib_base}_ss_v1p08_-40c_basic_nldm.lib"
+    set scl_lib_ff_hot "$scl_dir/liberty/${lib_base}_ff_v1p32_125c_basic_nldm.lib"
 } else {
     # The bring-up configuration used the "_ecos" cell LEF with the plain
     # (non-ecos) tech LEF; keep that proven combination.
@@ -241,6 +237,41 @@ dict set ::env(LIB) "*_ff_n40C_1v32" "\
     $scl_lib_ff\
     $io_dir/liberty/ic055l_gpio3p3v_cdg_ff_v1p32_v3p63_m40c_nldm.lib\
 "
+
+# STA corners. The nom_* ones use the typical wires; max_* (setup) and min_* (hold) pair the
+# slow / fast cells with the RCworst / RCbest extraction. The RC corner files carry the wire
+# resistance of one temperature each (RCworst 125 C, RCbest -40 C), whatever the cell corner.
+# "set" only: LibreLane does not pick up lappend on ::env.
+if { [info exists scl_lib_ss_cold] && [info exists scl_lib_ff_hot] } {
+    dict set ::env(LIB) "*_ss_n40C_1v08" "\
+    $scl_lib_ss_cold\
+    $io_dir/liberty/ic055l_gpio3p3v_cdg_ss_v1p08_v2p97_m40c_nldm.lib\
+"
+    dict set ::env(LIB) "*_ff_125C_1v32" "\
+    $scl_lib_ff_hot\
+    $io_dir/liberty/ic055l_gpio3p3v_cdg_ff_v1p32_v3p63_125c_nldm.lib\
+"
+    set ::env(STA_CORNERS) [list \
+        "nom_tt_025C_1v20" \
+        "nom_ss_125C_1v08" \
+        "nom_ss_n40C_1v08" \
+        "nom_ff_n40C_1v32" \
+        "nom_ff_125C_1v32" \
+        "max_ss_125C_1v08" \
+        "max_ss_n40C_1v08" \
+        "min_ff_n40C_1v32" \
+        "min_ff_125C_1v32" \
+    ]
+} else {
+    # the libraries with three liberty corners (generated)
+    set ::env(STA_CORNERS) [list \
+        "nom_tt_025C_1v20" \
+        "nom_ss_125C_1v08" \
+        "nom_ff_n40C_1v32" \
+        "max_ss_125C_1v08" \
+        "min_ff_n40C_1v32" \
+    ]
+}
 
 # --- Excluded cells ------------------------------------------------------------
 # Defaults (no exclusions). /dev/null satisfies the required-Path check and reads empty.

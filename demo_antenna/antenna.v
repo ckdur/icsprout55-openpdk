@@ -1,6 +1,6 @@
 // Antenna test design: inputs on the west edge drive minimum size inverters
 // (INVX0P5 of the default 9-track library, instantiated so synthesis / resizing cannot change them) directly,
-// outputs leave on the east edge of a 3 mm long die. The resizer repairs are off
+// outputs leave on the east edge of a 4 mm long die. The resizer repairs are off
 // (config.json), so the routed input nets are long wires on small gates without
 // any diffusion until the antenna repair adds diodes.
 module antenna (

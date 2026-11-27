@@ -19,7 +19,7 @@ PDK_SRC=icsprout55-pdk
 ASSET_DIR=${ASSET_DIR:-.cache/assets}
 STD_LIBERTY=${STD_LIBERTY:-used}
 # the corners of STA_CORNERS in libs.tech/librelane/config.tcl
-LIBERTY_CORNERS="tt_v1p2_25c ss_v1p08_125c ff_v1p32_-40c"
+LIBERTY_CORNERS="tt_v1p2_25c ss_v1p08_125c ss_v1p08_-40c ff_v1p32_-40c ff_v1p32_125c"
 RELEASE_TAG=${RELEASE_TAG:-$(sed -n 's/^RELEASE_TAG *?= *//p' $PDK_SRC/Makefile | head -1)}
 RELEASE_URL=${RELEASE_URL:-https://github.com/openecos-projects/icsprout55-pdk/releases/download/$RELEASE_TAG}
 
@@ -58,6 +58,8 @@ for vt in SVT HVT LVT; do
     mkdir -p "$dst/$view"
     cp "$src/$view"/* "$dst/$view/"
   done
+  # without the implant geometry of the VNW / VPW pins, which breaks Magic (hacking/lef_implants.py)
+  python3 hacking/lef_implants.py "$dst/lef/$lib.lef" "$dst/lef/$lib.lef"
   archive=$(fetch_asset ICsprout55_SC9T_BASIC_${vt}_gds.tar.bz2)
   tar -xjf "$archive" -C "$dst"
   archive=$(fetch_asset ICsprout55_SC9T_BASIC_${vt}_liberty_nldm.tar.bz2)
@@ -71,7 +73,10 @@ for vt in SVT HVT LVT; do
   # LVS-ready CDL (hacking/cdl_convert.py), ngspice netlist and netgen reference
   python3 hacking/cdl_convert.py "$src/cdl/$lib.cdl" "$dst/cdl/$lib.cdl"
   python3 hacking/cdl_to_spice.py "$src/cdl/$lib.cdl" "$dst/spice/$lib.spice"
-  python3 hacking/magic/lvs_netlist.py "$dst/spice/$lib.spice" "$dst/spice/${lib}_lvs.spice"
+  # netgen reference: without the well pins, which Magic's abstract views of these cells lack
+  # (KLayout LVS checks the wells)
+  python3 hacking/magic/lvs_netlist.py "$dst/spice/$lib.spice" "$dst/spice/${lib}_lvs.spice" \
+    --tie-pins VNW=VDD,VPW=VSS
 done
 
 # ----------------------------------------------------------------------------
@@ -86,6 +91,9 @@ for view in cdl cell_list lef liberty verilog; do
 done
 archive=$(fetch_asset ICsprout_55LLULP1225_IO_0901_gds.tar.bz2)
 tar -xjf "$archive" -C $IO_DST
+# Cells before the cells that place them: Magic needs over half an hour per LibreLane step to read
+# the vendor order, 6 s reordered (the blocks are copied unchanged, hacking/gds_order.py)
+for f in $IO_DST/gds/*.gds; do python3 hacking/gds_order.py "$f" "$f"; done
 # LVS-ready CDL (the device stubs it includes copied in); --lef: empty subcircuits for the corner,
 # filler and bond pad cells, needed by OpenROAD write_cdl
 python3 hacking/cdl_convert.py $IO_SRC/cdl/IC055L_GPIO3P3V_CDG.cdl $IO_DST/cdl/IC055L_GPIO3P3V_CDG.cdl \

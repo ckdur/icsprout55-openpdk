@@ -1,12 +1,12 @@
-# Shared configuration of the private 9-track standard cell libraries
-# (ICsprout55_9T{S,H,L}VT_basic, installed from ICsprout_55LLULP1225_STD_0818).
+# Shared configuration of the vendor 9-track standard cell libraries
+# (ICsprout55_9T{S,H,L}VT_basic, ICS55 v2, the default).
 #
 # The three Vt flavours have exactly the same 719 cells and differ only in the
 # cell name suffix (_9TSVT / _9THVT / _9TLVT), so each library's config.tcl
 # only sources this file and everything below is derived from
 # STD_CELL_LIBRARY. The view selection (cell LEF / GDS / liberty) is in the PDK
-# config.tcl; the technology LEF is the same N551P6M_ecos.lef as for the public
-# 7-track libraries.
+# config.tcl; the technology LEF is the same N551P6M_ecos.lef as for the 7-track
+# libraries.
 
 if { ![regexp {^ICsprout55(_9T[A-Z]+)_basic$} $::env(STD_CELL_LIBRARY) -> sfx] } {
     error "ICsprout55_SC9T_common.tcl sourced for '$::env(STD_CELL_LIBRARY)', which is not an ICsprout55 SC9T library"
@@ -49,6 +49,11 @@ set ::env(FP_TAPCELL_DIST) 15
 # As in the 7-track libraries there are no endcap cells; ENDCAP_CELL is
 # intentionally unset.
 # see: https://github.com/openecos-projects/ecos-studio/issues/47
+
+# --- Excluded cells ----------------------------------------------------------------
+# Logic synthesis only (delay, clock and scan cells). The liberty itself marks the gate
+# array (G*), filler, tie, tap and bus holder cells dont_use.
+set ::env(SYNTH_EXCLUDED_CELL_FILE) "$scl_tech_dir/synth_exclude.cells"
 
 # --- Synthesis cells -------------------------------------------------------------
 set ::env(SYNTH_DRIVING_CELL) "INVX8${sfx}/Y"

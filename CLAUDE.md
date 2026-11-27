@@ -9,6 +9,31 @@ open LibreLane flow instead of the ECOS toolchain. The vendor data comes from th
 this repo adds the missing open-tool views (KLayout DRC/LVS, Magic, netgen, LibreLane config, ngspice models)
 and the scripts used to derive them.
 
+## ICS55 v2 (moved 2026-11-27)
+
+The `icsprout55-pdk` submodule is upstream's ICS55 v2: **default std cells `ICsprout55_9TSVT_basic`** (public vendor
+9-track, also HVT / LVT) and **IO `IC055L_GPIO3P3V_CDG`** with separate bond pad cells. The vendor 7-track is
+deprecated (no more tests or work on it; `INSTALL_V1=1 bash ./install.sh` still installs it and the former IO from
+the commit used before). Where the text below says 7-track default, "private" 9-track or the
+`ICsprout_55LLULP1233` IO, it describes the state before this move. `adpll_gen` is a submodule (larger 9-track
+test design, own OpenROAD flow: `cd adpll_gen && make PDK=ics55`).
+
+- `install.sh` fetches only the archives it needs (checksums of the submodule; `ASSET_DIR=`, `STD_LIBERTY=all`).
+  It prepares the views for the open tools: `hacking/gds_order.py` (the vendor IO GDS places 1623 cells before
+  defining them: Magic took ~35 min per step, 6 s reordered), `hacking/lef_implants.py` (implant geometry of the
+  VNW / VPW pins removed from the 9-track LEF; Magic cannot take it), `hacking/io_verilog.py` (IO models with
+  supply pins), `cdl_convert.py` (copies the IO CDL's `.include` in), `lvs_netlist.py --tie-pins VNW=VDD,VPW=VSS`
+  (netgen does not check the 9-track wells; KLayout LVS does).
+- The tools container's entrypoint replaces `PDK` from the contents of `PDK_ROOT`: set it after the entrypoint
+  (`docker run ... <image> env PDK=...`) or inside the shell.
+- 9-track timing: 9 STA corners (ss / ff at -40 and 125 C), synthesis excludes delay, clock and scan cells.
+  Timing derate, uncertainty and output load are not validated.
+- State: `demo_counter` passes (Netgen + KLayout LVS, KLayout DRC only `CHIPEDGE_EN_1`); `adpll_gen` routes with
+  0 violations, both LVS match, KLayout DRC = Calibre (density, CHIPEDGE), setup timing not met in its 1 GHz
+  digital paths. `demo_antenna` (4 mm die) and `demo_sim` use 9-track cells. **Open:** `demo_chip` is rewritten
+  for the new IO but not run; the regression (`testing/`) still has the 7-track and former IO testcases
+  (9-track and new IO ones are in work).
+
 ## Environment
 
 All EDA tools (KLayout 0.30, OpenROAD, LibreLane 3.0, Magic, ngspice) are used from the container
@@ -71,7 +96,7 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
   and `libs.tech/librelane/<lib>/antenna.pins`), so `CELL_GDS` must be the matching `*_M2.gds` (the plain GDS only has MET1 pins → every routed pin is open).
   The cell LEF/GDS pair and the liberty file names are picked per standard cell family (`regexp` on
   `STD_CELL_LIBRARY`); the technology LEF (`N551P6M_ecos.lef`) is the same for both families.
-- Three standard cell families are supported:
+- Standard cell families:
   - `ics55_LLSC_H7C{R,H,L}` — 7-track, public, from the `icsprout55-pdk` submodule. Default (`H7CR`).
     **Experimental: for flow testing, not for tapeout** (liberty not regenerated for the fixed layouts, see below).
     No further work on the unusable cells (decision of 2026-11-27); std cell work goes to the generated
