@@ -75,9 +75,10 @@ set ::env(KLAYOUT_DRC_RUNSET) "$::env(PDK_ROOT)/$::env(PDK)/libs.tech/klayout/te
 # The density rules (*_D_<n>) are left to KLayout.Density (same deck, select below): they
 # are chip properties, meaningless on a macro, and the chip is only complete after
 # KLayout.Filler. (The deck takes densityRules=False only, the former "0" had no effect.)
-# jobs: the rules in 4 KLayout processes, reports merged (IHP sg13g2 style, sv_run_jobs); each
-# process reads the layout, so memory grows with the number of jobs
-set ::env(KLAYOUT_DRC_DEFINES) [dict create densityRules False flat 1 jobs 4 ]
+# jobs: the rules in 2 KLayout processes, reports merged (IHP sg13g2 style, sv_run_jobs); each
+# process reads the layout and keeps its derived layers, so memory grows with the number of jobs
+# (4 jobs on the filled 1.6 mm ics55io chip took about 54 GB; override with KLAYOUT_DRC_DEFINES)
+set ::env(KLAYOUT_DRC_DEFINES) [dict create densityRules False flat 1 jobs 2 ]
 # Dummy fill (KLayout.Filler, Chip flow): AA / PO / MET1-5 / T4M2 dummies per the
 # AADUM / PODUM / MnDUM / T4M2DUM rules, see the script header. Rows get their AA / PO
 # density from the FILLDENS filler cells instead (FILL_CELLS).
@@ -88,13 +89,15 @@ set ::env(KLAYOUT_SEALRING_SCRIPT) "$::env(PDK_ROOT)/$::env(PDK)/libs.tech/klayo
 set ::env(PAD_EDGE_SPACING) 20
 # KLayout.Density: the DRC deck restricted to the density rules
 set ::env(KLAYOUT_DENSITY_RUNSET) "$::env(PDK_ROOT)/$::env(PDK)/libs.tech/klayout/tech/ics55.drc"
-set ::env(KLAYOUT_DENSITY_DEFINES) [dict create flat 1 ]
+# select: only the density rules (a Ruby regex over the rule names). It has to be part of
+# the "dict create" and free of brackets: a later "dict set" on the value is dropped by LibreLane
+# (TypeError while the PDK config loads), the step then ran the whole deck (4 h on a 1.6 mm
+# chip), and brackets inside "dict create" come through with Tcl braces around them. "_D_."
+# matches the same 35 rules as "_D_[0-9]".
+set ::env(KLAYOUT_DENSITY_DEFINES) [dict create flat 1 select _D_. ]
 if { $::env(PAD_CELL_LIBRARY) eq "ics55io" } {
-    set ::env(KLAYOUT_DENSITY_DEFINES) [dict create flat 1 IO 1825 ]
+    set ::env(KLAYOUT_DENSITY_DEFINES) [dict create flat 1 IO 1825 select _D_. ]
 }
-# "dict set": LibreLane takes the value as is; inside "dict create" Tcl quotes the brackets
-# as {_D_[0-9]} and the braces end up in the value (a format placeholder for the Chip flow)
-dict set ::env(KLAYOUT_DENSITY_DEFINES) select "_D_\[0-9\]"
 # Antenna: the vendor Calibre antenna runset (.ant), translated by the same generator
 # (incremental connectivity, per gate accumulation, diode allowance); KLayout.Antenna
 set ::env(KLAYOUT_ANTENNA_RUNSET) "$::env(PDK_ROOT)/$::env(PDK)/libs.tech/klayout/tech/ics55_antenna.drc"
@@ -114,7 +117,7 @@ set ::env(KLAYOUT_LVS_OPTIONS) [dict create run_mode deep ]
 # (the dicts are made again: "dict set" on a dict made by "dict create" with values fails in
 # LibreLane's Tcl bridge, TypeError in py_dict, and the key is lost)
 if { $::env(PAD_CELL_LIBRARY) eq "ics55io" } {
-    set ::env(KLAYOUT_DRC_DEFINES) [dict create densityRules False flat 1 jobs 4 IO 1825 ]
+    set ::env(KLAYOUT_DRC_DEFINES) [dict create densityRules False flat 1 jobs 2 IO 1825 ]
     set ::env(KLAYOUT_LVS_OPTIONS) [dict create run_mode deep IO TGOX_25 ]
     # dummy fill (ics55_fill.py): the IO cells, corner, fillers and bond pads only get T4M2 fill
     # (the script's default exclude pattern is the former vendor IO; with AA .. M5 fill inside the

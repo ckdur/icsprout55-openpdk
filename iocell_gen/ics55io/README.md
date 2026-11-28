@@ -102,10 +102,24 @@ supply pad), 1.6 x 1.6 mm, LibreLane 3.0 Chip flow, run tag `ics55io`:
   (IO=1825): density windows only (ACT_D_1_min 5, ACT_D_1_max 3, MET1_D_1_max 3, M2_D_1_min 2,
   PO_D_1/2_min 1, gradients *_D_3); M2_W_3 is gone. Without the exclusion the fill went into the
   pads: M3 / M4 / M5_D_1_max and 45 M1DUM_S_8.
-- KLayout antenna (`ics55_antenna.drc`, flat) on the full chip did not finish in 4 h (stopped;
-  OpenROAD antenna 0; KLayout antenna on a 4 x 2 pad ring: 0 markers, 51 min). Flow KLayout DRC,
-  Magic DRC and Netgen LVS: running when this was written (resumed from KLayout.SealRing with
-  KLayout.Antenna skipped).
+- **Full run from the start** (run tag `full`, `OUTPUT_CAP_LOAD 10000`, about 9 min, 3.1 GB peak in a
+  40 GB container, KLayout DRC / density / antenna skipped):
+  route DRC 0, OpenROAD antenna 0, power grid 0; Netgen LVS (cells and pads as abstracts) match;
+  STA 9 corners setup WS 11.2 ns, hold WS 0.104 ns; **1 max capacitance violation**, `clk_pad/p2c`
+  111 fF over the 100 fF liberty limit (open); Magic DRC 255 markers, MET2 slivers 10 nm wide that
+  Calibre does not find in the GDS. On the filled GDS with seal ring: **Calibre DRC density rules
+  only** (13 rules; the chip does not meet density), **Calibre antenna 0** (28 checks; the same setup
+  finds the 64 markers of the unrepaired demo_antenna that KLayout finds), **Calibre LVS
+  (TGOX_25) CORRECT** at transistor level, INCORRECT with two signals of one pad swapped.
+- **Not done on the full chip with open tools:** KLayout DRC (stopped), KLayout antenna (not finished
+  in 4 h; 4 x 2 pad ring: 0 markers, 51 min). KLayout LVS was run on the former layout only.
+
+The KLayout density step of the first chip run took about 4 h because its rule filter was lost in
+the PDK config (fixed; it ran all 713 rules). Its run time and memory with the filter are not measured.
+
+**Memory:** KLayout DRC of the filled chip runs flat; every process keeps every derived layer it has
+computed. With 4 jobs it took about 54 GB (2026-11-28). The PDK now uses 2 jobs (memory of that on
+this chip is not measured). Run big jobs one at a time, in a container with a memory limit.
 
 ## Verification
 

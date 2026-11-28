@@ -42,6 +42,10 @@ test design, own OpenROAD flow: `cd adpll_gen && make PDK=ics55`).
 - **The ICS55 v2 IO GDS has no active (2/1) and no drawn gate poly (41/1) layers**: no IO transistor can be
   extracted (LVS: `no_layout_devices`, never a pass) and `CT_EN_1` etc. fire on it (Calibre too).
 
+**KLayout DRC memory:** flat DRC of a filled chip is very large (4 jobs: ~54 GB, 2026-11-28; the system closed
+other programs). The PDK uses `jobs 2`; run one big job at a time with a container memory limit. A fix that releases
+derived layers after their last use is in work (branch `drc-memory`).
+
 ## Environment
 
 All EDA tools (KLayout 0.30, OpenROAD, LibreLane 3.0, Magic, ngspice) are used from the container
@@ -279,8 +283,9 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
 ## Known gaps
 
 - LibreLane's Tcl bridge loses `dict set` on a dict made by `dict create` with values (TypeError in
-  `py_dict`, two per config load): `KLAYOUT_DENSITY_DEFINES select` of config.tcl never reaches
-  KLayout.Density (resolved.json has only `flat`). The ics55io branch re-creates its dicts instead.
+  `py_dict`): put every key of a `*_DEFINES` dict into one `dict create`, without brackets. (Fixed
+  2026-11-28 for `KLAYOUT_DENSITY_DEFINES select`: it never reached KLayout.Density, which then ran the
+  whole deck, ~4 h on the 1.6 mm ics55io chip. The run time with the filter is not measured yet.)
 - `ics55_fill.py` excludes only `^P65_1233_` (former IO) by default: the v2 vendor IO cells get
   AA .. M5 fill (ics55io sets `KLAYOUT_FILLER_DEFINES exclude_cells ^C4MIO_`).
 

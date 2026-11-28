@@ -14,9 +14,13 @@ meta:
     # Magic reports some overlaps which can be ignored
     Checker.IllegalOverlap: null
 
-    # Disable KLayout DRC
-    #KLayout.DRC: null
-    #Checker.KLayoutDRC: null
+    # KLayout DRC, density and antenna of this 1.6 mm chip are SKIPPED (see the memory note in
+    # iocell_gen/ics55io/README.md): flat DRC with 4 jobs took about 54 GB and made the system
+    # close other programs, antenna did not finish in 4 h; density took 4 h with a PDK bug that ran the
+    # whole deck, fixed since but not measured again. Check the
+    # filled GDS with Calibre, or remove these lines on a machine with enough memory and time.
+    KLayout.DRC: null
+    Checker.KLayoutDRC: null
 
     # Magic DRC (translated subset of the Calibre deck, on the routing over the
     # cell abstracts, MAGIC_DRC_USE_GDS below) and Magic extraction + Netgen LVS
@@ -29,13 +33,11 @@ meta:
     # above 255. The GDS is the KLayout one (PRIMARY_GDSII_STREAMOUT_TOOL).
     Magic.StreamOut: null
 
-    # Disable KLayout antenna check
-    #KLayout.Antenna: null
-    #Checker.KLayoutAntenna: null
+    KLayout.Antenna: null
+    Checker.KLayoutAntenna: null
 
-    # Disable KLayout density check
-    #KLayout.Density: null
-    #Checker.KLayoutDensity: null
+    KLayout.Density: null
+    Checker.KLayoutDensity: null
 
     # Save time
     #OpenROAD.IRDropReport: null
