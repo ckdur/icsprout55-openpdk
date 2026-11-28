@@ -40,6 +40,8 @@ or fixing rules, review the differences and then rerun with `--update`.
 | `drc_io` | `IC055L_GPIO3P3V_CDG_6M_0901.gds` | the 39 cells in a grid under `ALL` |
 | `lvs_stdcell_9T{S,H,L}VT` | GDS + CDL | all cells under `ALL`, `tapless=true` |
 | `lvs_io` | IO GDS + CDL | one run per cell, implicit supply nets |
+| `drc_ics55io` | `ics55io/gds/ics55io.gds` (generated IO library, experimental) | the 23 cells in a grid under `ALL`, `-rd IO=1825` |
+| `lvs_ics55io` | ics55io GDS + CDL | one run per cell, `-rd IO=TGOX_25`, no implicit nets |
 | `ant_vehicle` | `antenna/ant_test.gds` (15 antenna cases) | `ics55_antenna.drc`; golden = what Calibre reports |
 | `ant_stdcell_9TSVT` | SVT cells, abutted | `ics55_antenna.drc` (no findings) |
 
@@ -78,6 +80,7 @@ complete rule set; nothing is relaxed or waived. Markers of the goldens (KLayout
 | `drc_stdcell_9T{S,H,L}VT` | 24158 / 24159 / 24159 | 13 / 14 / 14 | LU_S_2_NTAP 12611, LU_S_2_PTAP 10820, NW1_R_1 717, density minima |
 | `drc_abut_9T{S,H,L}VT` | 23167 each | 8 | LU_S_2_NTAP 11860, LU_S_2_PTAP 10483, NW1_R_1 819, density minima |
 | `drc_io` | 156426 | 29 | CT_EN_1 146121, CT_S_2 9793, NW1_R_1 249 |
+| `drc_ics55io` | 53 | 19 | NW1_R_1 18 (wells of the standalone Corner / fillers, tapped by the ring neighbours in a pad ring), density minima / gradients (`*_D_*`) |
 
 - Standard cells: only latch-up (`LU_S_2_*`, the wrapped cells have no taps), untapped wells
   (`NW1_R_1`) and density minima (`*_D_*_min`, not a filled chip).
@@ -95,6 +98,11 @@ deep mode runs; the three `drc_stdcell_9T*` testcases were not compared as such.
 
 9-track: all 711 cells with devices match in each of SVT / HVT / LVT (the 8 `FILL*` cells have none).
 IO: see above (10 trivial matches, 29 `no_layout_devices`).
+ics55io (`lvs_ics55io`, the 23 library cells of `ics55io/cell_list`): all match; the 15 IO pad cells
+with devices extracted (the 8 corner / filler / bond pad cells have none). The subcells are not run
+alone: the generator's implant fix is drawn flat in each library cell, so a subcell by itself has no
+NP / PP and no devices. Calibre (DRC, the same `IO=1825`) gives the same counts per rule on the cells
+(`hacking/io_gen/README.md`).
 
 ## Tools
 

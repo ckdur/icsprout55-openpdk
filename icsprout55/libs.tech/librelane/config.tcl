@@ -8,6 +8,9 @@ if { ![info exist ::env(STD_CELL_LIBRARY)] } {
     set ::env(STD_CELL_LIBRARY) "ICsprout55_9TSVT_basic"
 }
 
+# IO library: the vendor IC055L_GPIO3P3V_CDG, or the generated (experimental) ics55io with
+# --pad ics55io / PAD_CELL_LIBRARY (views selected further down, ring settings in
+# libs.tech/librelane/<pad library>/config.tcl)
 if { ![info exist ::env(PAD_CELL_LIBRARY)] } {
 	set ::env(PAD_CELL_LIBRARY) "IC055L_GPIO3P3V_CDG"
 }
@@ -86,6 +89,9 @@ set ::env(PAD_EDGE_SPACING) 20
 # KLayout.Density: the DRC deck restricted to the density rules
 set ::env(KLAYOUT_DENSITY_RUNSET) "$::env(PDK_ROOT)/$::env(PDK)/libs.tech/klayout/tech/ics55.drc"
 set ::env(KLAYOUT_DENSITY_DEFINES) [dict create flat 1 ]
+if { $::env(PAD_CELL_LIBRARY) eq "ics55io" } {
+    set ::env(KLAYOUT_DENSITY_DEFINES) [dict create flat 1 IO 1825 ]
+}
 # "dict set": LibreLane takes the value as is; inside "dict create" Tcl quotes the brackets
 # as {_D_[0-9]} and the braces end up in the value (a format placeholder for the Chip flow)
 dict set ::env(KLAYOUT_DENSITY_DEFINES) select "_D_\[0-9\]"
@@ -102,6 +108,19 @@ set ::env(KLAYOUT_LVS_SCRIPT) "$::env(PDK_ROOT)/$::env(PDK)/libs.tech/klayout/te
 # substrate, and pins shorted in every instance (split IO rails, cell wells) are
 # joined by the runset itself. Forcing them would hide missing taps.
 set ::env(KLAYOUT_LVS_OPTIONS) [dict create run_mode deep ]
+# ics55io (--pad ics55io): its IO transistors are the ICS55 v2 3.3 V devices with the OD marker
+# (nmod3p3_lp / pmod3p3_lp), deck switch IO=1825 / TGOX_25; the decks' default (1833 / TGOX_33)
+# is the former TG device set
+# (the dicts are made again: "dict set" on a dict made by "dict create" with values fails in
+# LibreLane's Tcl bridge, TypeError in py_dict, and the key is lost)
+if { $::env(PAD_CELL_LIBRARY) eq "ics55io" } {
+    set ::env(KLAYOUT_DRC_DEFINES) [dict create densityRules False flat 1 jobs 4 IO 1825 ]
+    set ::env(KLAYOUT_LVS_OPTIONS) [dict create run_mode deep IO TGOX_25 ]
+    # dummy fill (ics55_fill.py): the IO cells, corner, fillers and bond pads only get T4M2 fill
+    # (the script's default exclude pattern is the former vendor IO; with AA .. M5 fill inside the
+    # pads the chip had M3 / M4 / M5_D_1_max windows and M1DUM_S_8 markers)
+    set ::env(KLAYOUT_FILLER_DEFINES) [dict create exclude_cells "^C4MIO_" ]
+}
 
 set ::env(NETGEN_SETUP) "$::env(PDK_ROOT)/$::env(PDK)/libs.tech/netgen/ics55_setup.tcl"
 
@@ -206,19 +225,40 @@ if { [info exists scl_fill_views] } {
     set ::env(CELL_CDLS) [list "$scl_dir/cdl/$::env(STD_CELL_LIBRARY).cdl" "$fill_cdl"]
 }
 
-# IO cells and their separate bond pad cells (IC055L_GPIO3P3V_CDG/config.tcl)
-set ::env(PAD_LEFS) [list \
-    "$io_dir/lef/IC055L_GPIO3P3V_CDG_6M.lef" \
-    "$io_dir/lef/IC055L_PAD_1P6M_5IM_T4M2.lef" \
-]
-set ::env(PAD_GDS) [list \
-    "$io_dir/gds/IC055L_GPIO3P3V_CDG_6M_0901.gds" \
-    "$io_dir/gds/IC055L_PAD_1P6M_5IM_T4M2.gds" \
-]
-# with the supply pins of the LEF (hacking/io_verilog.py, install.sh)
-set ::env(PAD_VERILOG_MODELS) "$io_dir/verilog/IC055L_GPIO3P3V_CDG_openpdk.v"
-set ::env(PAD_SPICE_MODELS) "$io_dir/spice/IC055L_GPIO3P3V_CDG_lvs.spice"
-set ::env(PAD_CDLS) "$io_dir/cdl/IC055L_GPIO3P3V_CDG.cdl"
+if { $::env(PAD_CELL_LIBRARY) eq "ics55io" } {
+    # Generated IO cells (iocell_gen/ics55io, ics55io/config.tcl): one GDS / LEF with the IO cells,
+    # corner, fillers and the bond pad. Liberty: ngspice characterization of the netlists
+    # (pre-layout, hacking/io_gen/sim/char.py), one file per STA corner.
+    set ::env(PAD_LEFS) [list "$io_dir/lef/ics55io.lef"]
+    set ::env(PAD_GDS) [list "$io_dir/gds/ics55io.gds"]
+    set ::env(PAD_VERILOG_MODELS) "$io_dir/verilog/ics55io.v"
+    set ::env(PAD_SPICE_MODELS) "$io_dir/spice/ics55io_lvs.spice"
+    set ::env(PAD_CDLS) "$io_dir/cdl/ics55io.cdl"
+    set io_lib_tt "$io_dir/liberty/ics55io_tt_025C_1v20.lib"
+    set io_lib_ss "$io_dir/liberty/ics55io_ss_125C_1v08.lib"
+    set io_lib_ff "$io_dir/liberty/ics55io_ff_n40C_1v32.lib"
+    set io_lib_ss_cold "$io_dir/liberty/ics55io_ss_n40C_1v08.lib"
+    set io_lib_ff_hot "$io_dir/liberty/ics55io_ff_125C_1v32.lib"
+} else {
+    # IO cells and their separate bond pad cells (IC055L_GPIO3P3V_CDG/config.tcl)
+    set ::env(PAD_LEFS) [list \
+        "$io_dir/lef/IC055L_GPIO3P3V_CDG_6M.lef" \
+        "$io_dir/lef/IC055L_PAD_1P6M_5IM_T4M2.lef" \
+    ]
+    set ::env(PAD_GDS) [list \
+        "$io_dir/gds/IC055L_GPIO3P3V_CDG_6M_0901.gds" \
+        "$io_dir/gds/IC055L_PAD_1P6M_5IM_T4M2.gds" \
+    ]
+    # with the supply pins of the LEF (hacking/io_verilog.py, install.sh)
+    set ::env(PAD_VERILOG_MODELS) "$io_dir/verilog/IC055L_GPIO3P3V_CDG_openpdk.v"
+    set ::env(PAD_SPICE_MODELS) "$io_dir/spice/IC055L_GPIO3P3V_CDG_lvs.spice"
+    set ::env(PAD_CDLS) "$io_dir/cdl/IC055L_GPIO3P3V_CDG.cdl"
+    set io_lib_tt "$io_dir/liberty/ic055l_gpio3p3v_cdg_tt_v1p20_v3p30_25c_nldm.lib"
+    set io_lib_ss "$io_dir/liberty/ic055l_gpio3p3v_cdg_ss_v1p08_v2p97_125c_nldm.lib"
+    set io_lib_ff "$io_dir/liberty/ic055l_gpio3p3v_cdg_ff_v1p32_v3p63_m40c_nldm.lib"
+    set io_lib_ss_cold "$io_dir/liberty/ic055l_gpio3p3v_cdg_ss_v1p08_v2p97_m40c_nldm.lib"
+    set io_lib_ff_hot "$io_dir/liberty/ic055l_gpio3p3v_cdg_ff_v1p32_v3p63_125c_nldm.lib"
+}
 
 # --- Timing libraries (tech.yml: sta.libs) ------------------------------------
 # Exactly one entry must match DEFAULT_CORNER (nom_tt_025C_1v20). The RC corner
@@ -227,15 +267,15 @@ set ::env(PAD_CDLS) "$io_dir/cdl/IC055L_GPIO3P3V_CDG.cdl"
 set ::env(LIB) [dict create]
 dict set ::env(LIB) "*_tt_025C_1v20" "\
     $scl_lib_tt\
-    $io_dir/liberty/ic055l_gpio3p3v_cdg_tt_v1p20_v3p30_25c_nldm.lib\
+    $io_lib_tt\
 "
 dict set ::env(LIB) "*_ss_125C_1v08" "\
     $scl_lib_ss\
-    $io_dir/liberty/ic055l_gpio3p3v_cdg_ss_v1p08_v2p97_125c_nldm.lib\
+    $io_lib_ss\
 "
 dict set ::env(LIB) "*_ff_n40C_1v32" "\
     $scl_lib_ff\
-    $io_dir/liberty/ic055l_gpio3p3v_cdg_ff_v1p32_v3p63_m40c_nldm.lib\
+    $io_lib_ff\
 "
 
 # STA corners. The nom_* ones use the typical wires; max_* (setup) and min_* (hold) pair the
@@ -245,11 +285,11 @@ dict set ::env(LIB) "*_ff_n40C_1v32" "\
 if { [info exists scl_lib_ss_cold] && [info exists scl_lib_ff_hot] } {
     dict set ::env(LIB) "*_ss_n40C_1v08" "\
     $scl_lib_ss_cold\
-    $io_dir/liberty/ic055l_gpio3p3v_cdg_ss_v1p08_v2p97_m40c_nldm.lib\
+    $io_lib_ss_cold\
 "
     dict set ::env(LIB) "*_ff_125C_1v32" "\
     $scl_lib_ff_hot\
-    $io_dir/liberty/ic055l_gpio3p3v_cdg_ff_v1p32_v3p63_125c_nldm.lib\
+    $io_lib_ff_hot\
 "
     set ::env(STA_CORNERS) [list \
         "nom_tt_025C_1v20" \

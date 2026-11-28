@@ -1,0 +1,279 @@
+c4m-flexio: LevelDown: optional IOVDD powered input stage (spec.leveldown_iostage).
+Two inverters with IO gates on iovdd/vss in the empty IO row of the cell, in front of the
+hv inverter, so the input switching point follows IOVDD (~1.6 V at 3.3 V) instead of VDD.
+Optional sizes of the first inverter spec.leveldown_iostage_nw / _pw, spacing spec.leveldown_iostage_actspace.
+
+--- a/c4m/flexio/factory.py	2026-11-28 02:43:44.763228090 +0900
++++ b/c4m/flexio/factory.py	2026-11-28 08:50:53.050584385 +0900
+@@ -3197,6 +3197,19 @@
+ 
+         prot = circuit.instantiate(fab.get_cell("SecondaryProtection"), name="secondprot")
+ 
++        # Optional IOVDD powered input stage (spec.leveldown_iostage): two inverters
++        # with IO gates on iovdd/vss in the IO row in front of the hv inverter, so the
++        # input threshold is set relative to IOVDD instead of VDD.
++        iostage = getattr(spec, "leveldown_iostage", False)
++        if iostage:
++            ion_w = getattr(spec, "leveldown_iostage_nw", None) or comp.maxionmos_w
++            iop_w = getattr(spec, "leveldown_iostage_pw", None) or comp.maxiopmos_w
++            n_ioinv1 = circuit.instantiate(spec.ionmos, name="n_ioinv1", w=ion_w)
++            p_ioinv1 = circuit.instantiate(spec.iopmos, name="p_ioinv1", w=iop_w)
++            # second inverter drives the hv inverter: full row height
++            n_ioinv2 = circuit.instantiate(spec.ionmos, name="n_ioinv2", w=comp.maxionmos_w)
++            p_ioinv2 = circuit.instantiate(spec.iopmos, name="p_ioinv2", w=comp.maxiopmos_w)
++
+         # Create the nets
+         circuit.new_net(name="vdd", external=True, childports=(
+             p_hvinv.ports["sourcedrain1"], p_hvinv.ports["bulk"],
+@@ -3205,9 +3218,17 @@
+         circuit.new_net(name="vss", external=True, childports=(
+             n_hvinv.ports["sourcedrain1"], n_hvinv.ports["bulk"],
+             n_lvinv.ports["sourcedrain2"], n_lvinv.ports["bulk"],
++            *((
++                n_ioinv1.ports["sourcedrain1"], n_ioinv1.ports["bulk"],
++                n_ioinv2.ports["sourcedrain1"], n_ioinv2.ports["bulk"],
++            ) if iostage else ()),
+         ))
+         circuit.new_net(name="iovdd", external=True, childports=(
+             prot.ports["iovdd"],
++            *((
++                p_ioinv1.ports["sourcedrain1"], p_ioinv1.ports["bulk"],
++                p_ioinv2.ports["sourcedrain1"], p_ioinv2.ports["bulk"],
++            ) if iostage else ()),
+         ))
+         circuit.new_net(name="iovss", external=True, childports=(
+             prot.ports["iovss"],
+@@ -3215,10 +3236,24 @@
+         circuit.new_net(name="pad", external=True, childports=(
+             prot.ports["pad"],
+         ))
+-        circuit.new_net(name="padres", external=False, childports=(
+-            prot.ports["core"],
+-            n_hvinv.ports["gate"], p_hvinv.ports["gate"],
+-        ))
++        if not iostage:
++            circuit.new_net(name="padres", external=False, childports=(
++                prot.ports["core"],
++                n_hvinv.ports["gate"], p_hvinv.ports["gate"],
++            ))
++        else:
++            circuit.new_net(name="padres", external=False, childports=(
++                prot.ports["core"],
++                n_ioinv1.ports["gate"], p_ioinv1.ports["gate"],
++            ))
++            circuit.new_net(name="padres_ion", external=False, childports=(
++                n_ioinv1.ports["sourcedrain2"], p_ioinv1.ports["sourcedrain2"],
++                n_ioinv2.ports["gate"], p_ioinv2.ports["gate"],
++            ))
++            circuit.new_net(name="padres_io", external=False, childports=(
++                n_ioinv2.ports["sourcedrain2"], p_ioinv2.ports["sourcedrain2"],
++                n_hvinv.ports["gate"], p_hvinv.ports["gate"],
++            ))
+         circuit.new_net(name="padres_n", external=False, childports=(
+             n_hvinv.ports["sourcedrain2"], p_hvinv.ports["sourcedrain2"],
+             n_lvinv.ports["gate"], p_lvinv.ports["gate"],
+@@ -3312,6 +3347,35 @@
+             y=(-_actvdd_bounds.top + 0.5*comp.minwidth_activewithcontact),
+         )
+ 
++        # IOVDD input stage in the IO row: [vss|g1|ion] [vss|g2|io] for the nmos,
++        # [iovdd|g1|ion] [iovdd|g2|io] for the pmos
++        iostage = getattr(spec, "leveldown_iostage", False)
++        if iostage:
++            # start at the core pin of the secondary protection so gate 1 is above it
++            iorow_left = max(
++                0.5*comp.min_oxactive_space,
++                l_prot.bounds(net=nets["padres"], mask=metal2pin.mask).left,
++            )
++            def _string(name, y, x_actleft):
++                l = layouter.transistors_layout(trans_specs=(
++                    _lay.MOSFETInstSpec(
++                        inst=cast(_ckt._PrimitiveInstance, insts[name]),
++                        contact_left=contact, contact_right=contact,
++                    ),
++                ))
++                return layouter.place(
++                    l, x=(x_actleft - l.bounds(mask=active.mask).left), y=y,
++                )
++            l_n_ioinv1 = _string("n_ioinv1", comp.maxionmos_y, iorow_left)
++            l_p_ioinv1 = _string("p_ioinv1", comp.maxiopmos_y, iorow_left)
++            x2 = max(
++                l_n_ioinv1.bounds(mask=active.mask).right,
++                l_p_ioinv1.bounds(mask=active.mask).right,
++            ) + getattr(spec, "leveldown_iostage_actspace", active.min_space)
++            l_n_ioinv2 = _string("n_ioinv2", comp.maxionmos_y, x2)
++            l_p_ioinv2 = _string("p_ioinv2", comp.maxiopmos_y, x2)
++            io_lays = (l_n_ioinv1, l_p_ioinv1, l_n_ioinv2, l_p_ioinv2)
++
+         # Cell boundary
+         #
+         secprot = fab.get_cell("SecondaryProtection")
+@@ -3344,8 +3408,9 @@
+         rect = l_prot.bounds(net=net, mask=metal2pin.mask)
+         layouter.add_wire(net=net, wire=metal2, pin=metal2pin, shape=rect)
+ 
+-        # padres
+-        net = nets["padres"]
++        # padres (padres_io with the IOVDD input stage)
++        net = nets["padres_io"] if iostage else nets["padres"]
++        hvgate_net = net
+         rect1 = l_n_hvinv.bounds(mask=poly.mask)
+         rect2 = l_p_hvinv.bounds(mask=poly.mask)
+         assert rect1.top < rect2.bottom
+@@ -3368,12 +3433,94 @@
+         x = rect1.right - rect2.right
+         l_hv_via1 = layouter.place(l, x=x, y=y)
+ 
+-        rect1 = l_hv_via1.bounds(mask=metal2.mask)
+-        rect2 = l_prot.bounds(net=net, mask=metal2pin.mask)
+-        assert rect1.left >= rect2.left
+-        l_m2_padres = layouter.add_wire(net=net, wire=metal2, shape=_geo.Rect.from_rect(
+-            rect=rect1, bottom=rect2.top,
+-        ))
++        if not iostage:
++            rect1 = l_hv_via1.bounds(mask=metal2.mask)
++            rect2 = l_prot.bounds(net=net, mask=metal2pin.mask)
++            assert rect1.left >= rect2.left
++            l_m2_padres = layouter.add_wire(net=net, wire=metal2, shape=_geo.Rect.from_rect(
++                rect=rect1, bottom=rect2.top,
++            ))
++        else:
++            # Gate connections of the two IO inverters in the gap between pmos and nmos
++            def _gate(l_n, l_p, gnet):
++                rn = l_n.bounds(mask=poly.mask)
++                rp = l_p.bounds(mask=poly.mask)
++                assert rp.top < rn.bottom
++                layouter.add_wire(wire=poly, net=gnet, shape=_geo.Rect(
++                    left=min(rn.left, rp.left), bottom=rp.top,
++                    right=max(rn.right, rp.right), top=rn.bottom,
++                ))
++                l = layouter.wire_layout(
++                    net=gnet, wire=contact, bottom=poly,
++                    top_enclosure=chm1_enclosure.wide(),
++                )
++                rc = l.bounds(mask=poly.mask)
++                x = tech.on_grid(0.5*(rn.left + rn.right) - 0.5*(rc.left + rc.right))
++                y = tech.on_grid(0.5*(rp.top + rn.bottom))
++                return layouter.place(l, x=x, y=y), y
++            def _drain(l_n, l_p, dnet):
++                rn = l_n.bounds(mask=metal1.mask, net=dnet)
++                rp = l_p.bounds(mask=metal1.mask, net=dnet)
++                return layouter.add_wire(net=dnet, wire=metal1, shape=_geo.Rect(
++                    left=max(rn.left, rp.left), bottom=rp.bottom,
++                    right=min(rn.right, rp.right), top=rn.top,
++                ))
++            l_g1, y_g = _gate(l_n_ioinv1, l_p_ioinv1, nets["padres"])
++            l_g2, _ = _gate(l_n_ioinv2, l_p_ioinv2, nets["padres_ion"])
++            l_d1 = _drain(l_n_ioinv1, l_p_ioinv1, nets["padres_ion"])
++            l_d2 = _drain(l_n_ioinv2, l_p_ioinv2, nets["padres_io"])
++            # sources to the rails
++            for l_n, l_p in ((l_n_ioinv1, l_p_ioinv1), (l_n_ioinv2, l_p_ioinv2)):
++                rn = l_n.bounds(mask=metal1.mask, net=nets["vss"])
++                layouter.add_wire(net=nets["vss"], wire=metal1, shape=_geo.Rect.from_rect(
++                    rect=rn, top=spec.iorow_height,
++                ))
++                rp = l_p.bounds(mask=metal1.mask, net=nets["iovdd"])
++                layouter.add_wire(net=nets["iovdd"], wire=metal1, shape=_geo.Rect.from_rect(
++                    rect=rp, bottom=0.0,
++                ))
++            # padres_ion: drain 1 to gate 2 on metal1 through the gap
++            rd = l_d1.bounds(mask=metal1.mask)
++            rg = l_g2.bounds(mask=metal1.mask)
++            layouter.add_wire(net=nets["padres_ion"], wire=metal1, shape=_geo.Rect(
++                left=rd.left, bottom=rg.bottom, right=rg.right, top=rg.top,
++            ))
++            # padres: secondary protection core pin to gate 1 on metal2
++            rg1 = l_g1.bounds(mask=metal1.mask)
++            # metal1 pad of gate 1 to the minimum area, extended left over the source
++            # column (the source straps leave it up and down, not through the gap)
++            if metal1.min_area is not None:
++                h = rg1.top - rg1.bottom
++                w = tech.on_grid(metal1.min_area/h, mult=2, rounding="ceiling")
++                if w > (rg1.right - rg1.left):
++                    layouter.add_wire(net=nets["padres"], wire=metal1, shape=_geo.Rect.from_rect(
++                        rect=rg1, left=(rg1.right - w),
++                    ))
++            l = layouter.wire_layout(net=nets["padres"], wire=via1, bottom_enclosure="wide")
++            rv = l.bounds(mask=metal1.mask)
++            x = tech.on_grid(0.5*(rg1.left + rg1.right) - 0.5*(rv.left + rv.right))
++            l_g1_via1 = layouter.place(l, x=x, y=y_g)
++            rect1 = l_g1_via1.bounds(mask=metal2.mask)
++            rect2 = l_prot.bounds(net=nets["padres"], mask=metal2pin.mask)
++            assert rect1.left >= rect2.left and rect1.right <= rect2.right, (rect1, rect2)
++            layouter.add_wire(net=nets["padres"], wire=metal2, shape=_geo.Rect.from_rect(
++                rect=rect1, bottom=rect2.top,
++            ))
++            # padres_io: drain 2 up to the hv inverter gate on metal2
++            rd2 = l_d2.bounds(mask=metal1.mask)
++            l = layouter.wire_layout(net=net, wire=via1)
++            rv = l.bounds(mask=metal1.mask)
++            x = tech.on_grid(0.5*(rd2.left + rd2.right) - 0.5*(rv.left + rv.right))
++            l_d2_via1 = layouter.place(l, x=x, y=y_g)
++            rect1 = l_d2_via1.bounds(mask=metal2.mask)
++            rect2 = l_hv_via1.bounds(mask=metal2.mask)
++            assert rect1.left > rect2.right
++            layouter.add_wire(net=net, wire=metal2, shape=_geo.Rect.from_rect(
++                rect=rect1, top=rect2.top,
++            ))
++            l_m2_padres = layouter.add_wire(net=net, wire=metal2, shape=_geo.Rect.from_rect(
++                rect=rect2, right=rect1.right,
++            ))
+ 
+         # padres_n
+         net = nets["padres_n"] # Output of hv inverter
+@@ -3435,7 +3582,7 @@
+         layouter.add_wire(net=nets["padres_n"], wire=metal1, shape=shape)
+         left = tech.on_grid(mid + 0.5*metal1.min_space, rounding="ceiling")
+         shape = _geo.Rect.from_rect(rect=rect2, left=left)
+-        layouter.add_wire(net=nets["padres"], wire=metal1, shape=shape)
++        layouter.add_wire(net=hvgate_net, wire=metal1, shape=shape)
+ 
+         # vss
+         net = nets["vss"]
+@@ -3528,8 +3675,44 @@
+             layouter.add_portless(prim=pimplant, shape=shape)
+ 
+         # Join transistor oxide layer
+-        bounds = layout.bounds(mask=oxide.mask)
+-        layouter.add_portless(prim=oxide, shape=bounds)
++        if not iostage:
++            bounds = layout.bounds(mask=oxide.mask)
++            layouter.add_portless(prim=oxide, shape=bounds)
++        else:
++            b1 = l_n_hvinv.bounds(mask=oxide.mask)
++            b2 = l_p_hvinv.bounds(mask=oxide.mask)
++            layouter.add_portless(prim=oxide, shape=_geo.Rect(
++                left=min(b1.left, b2.left), bottom=min(b1.bottom, b2.bottom),
++                right=max(b1.right, b2.right), top=max(b1.top, b2.top),
++            ))
++
++            # IO row: oxide (and gate markers inside it), implants, iovdd nwell
++            def _bb(lays, mask):
++                bbs = tuple(l.bounds(mask=mask) for l in lays)
++                return _geo.Rect(
++                    left=min(b.left for b in bbs), bottom=min(b.bottom for b in bbs),
++                    right=max(b.right for b in bbs), top=max(b.top for b in bbs),
++                )
++            bb = _bb(io_lays, oxide.mask)
++            layouter.add_portless(prim=oxide, shape=_geo.Rect.from_rect(
++                rect=bb, bottom=comp.io_oxidebottom, top=comp.io_oxidetop,
++            ))
++            for m in (getattr(spec.ionmos.gate, "inside", None) or ()):
++                layouter.add_portless(prim=m, shape=_bb(io_lays, m.mask))
++            ionimpl = comp.ionimplant
++            iopimpl = comp.iopimplant
++            if ionimpl is not None:
++                layouter.add_portless(
++                    prim=ionimpl, shape=_bb((l_n_ioinv1, l_n_ioinv2), ionimpl.mask),
++                )
++            if iopimpl is not None:
++                layouter.add_portless(
++                    prim=iopimpl, shape=_bb((l_p_ioinv1, l_p_ioinv2), iopimpl.mask),
++                )
++            bb = _bb((l_p_ioinv1, l_p_ioinv2), nwell.mask)
++            layouter.add_wire(net=nets["iovdd"], wire=nwell, shape=_geo.Rect.from_rect(
++                rect=bb, bottom=0.0, top=max(bb.top, spec.iorow_nwell_height),
++            ))
+ 
+ 
+ class _GateLevelUp(_cell._FactoryOnDemandCell):

@@ -1,0 +1,28 @@
+c4m-flexio: level up shifters: optional extra space before the input column
+(spec.levelup_icol_extra). With the small ICS55 1.2 V devices the input column comes so
+close that the M2 stubs of i and i_n to the level shifter gates overlap (short i / i_n).
+
+--- a/c4m/flexio/factory.py	2026-11-28 02:00:31.957130795 +0900
++++ b/c4m/flexio/factory.py	2026-11-28 02:00:31.942991652 +0900
+@@ -1635,7 +1635,10 @@
+         shape = _geo.Rect.from_rect(rect=chvdd_m1bounds, top=spec.cells_height)
+         layouter.add_wire(net=nets["vdd"], wire=metal1, shape=shape)
+ 
++        # ICS55 port: optional extra space before the input column; with small 1.2 V
++        # devices the M2 stubs of i and i_n to the level shifter gates overlap otherwise
+         x += comp.minwidth_activewithcontact + active.min_space
++        x += getattr(spec, "levelup_icol_extra", 0.0)
+         bottom = comp.maxnmos_activebottom
+         top = comp.maxnmos_activetop
+         i_nactcont_lay = l = layouter.add_wire(
+@@ -2508,7 +2511,10 @@
+         shape = _geo.Rect.from_rect(rect=chvdd_m1bounds, top=spec.cells_height)
+         layouter.add_wire(net=nets["vdd"], wire=metal1, shape=shape)
+ 
++        # ICS55 port: optional extra space before the input column; with small 1.2 V
++        # devices the M2 stubs of i and i_n to the level shifter gates overlap otherwise
+         x += comp.minwidth_activewithcontact + active.min_space
++        x += getattr(spec, "levelup_icol_extra", 0.0)
+         bottom = comp.maxnmos_activebottom
+         top = comp.maxnmos_activetop
+         i_nactcont_lay = l = layouter.add_wire(

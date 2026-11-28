@@ -1,0 +1,26 @@
+c4m-flexio: join the segments of a track at the left and right cell edge.
+Each track is drawn as separate segments (tracksegment_maxpitch); nothing in a cell joins
+them, so LVS sees every segment as its own net (also in the IHP reference: its
+IOPadAnalog LVS failure). ICS55 needs narrow segments (12 um metal limit), so this matters.
+Enabled by spec.trackbridge_width (ics55io/io.py).
+
+--- a/c4m/flexio/cell.py	2026-11-28 01:27:54.540349697 +0900
++++ b/c4m/flexio/cell.py	2026-11-28 01:27:54.531644827 +0900
+@@ -921,6 +921,17 @@
+                 shape = _geo.Rect(left=0.0, bottom=bottom, right=cell_width, top=top)
+                 layouter.add_wire(net=net, wire=mspec.prim, pin=mspec.prim.pin, shape=shape)
+ 
++                # ICS55 port: the segments of a track are separate rectangles; join them at
++                # the left and right cell edge so that a track is one net in every cell.
++                bridge_w = getattr(fab.spec, "trackbridge_width", None)
++                if (bridge_w is not None) and (segment_spec is not track_segments[-1]):
++                    next_bottom = track_segments[
++                        track_segments.index(segment_spec) + 1
++                    ].bottom + 0.5*space
++                    for left, right in ((0.0, bridge_w), (cell_width - bridge_w, cell_width)):
++                        shape = _geo.Rect(left=left, bottom=top, right=right, top=next_bottom)
++                        layouter.add_wire(net=net, wire=mspec.prim, shape=shape)
++
+                 if n_metal < (len(comp.track_metalspecs) - (1 if connect_top else 2)): # Not top metal
+                     via = mspec.top_via
+                     mspec2 = comp.track_metalspecs[n_metal + 1]

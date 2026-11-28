@@ -1,0 +1,14 @@
+c4m-flexio: RC clamp: space the pad wire 2*min_space from the wide clamp gate pin (M2_S_3).
+
+--- a/c4m/flexio/cell.py	2026-11-28 01:42:11.306971222 +0900
++++ b/c4m/flexio/cell.py	2026-11-28 01:42:11.290893422 +0900
+@@ -2137,7 +2137,8 @@
+             w = m2bb.height
+             x1 = m2bb.center.x
+             y1 = m2bb.center.y
+-            x2 = nclamp_m2pinbb.right + metal2.min_space + w
++            # ICS55 port: 2*min_space, the gate pin is wide metal (M2_S_3)
++            x2 = nclamp_m2pinbb.right + 2*metal2.min_space + w
+             y2 = padm2_bounds.top
+             shape = _geo.MultiPath(
+                 _geo.Start(point=m2bb.center, width=w),

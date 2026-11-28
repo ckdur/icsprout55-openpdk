@@ -1,0 +1,42 @@
+c4m-flexio: level up shifters: right contacts of the 3.3 V n_lvld_n / p_lvld_n devices
+spaced with the IO transistor contact-gate space (was the core one; equal in IHP, not in
+ICS55: CT_S_4 0.055 vs CT_S_5 0.09).
+
+--- a/c4m/flexio/factory.py	2026-11-28 02:02:07.349303743 +0900
++++ b/c4m/flexio/factory.py	2026-11-28 02:02:07.344210599 +0900
+@@ -1834,7 +1834,7 @@
+         )
+         _nch_lvld_n_chbounds = _nch_lvld_lay.bounds(mask=contact.mask)
+         nch_lvld_n_x = (
+-            n_lvld_n_polybounds.right + spec.nmos.computed.min_contactgate_space
++            n_lvld_n_polybounds.right + spec.ionmos.computed.min_contactgate_space
+             - _nch_lvld_n_chbounds.left
+         )
+         nch_lvld_n_y = comp.maxionmos_y
+@@ -1850,7 +1850,7 @@
+         )
+         _pch_lvld_n_chbounds = _pch_lvld_n_lay.bounds(mask=contact.mask)
+         pch_lvld_n_x = (
+-            p_lvld_n_polybounds.right + spec.pmos.computed.min_contactgate_space
++            p_lvld_n_polybounds.right + spec.iopmos.computed.min_contactgate_space
+             - _pch_lvld_n_chbounds.left
+         )
+         pch_lvld_n_y = y_iopmos_lvlshift
+@@ -2710,7 +2710,7 @@
+         )
+         _nch_lvld_n_chbounds = _nch_lvld_lay.bounds(mask=contact.mask)
+         nch_lvld_n_x = (
+-            n_lvld_n_polybounds.right + spec.nmos.computed.min_contactgate_space
++            n_lvld_n_polybounds.right + spec.ionmos.computed.min_contactgate_space
+             - _nch_lvld_n_chbounds.left
+         )
+         nch_lvld_n_y = comp.maxionmos_y
+@@ -2726,7 +2726,7 @@
+         )
+         _pch_lvld_n_chbounds = _pch_lvld_n_lay.bounds(mask=contact.mask)
+         pch_lvld_n_x = (
+-            p_lvld_n_polybounds.right + spec.pmos.computed.min_contactgate_space
++            p_lvld_n_polybounds.right + spec.iopmos.computed.min_contactgate_space
+             - _pch_lvld_n_chbounds.left
+         )
+         pch_lvld_n_y = y_iopmos_lvlshift

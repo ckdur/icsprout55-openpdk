@@ -1,0 +1,201 @@
+# Generated IO cells for ICS55 (experimental)
+
+> **ESD MOS rules not evaluated.** The ESD rules of the deck (ESDN_* / ESDP_*: finger width
+> 30 .. 40 um, total width, SAB drain ballast, ESD implant, source contact enclosure, L) only
+> act inside the ESDIOE marker, which is not drawn on these cells. "DRC clean" below does not
+> include them. Drawn on the clamps (experiment, NOTES.md), the clamps fail several of them by
+> construction.
+
+Goal: our own IO library for ICS55, made with [c4m-flexio](https://gitlab.com/Chips4Makers/c4m-flexio)
+(Chips4Makers, PDKMaster framework). Reason: the ICS55 v2 vendor IO GDS
+(`IC055L_GPIO3P3V_CDG`) has no active (2/1) and no drawn gate poly (41/1) layers, so it cannot be
+checked by LVS.
+
+**Nothing here is silicon proven. DRC and LVS say nothing about ESD or latch-up robustness.**
+
+## Running
+
+The generator is third party code. `run.sh` runs it in a container that sees only `work/`
+(read-write, not in git: sources, packages, output) and `scripts/` (read-only).
+
+```bash
+./run.sh fetch                      # network: pinned sources + locked Python packages (~1.4 GB)
+./run.sh build list                 # no network from here on
+./run.sh build gds spice lef        # IHP SG13G2 reference port
+```
+
+## Step 1: the unchanged IHP SG13G2 reference port (2026-11-28)
+
+Sources: c4m-pdk-ihpsg13g2 `c7628d7` (pins IHP-Open-PDK `5880d37`), packages from its `uv.lock`
+(PyPI, plus the author's PySpice fork from GitHub): pdkmaster 0.13.0.dev2, c4m-flexio
+0.4.10.dev2, c4m-flexcell 0.4.9.dev1. For reading: c4m-flexio `05ce5ae`, PDKMaster `cb829ea`.
+
+`gds spice lef` build without network: GDS, SPICE and LEF of `sg13g2_io`, `StdCellLib`,
+`StdCell3V3Lib` under `work/src/port/open_pdk/C4M.IHPSG13G2/libs.ref/`.
+
+Checks with the decks the port itself generates (`C4M.IHPSG13G2.drc` / LVS), KLayout 0.30.12 of
+the tools container (the lock file's Python `klayout` is 0.30.11):
+
+```bash
+./run.sh build -n 6 --continue lvscells:sg13g2_io:sg13g2_IOPadAnalog ... drccells:sg13g2_io:sg13g2_IOPadIn
+```
+
+| Cell | DRC | LVS |
+|---|---|---|
+| IOPadAnalog | 0 markers | **fails** (4 nets, 1 device) |
+| IOPadIn | 1 warning (Metal1 spacetable) | **fails** (3 nets, 2 devices) |
+| IOPadInOut30mA | not run | **fails** (6 nets, 52 devices) |
+| IOPadIOVss | not run | match |
+| IOPadVdd | not run | match |
+
+The three LVS failures of the reference are not investigated. Only these cells were checked.
+
+Notes on the reference port:
+
+- Its liberty file is a placeholder (all delays `1000`), and the liberty task is disabled upstream.
+- What a port consists of: the PDKMaster technology (`pdkmaster.py`, 537 lines), the IO settings
+  (`io.py`: `IOSpecification` / `IOFrameSpecification`, clamp, diode, resistor and track sizes),
+  process fix ups (`_io_compliance.py`), and its LEF / liberty scripts (`doitlib/`).
+- c4m-flexio is licensed AGPL-3.0+ / GPL-2.0+ / CERN-OHL-S-2.0+ / Apache-2.0; its license says
+  generated output is not bound by it.
+
+## Step 2: ICS55 port (2026-11-28)
+
+Our port lives in `ics55io/` (PDKMaster technology, IO specification, extra cells, generator
+driver, GDS post processing), the changes to c4m-flexio in `patches/` (applied by
+`run.sh gen` to a copy in `work/patched/`; the locked venv stays untouched). `NOTES.md` has the
+decisions, the guesses, every marker layer, the ESD discussion and the deck finding; this
+section lists how to run things and the results.
+
+| file | content |
+|---|---|
+| `ics55io/rules.py` | rule values with their Calibre rule names (`check_rules.py` verifies them against the deck text) |
+| `ics55io/tech.py` | PDKMaster technology (layers, GDS numbers, wires, vias, devices) |
+| `ics55io/spice.py` | device names of the CDL (`nm3p3_lp`, `re_ppo_sab_2t`, `dio_1p2_*`, ...) |
+| `ics55io/io.py` | `IOSpecification` / `IOFrameSpecification`, 1.2 V cell canvas, patch switches |
+| `ics55io/extra.py` | `Bondpad`, `PadRow`, SUBCKTLVS marker |
+| `ics55io/post.py` | implant clean up of the written GDS |
+| `ics55io/gen.py` | driver: GDS + CDL per cell |
+| `patches/*.patch` | c4m-flexio changes (13), each explained in its header and in NOTES.md |
+| `run.sh`, `scripts/` | isolated container (`gen`: no network, mounts `work/`, `scripts/`, `ics55io/`, `patches/`) |
+| `check.sh`, `checkall.sh`, `regress.sh` | KLayout DRC / LVS / antenna runs, regression with negative LVS control |
+| `calibre_drc.py` | Calibre cross check with the expanded vendor deck |
+| `tools/` | KLayout helpers: marker summary, LVS device counts, negative control, pad ring builder, debug (region, shapes, render, net shapes) |
+
+```bash
+python3 check_rules.py                     # 104 rule values vs the Calibre deck text
+./run.sh gen /work/out/x IOPadIOVss IOPadAnalog Bondpad PadRow   # GDS + CDL per cell into work/out/x
+./check.sh drc out/x C4MIO_IOPadAnalog     # ics55.drc (flat), marker summary
+./check.sh lvs out/x C4MIO_IOPadAnalog     # ics55.lvs against the generated CDL, device counts of both
+./check.sh ant out/x C4MIO_PadRow          # ics55_antenna.drc
+./checkall.sh out/x IOPadIOVss IOPadAnalog # DRC + LVS, JOBS (default 4) in parallel
+JOBS=3 RING=1 ./regress.sh final           # everything below, results in work/out/final/regress.txt
+docker run --rm --network none -u $(id -u):$(id -g) -v $PWD/work/out/x:/o -v $PWD/tools:/tools:ro \
+    factory.symbioticeda.com/asic-all:dev python3 /tools/padring.py /o   # 4 x 2 pad ring (needs the cells in /o)
+. 616cad; python3 calibre_drc.py work/out/x/C4MIO_IOPadIn.gds C4MIO_IOPadIn /tmp/calx \
+    --compare work/out/x/C4MIO_IOPadIn.drc.lyrdb   # Calibre vs KLayout counts per rule
+```
+
+Debug switches of `run.sh gen`: `PYOPT=-O` (skip the generator's asserts), `NOMERGE=1` (keep
+the PDKMaster sub layouts as cells), `NOPOST=1` (no post processing), `PADROW=...`,
+`PADROW_NOCORNER=1`, `PADROW_NOBP=1` (other pad rows), `ICS55IO_DCDIODE_FINGERS`,
+`ICS55IO_CLAMP_W`, `ICS55IO_CLAMPFINGERS` (experiments, see NOTES.md).
+
+### Results (run `final`, 2026-11-28; KLayout 0.30.12 with the decks of this tree, Calibre with the expanded vendor deck)
+
+Cells: IOPadIOVss, IOPadIOVdd, IOPadVss, IOPadVdd, IOPadAnalog, IOPadIn, IOPadOut /
+IOPadTriOut / IOPadInOut 4, 16, 30 mA (15 pad cells, 80 x 180 um), Corner (180 x 180),
+Filler200 ... Filler10000 (1 .. 50 um), Bondpad (63 x 63), PadRow (10 cells between two
+corners, bond pads, 1090 um long) and PadRing (4 x 2 pad cells, 4 corners, 520 um square).
+
+- DRC (`ics55.drc`, flat): no marker on any cell except density window rules (minimum PO / M2
+  / AA / metal density that dummy fill provides at chip level, a few maximum and gradient
+  windows on PadRow / PadRing) and NW1_R_1 on the standalone Corner / Fillers (their n-well
+  strips are tapped by the neighbouring pad cells; no NW1_R_1 on PadRow / PadRing). No
+  latch-up (LU_*) marker on PadRow / PadRing, the rules that see the IO pads through the bond
+  pad opening.
+- Calibre: same count for every rule on every cell, PadRow and PadRing, except the known
+  M3 / M4 / M5_D_3 gradient approximation of the KLayout deck on PadRing (Calibre 2 windows,
+  KLayout 1).
+- LVS (`ics55.lvs`): all match, layout and schematic device counts are equal and non-zero for
+  every pad cell (e.g. IOPadInOut30mA: 6 diodes, 16 1.2 V MOS, 16 3.3 V MOS, 1 resistor after
+  parallel merging; PadRow 127 devices / 61 nets; PadRing 88 devices / 42 nets). Negative
+  control (one swapped connection) fails on every cell with devices, PadRow and PadRing.
+  Corner, Fillers and Bondpad have no devices (nothing to compare).
+- Antenna (`ics55_antenna.drc`): PadRow and PadRing 0 markers.
+
+
+## Step 3: v2 IO devices, functional simulation (2026-11-28, run `work/out/v2`)
+
+The IO devices are a port option (`ICS55IO_IO`, `ics55io/option.py`, read by `run.sh`,
+`check.sh`, `regress.sh`; `calibre_drc.py --io=`):
+
+| option | devices | DRC switch | LVS switch | Calibre |
+|---|---|---|---|---|
+| `TGOX_25` (default, v2 PDK) | `nmod3p3_lp` / `pmod3p3_lp`, OD 154/12 over the gates, L 0.5 | `-rd IO=1825` | `-rd IO=TGOX_25` | `--io=1825` |
+| `TGOX_33` (former 1233 IO) | `nm3p3_lp` / `pm3p3_lp`, L 0.5 (>= 0.38) | `-rd IO=1833` | `-rd IO=TGOX_33` | `--io=1833` |
+
+```bash
+JOBS=3 ./regress.sh v2 <cells>                 # default option TGOX_25
+ICS55IO_IO=TGOX_33 ./run.sh gen /work/out/t33 IOPadIn; ICS55IO_IO=TGOX_33 ./check.sh lvs out/t33 C4MIO_IOPadIn
+JOBS=4 python3 sim/run_sim.py work/out/v2      # 248 ngspice runs (tools container, v2 models read-only)
+python3 sim/summarize.py work/out/v2/sim/results.txt > sim_results_v2.md
+```
+
+Results (v2, all 15 pad cells, Corner, Filler200 / 2000, Bondpad, PadRow; PadRing below):
+- KLayout DRC (IO=1825): no marker except density windows (and NW1_R_1 on the standalone
+  Corner / Fillers), as before. Calibre (IO=1825): same count per rule on all 20 layouts.
+- LVS (IO=TGOX_25): all match, every extracted device has an intended model name
+  (`tools/check_models.py`: nm1p2_svt_lp, pm1p2_svt_lp, nmod3p3_lp, pmod3p3_lp, dio_1p2_*,
+  re_ppo_sab_2t), negative control fails on every cell with devices and on PadRow.
+- TGOX_33 still builds DRC / LVS clean (IOPadIn, IOPadInOut30mA, with IO=1833 / TGOX_33).
+- Simulation (`sim_results_v2.md`, details in NOTES.md): outputs, tri-state and level shifters
+  work in all corners; drive about half of the cell names on the NMOS side; **input threshold
+  0.53 .. 0.66 V (vendor VIL 0.8 / VIH 2.0 V): not fixable by sizing, needs an IOVDD input
+  stage**; **with VDD off the outputs are not tri-stated** (no power on control).
+- PadRing (v2): LVS match (88 devices, models ok), negative control fails, DRC density only,
+  Calibre equal except the known M3 / M4 / M5_D_3 gradient windows (2 vs 1), antenna 0 (also
+  PadRow).
+
+## Step 4: IOVDD input stage, PDK library ics55io, chip run (2026-11-28)
+
+Patch 0014 adds an IOVDD powered input stage to LevelDown (IOPadIn and every IOPadInOut*):
+switching point 1.41 .. 1.75 V over all corners and supplies (was 0.53 .. 0.66 V), details and
+the supply sequencing analysis (no power-on control) in NOTES.md, tables in `sim_results_v3.md`.
+`ics55io/extra.py` adds core supply stubs to IOPadVdd / IOPadVss (pins at the core edge for the
+core ring connection of the LibreLane Chip flow).
+
+The cells are a selectable PDK library (`--pad ics55io`), see `../../iocell_gen/README.md`:
+
+| file | purpose |
+|---|---|
+| `views/cells.txt` | the library cells |
+| `views/mkviews.sh` | all views from a generator run into `iocell_gen/ics55io` |
+| `views/klayout_views.py` | library GDS (cells merged, identity checked by XOR), LEF (pins, OBS, antenna areas from a net extraction), `doc/cells.json` |
+| `views/netlist_views.py` | CDL, ngspice netlist, Verilog models / blackboxes, cell list |
+| `sim/char.py` | liberty: ngspice characterization, 5 corners (pre-layout) |
+| `calibre_lvs.sh`, `tools/cdl_drop_empty.py` | Calibre LVS with `IO=TGOX_25`, source without the empty guard ring / tie instances |
+
+```bash
+./run.sh gen /work/out/lib $(cat views/cells.txt)
+JOBS=2 RING=1 ./regress.sh lib $(cat views/cells.txt) PadRow
+JOBS=3 python3 sim/run_sim.py work/out/v3          # 362 runs: drive hiz vin seq latch
+python3 sim/summarize.py work/out/v3/sim/results.txt > sim_results_v3.md
+views/mkviews.sh out/lib ../../iocell_gen/ics55io
+```
+
+Results (run `work/out/lib` = the library, `work/out/v3` = before the supply stubs; 2026-11-28):
+- KLayout DRC (IO=1825), all 23 library cells, PadRow, PadRing: no marker except density
+  windows and NW1_R_1 on the standalone Corner / fillers (as v2). Calibre (IO=1825) has the same
+  count per rule on IOPadIn, IOPadInOut4mA / 30mA, IOPadVdd, IOPadVss, Filler10000, PadRow and
+  PadRing (except the known M3 / M4 / M5_D_3 gradient windows on PadRing, 2 vs 1).
+- KLayout LVS (TGOX_25): every cell matches, devices extracted (models ok: nm1p2_svt_lp,
+  pm1p2_svt_lp, nmod3p3_lp, pmod3p3_lp, dio_1p2_*, re_ppo_sab_2t), the negative control fails
+  on every cell with devices, PadRow and PadRing. Calibre LVS (`calibre_lvs.sh`, TGOX_25):
+  IOPadInOut4mA CORRECT.
+- Antenna: PadRing 0 markers.
+- Library views reproduce from `work/out/lib` (`views/mkviews.sh`); a clean `install.sh` in a
+  scratch clone installs a `libs.ref` identical (`diff -r`) to this tree's.
+- Regression testcases `drc_ics55io` (53 markers: NW1_R_1 18 on standalone corner / fillers,
+  density) and `lvs_ics55io` (23 / 23 match) in `libs.tech/klayout/tech/testing`.
+- Chip (`demo_chip_ics55io`): see the chip section of `../../iocell_gen/ics55io/README.md`.

@@ -1,0 +1,19 @@
+c4m-flexio: RC clamp inverter: optional extra margin in the pmos guard ring
+(spec.rcinv_pguard_extra): the input M2 row sits between the wide pmos output M2 and the
+supply pin and needs 0.5 um to both (M2_S_3).
+
+--- a/c4m/flexio/factory.py	2026-11-28 02:12:33.821815953 +0900
++++ b/c4m/flexio/factory.py	2026-11-28 02:12:33.810923941 +0900
+@@ -1193,8 +1193,11 @@
+         y = nmosguardring_actbb.top + 8*actpitch - _pmos_actbb.bottom
+         l_pmos = layouter.place(_l_pmos, x=0.0, y=y)
+         pmos_actbb = l_pmos.bounds(mask=active.mask)
++        # ICS55 port: optional extra margin in the pmos guard ring, room for the M2 of the
++        # input between the pmos and the supply pin (2 x 0.5 um M2_S_3)
+         pmosguardring_height = tech.on_grid(
+-            pmos_actbb.height + 8*actpitch, mult=2, rounding="ceiling",
++            pmos_actbb.height + 8*actpitch + 2*getattr(spec, "rcinv_pguard_extra", 0.0),
++            mult=2, rounding="ceiling",
+         )
+         pmosguardring_width = tech.on_grid(
+             pmos_actbb.width + 6*actpitch, mult=2, rounding="ceiling",
