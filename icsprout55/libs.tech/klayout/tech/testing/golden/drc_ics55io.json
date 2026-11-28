@@ -1,0 +1,126 @@
+{
+ "ACT_D_1_max": {
+  "count": 1,
+  "cells": {
+   "C4MIO_Corner": 1
+  }
+ },
+ "ACT_D_1_min": {
+  "count": 5,
+  "cells": {
+   "ALL": 5
+  }
+ },
+ "ACT_D_3": {
+  "count": 1,
+  "cells": {
+   "ALL": 1
+  }
+ },
+ "M2_D_1_min": {
+  "count": 1,
+  "cells": {
+   "ALL": 1
+  }
+ },
+ "M2_D_3": {
+  "count": 2,
+  "cells": {
+   "ALL": 2
+  }
+ },
+ "M3_D_1_min": {
+  "count": 3,
+  "cells": {
+   "ALL": 2,
+   "C4MIO_Bondpad|C4MIO_Corner": 1
+  }
+ },
+ "M3_D_3": {
+  "count": 1,
+  "cells": {
+   "ALL": 1
+  }
+ },
+ "M4_D_1_min": {
+  "count": 3,
+  "cells": {
+   "ALL": 2,
+   "C4MIO_Bondpad|C4MIO_Corner": 1
+  }
+ },
+ "M4_D_3": {
+  "count": 1,
+  "cells": {
+   "ALL": 1
+  }
+ },
+ "M5_D_1_min": {
+  "count": 3,
+  "cells": {
+   "ALL": 2,
+   "C4MIO_Bondpad|C4MIO_Corner": 1
+  }
+ },
+ "M5_D_3": {
+  "count": 1,
+  "cells": {
+   "ALL": 1
+  }
+ },
+ "MET1_D_1_max": {
+  "count": 1,
+  "cells": {
+   "C4MIO_Corner": 1
+  }
+ },
+ "MET1_D_1_min": {
+  "count": 5,
+  "cells": {
+   "ALL": 4,
+   "C4MIO_Bondpad|C4MIO_Corner": 1
+  }
+ },
+ "MET1_D_3": {
+  "count": 1,
+  "cells": {
+   "ALL": 1
+  }
+ },
+ "NW1_R_1": {
+  "count": 18,
+  "cells": {
+   "C4MIO_Corner": 5,
+   "C4MIO_Filler1000": 2,
+   "C4MIO_Filler10000": 2,
+   "C4MIO_Filler200": 3,
+   "C4MIO_Filler2000": 2,
+   "C4MIO_Filler400": 2,
+   "C4MIO_Filler4000": 2
+  }
+ },
+ "PO_D_1_min": {
+  "count": 1,
+  "cells": {
+   "ALL": 1
+  }
+ },
+ "PO_D_2_min": {
+  "count": 1,
+  "cells": {
+   "ALL": 1
+  }
+ },
+ "T4M2_D_1_min": {
+  "count": 3,
+  "cells": {
+   "ALL": 3
+  }
+ },
+ "T4M2_D_3": {
+  "count": 1,
+  "cells": {
+   "ALL": 1
+  }
+ }
+}

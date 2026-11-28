@@ -1,0 +1,19 @@
+c4m-flexio: IOPadIOVss: optional height limit of the pad fingers on the track metals
+(spec.padfinger_segments): full height fingers over the segmented iovss track put the metal
+density above 80 % (M3_D_1_max ...); the track segments are joined at the cell edges (0004).
+
+--- a/c4m/flexio/cell.py	2026-11-28 02:20:07.273877183 +0900
++++ b/c4m/flexio/cell.py	2026-11-28 02:20:21.576677615 +0900
+@@ -1637,6 +1637,12 @@
+             pitch = tech.on_grid(self.pad_width/fingers, mult=2, rounding="floor")
+             track_bottom = iovss_trackspec.bottom
+             track_top = iovss_trackspec.top
++            # ICS55 port: optionally let the pad fingers only reach the first segments of the
++            # track (the segments are joined at the cell edges); the full height fingers put
++            # the metal density of IOPadIOVss above 80 % (Mn_D_1_max)
++            n_segs = getattr(fab.spec, "padfinger_segments", None)
++            if n_segs is not None:
++                track_top = self._track_segments["iovss"][n_segs - 1].top
+             for metal_spec in comp.track_metalspecs:
+                 metal = metal_spec.prim
+                 space = metal_spec.tracksegment_space

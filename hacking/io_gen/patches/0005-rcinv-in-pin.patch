@@ -1,0 +1,21 @@
+c4m-flexio: RC clamp inverter: limit the width of the M2 in pin (spec.metal_maxwidth).
+ICS55 limits M1-M5 to 12 um (M2_W_1b); the pin was a 17.5 x 29 um plate.
+
+--- a/c4m/flexio/factory.py	2026-11-28 01:13:52.675959524 +0900
++++ b/c4m/flexio/factory.py	2026-11-28 01:37:51.448291737 +0900
+@@ -1306,9 +1306,14 @@
+         assert pmosinvia1_m2bb.left > nmosinvia1_m2bb.left
+         shape = _geo.Rect.from_rect(rect=pmosinvia1_m2bb, left=nmosinvia1_m2bb.left)
+         layouter.add_wire(net=in_, wire=metal2, shape=shape)
++        right = pmosout_m2left - 3*metal2.min_space
++        # ICS55 port: keep the in pin narrower than the maximum metal width
++        maxw = getattr(spec, "metal_maxwidth", None)
++        if maxw is not None:
++            right = min(right, nmosinvia1_m2bb.left + maxw)
+         shape = _geo.Rect(
+             left=nmosinvia1_m2bb.left, bottom=nmosinvia1_m2bb.bottom,
+-            right=(pmosout_m2left - 3*metal2.min_space), top=pmosinvia1_m2bb.top,
++            right=right, top=pmosinvia1_m2bb.top,
+         )
+         layouter.add_wire(net=in_, wire=metal2, pin=metal2pin, shape=shape)
+ 

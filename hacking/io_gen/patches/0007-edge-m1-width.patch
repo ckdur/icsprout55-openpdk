@@ -1,0 +1,47 @@
+c4m-flexio: optional wider M1 strips along the cell edges of the tap tracks
+(spec.edge_m1_width); the min width strip leaves narrow M1 holes (MET1_A_2, MET1_S_2).
+
+--- a/c4m/flexio/cell.py	2026-11-28 01:43:54.486943436 +0900
++++ b/c4m/flexio/cell.py	2026-11-28 01:45:59.541209944 +0900
+@@ -517,8 +517,11 @@
+         acttrack_bottom = acttrack_segs[0].bottom
+         acttrack_top = acttrack_segs[-1].top
+ 
++        # ICS55 port: optionally wider M1 edge strips; a min width strip leaves narrow
++        # M1 holes towards the tap segments (MET1_A_2, MET1_S_2)
++        edge_m1w = getattr(spec, "edge_m1_width", None) or metal1.min_width
+         left = 0.0
+-        right = left + metal1.min_width
++        right = left + edge_m1w
+         shape = _geo.Rect(left=left, bottom=acttrack_bottom, right=right, top=acttrack_top)
+         layouter.add_wire(net=net, wire=metal1, shape=shape)
+         right = left + active.min_width
+@@ -529,7 +532,7 @@
+         )
+ 
+         right = cell_width
+-        left = right - metal1.min_width
++        left = right - edge_m1w
+         shape = _geo.Rect(left=left, bottom=acttrack_bottom, right=right, top=acttrack_top)
+         layouter.add_wire(net=net, wire=metal1, shape=shape)
+         left = right - active.min_width
+@@ -713,8 +716,9 @@
+ 
+         # Draw extra connection on left and right
+         bottom = frame._track_segments["actiovss"][0].bottom
++        edge_m1w = getattr(spec, "edge_m1_width", None) or metal1.min_width
+         left = 0.0
+-        right = left + metal1.min_width
++        right = left + edge_m1w
+         shape = _geo.Rect(left=left, bottom=bottom, right=right, top=m1_top)
+         layouter.add_wire(net=net, wire=metal1, shape=shape)
+         right = left + active.min_width
+@@ -724,7 +728,7 @@
+         )
+ 
+         right = cell_width
+-        left = right - metal1.min_width
++        left = right - edge_m1w
+         shape = _geo.Rect(left=left, bottom=bottom, right=right, top=m1_top)
+         layouter.add_wire(net=net, wire=metal1, shape=shape)
+         left = right - active.min_width

@@ -119,3 +119,18 @@ for lib in ics55t9 ics55t7; do
   find "$dst/gds" "$dst/liberty" -name '*.gz' -exec gunzip -f {} +
   python3 hacking/magic/lvs_netlist.py "$dst/spice/$lib.spice" "$dst/spice/${lib}_lvs.spice"
 done
+
+# ----------------------------------------------------------------------------
+# Generated IO cells (c4m-flexio port, hacking/io_gen, iocell_gen/README.md): ics55io.
+# EXPERIMENTAL, selectable with --pad ics55io (the vendor IO stays the default).
+# ----------------------------------------------------------------------------
+# The views are committed as built by hacking/io_gen/views/mkviews.sh (GDS and liberty
+# gzipped). Added here: the netgen reference netlist.
+dst=icsprout55/libs.ref/ics55io
+rm -rf "$dst"
+mkdir -p "$dst"
+for view in gds lef liberty verilog cdl spice doc cell_list README.md; do
+  cp -r "iocell_gen/ics55io/$view" "$dst/"
+done
+find "$dst/gds" "$dst/liberty" -name '*.gz' -exec gunzip -f {} +
+python3 hacking/magic/lvs_netlist.py "$dst/spice/ics55io.spice" "$dst/spice/ics55io_lvs.spice"

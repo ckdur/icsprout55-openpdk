@@ -143,6 +143,18 @@ proven.**
 
 The vendor 7-track libraries (ICS55 v1) are deprecated and no longer installed.
 
+## IO cells: the vendor library or our own
+
+| `--pad` | Library | State |
+|---|---|---|
+| `IC055L_GPIO3P3V_CDG` (default) | vendor IO (ICS55 v2), separate bond pads | place and route only: its GDS has no active and gate poly layers, so it cannot be checked by LVS or signed off as delivered |
+| `ics55io` | our own, generated with c4m-flexio (`hacking/io_gen`, `iocell_gen/ics55io`) | **experimental**: DRC / LVS checked; see below |
+
+`ics55io` is not silicon proven and **not ESD or latch-up qualified** (the ESD MOS layout rules are not
+evaluated on it). It has **no power-on control: VDD must be up before IOVDD, and IOVDD down before VDD.** Its
+output drive differs from the cell names and its liberty has no power data. Read `iocell_gen/ics55io/README.md`
+before using it. `demo_chip_ics55io` is a chip with these pads.
+
 ## How to use this repository:
 
 First, we download the PDK and organize them into a OpenPDK infrastructure

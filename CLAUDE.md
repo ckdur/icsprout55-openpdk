@@ -42,6 +42,10 @@ test design, own OpenROAD flow: `cd adpll_gen && make PDK=ics55`).
 - **The ICS55 v2 IO GDS has no active (2/1) and no drawn gate poly (41/1) layers**: no IO transistor can be
   extracted (LVS: `no_layout_devices`, never a pass) and `CT_EN_1` etc. fire on it (Calibre too).
 
+**KLayout DRC memory:** flat DRC of a filled chip is very large (4 jobs: ~54 GB, 2026-11-28; the system closed
+other programs). The PDK uses `jobs 2`; run one big job at a time with a container memory limit. A fix that releases
+derived layers after their last use is in work (branch `drc-memory`).
+
 ## Environment
 
 All EDA tools (KLayout 0.30, OpenROAD, LibreLane 3.0, Magic, ngspice) are used from the container
@@ -61,6 +65,8 @@ export PDK_ROOT=$(pwd) PDK=icsprout55
 librelane --pdk icsprout55 --scl ICsprout55_9TSVT_basic --manual-pdk config.json
 # ... or with the generated libraries (stdcell_gen/)
 librelane --pdk icsprout55 --scl ics55t9 --manual-pdk config.json
+# ... with the generated IO library (iocell_gen/ics55io, experimental) instead of the vendor IO
+librelane --pdk icsprout55 --pad ics55io --manual-pdk config.yaml
 
 # KLayout DRC / LVS regression on the std cells and IO (≈1 h, run in the container; hacking/svrf2klayout/regress.sh wraps it)
 cd icsprout55/libs.tech/klayout/tech/testing
@@ -83,6 +89,9 @@ cd demo_antenna && bash run.sh
 
 # ngspice model demos
 cd demo_sim && ./run.sh
+
+# Chip with the generated IO cells (Chip flow, 9-track core, demo_counter macro)
+cd demo_chip_ics55io && bash run.sh
 ```
 
 `icsprout55/libs.ref` is gitignored and only exists after `install.sh`; the regression and demos need it.
@@ -232,6 +241,17 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
   alternately mirrored rows like a placed design, FILLER4 at the row ends and a filler row below / above; LVS: grid +
   matching `.SUBCKT ALL`); `check_cells.py` runs the same DRC (+ LVS with `--cdl`) on a few cells in seconds, IO LVS runs per cell. Results are compared against
   `golden/*.json`; known remaining findings are explained in `testing/README.md`.
+- `ics55io` — generated IO library (c4m-flexio port, `hacking/io_gen`; views committed in
+  `iocell_gen/ics55io`, installed by install.sh; `--pad ics55io`, the vendor IO stays the default).
+  **Experimental: not silicon proven, not ESD / latch-up qualified (ESD MOS rules ESDN_* / ESDP_*
+  not evaluated), no power-on control: VDD up before IOVDD, IOVDD down before VDD (SYMBI-91).**
+  IO devices `nmod3p3_lp` / `pmod3p3_lp` (v2 OD): deck switches `IO=1825` / `TGOX_25`, set by the
+  PDK config.tcl when `PAD_CELL_LIBRARY` is ics55io. Cells `C4MIO_*` 80 x 180 um, separate bond
+  pad cell (`place_bondpad`, `PAD_EDGE_SPACING` 85), corner, fillers 1 .. 50 um (site 1 um: chip
+  configs need `PAD_SPACING_MULTIPLE 2`). Input stage on IOVDD (patch 0014): threshold 1.41 ..
+  1.75 V. Liberty: ngspice characterization of the schematic (pre-layout, `sim/char.py`), 5
+  corners. Ring settings `libs.tech/librelane/ics55io/config.tcl`; views rebuilt by
+  `hacking/io_gen/views/mkviews.sh`; regression testcases `drc_ics55io` / `lvs_ics55io`.
 - `hacking/` — reverse-engineering and generator scripts that feed the PDK:
   - `ICSIOA_N55_3P3_1P6M1TM_openpdk.lef` is the vendor IO `_ecos` LEF with the pad terminals moved to RDL;
     `PAD_LEFS` points at it (installed next to the vendor LEFs, not over them). `io_lef_openpdk.py` (in place,
@@ -261,6 +281,13 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
   Method and validation in `generate_rcx_rules/README.md`. The old `Makefile` flow is superseded.
 
 ## Known gaps
+
+- LibreLane's Tcl bridge loses `dict set` on a dict made by `dict create` with values (TypeError in
+  `py_dict`): put every key of a `*_DEFINES` dict into one `dict create`, without brackets. (Fixed
+  2026-11-28 for `KLAYOUT_DENSITY_DEFINES select`: it never reached KLayout.Density, which then ran the
+  whole deck, ~4 h on the 1.6 mm ics55io chip. The run time with the filter is not measured yet.)
+- `ics55_fill.py` excludes only `^P65_1233_` (former IO) by default: the v2 vendor IO cells get
+  AA .. M5 fill (ics55io sets `KLAYOUT_FILLER_DEFINES exclude_cells ^C4MIO_`).
 
 Open work is tracked in the SymbioticEDA Plane tracker (bugs.ckdur.dev, workspace `symbioticeda`, label
 `icsprout55`, titles `[ICS55] ...`; SYMBI-47 is the umbrella ticket). Keep it in sync with this list.

@@ -1,0 +1,17 @@
+c4m-flexio: RC clamp of IOPadVdd: via row at the top of the inverter supply pin.
+At the bottom its M2 and the supply fingers are closer than 0.5 um (M2_S_3) to the M2 of
+the inverter input.
+
+--- a/c4m/flexio/cell.py	2026-11-28 01:47:47.813604874 +0900
++++ b/c4m/flexio/cell.py	2026-11-28 01:47:47.805343056 +0900
+@@ -2031,7 +2031,9 @@
+             )
+             _m1bb = _l.bounds(mask=metal1.mask)
+             x = m1pinbb.center.x
+-            y = m1pinbb.bottom - _m1bb.bottom
++            # ICS55 port: via row at the top of the supply pin, away from the M2 of the
++            # inverter input (M2_S_3 next to the wide supply fingers)
++            y = m1pinbb.top - _m1bb.top
+             l = layouter.place(_l, x=x, y=y)
+             m2bb1 = l.bounds(mask=metal2.mask)
+ 

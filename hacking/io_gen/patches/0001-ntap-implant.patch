@@ -1,0 +1,114 @@
+c4m-flexio: draw the n implant on the iovdd n-well tap under the iovss track.
+The IHP process has no n implant layer (n+ is active without pSD), so the missing
+bottom_implant=nimplant had no effect there; ICS55 needs NP on every N+ AA (ACT_R_1).
+
+--- a/c4m/flexio/cell.py	2026-11-28 01:13:52.675873785 +0900
++++ b/c4m/flexio/cell.py	2026-11-28 01:13:56.364524466 +0900
+@@ -369,7 +369,7 @@
+                     l = layouter.add_wire(
+                         net=net, wire=contact, space=frame.trackconn_chspace,
+                         well_net=net,
+-                        bottom=active, bottom_well=nwell, bottom_extra=spec.iovdd_ntap_extra,
++                        bottom=active, bottom_implant=nimplant, bottom_well=nwell, bottom_extra=spec.iovdd_ntap_extra,
+                         bottom_enclosure=actenc, bottom_shape=shape, top_shape=shape,
+                     )
+                     extend_nwell(n=n, l=l, bottom=(n > 0), top=(n < (n_segs - 1)))
+@@ -384,7 +384,7 @@
+                             l = layouter.add_wire(
+                                 net=net, wire=contact, space=frame.trackconn_chspace,
+                                 well_net=net,
+-                                bottom=active, bottom_well=nwell, bottom_extra=spec.iovdd_ntap_extra,
++                                bottom=active, bottom_implant=nimplant, bottom_well=nwell, bottom_extra=spec.iovdd_ntap_extra,
+                                 bottom_enclosure=actenc, bottom_shape=shape, top_shape=shape,
+                             )
+                             extend_nwell(n=n, l=l, bottom=(n > 0), top=(n < (n_segs - 1)))
+@@ -396,7 +396,7 @@
+                             l = layouter.add_wire(
+                                 net=net, wire=contact, space=frame.trackconn_chspace,
+                                 well_net=net,
+-                                bottom=active, bottom_well=nwell, bottom_extra=spec.iovdd_ntap_extra,
++                                bottom=active, bottom_implant=nimplant, bottom_well=nwell, bottom_extra=spec.iovdd_ntap_extra,
+                                 bottom_enclosure=actenc, bottom_shape=shape, top_shape=shape,
+                             )
+                             extend_nwell(n=n, l=l, bottom=(n > 0), top=False)
+@@ -407,7 +407,7 @@
+                             l = layouter.add_wire(
+                                 net=net, wire=contact, space=frame.trackconn_chspace,
+                                 well_net=net,
+-                                bottom=active, bottom_well=nwell, bottom_extra=spec.iovdd_ntap_extra,
++                                bottom=active, bottom_implant=nimplant, bottom_well=nwell, bottom_extra=spec.iovdd_ntap_extra,
+                                 bottom_enclosure=actenc, bottom_shape=shape, top_shape=shape,
+                             )
+                             extend_nwell(n=n, l=l, bottom=False, top=(n < (n_segs - 1)))
+@@ -418,7 +418,7 @@
+                         l = layouter.add_wire(
+                             net=net, wire=contact, space=frame.trackconn_chspace,
+                             well_net=net,
+-                            bottom=active, bottom_well=nwell, bottom_extra=spec.iovdd_ntap_extra,
++                            bottom=active, bottom_implant=nimplant, bottom_well=nwell, bottom_extra=spec.iovdd_ntap_extra,
+                             bottom_enclosure=actenc, bottom_shape=shape, top_shape=shape,
+                         )
+                         extend_nwell(n=n, l=l, bottom=(n > 0), top=(n < (n_segs - 1)))
+@@ -436,7 +436,7 @@
+                             l = layouter.add_wire(
+                                 net=net, wire=contact, space=frame.trackconn_chspace,
+                                 well_net=net,
+-                                bottom=active, bottom_well=nwell, bottom_extra=spec.iovdd_ntap_extra,
++                                bottom=active, bottom_implant=nimplant, bottom_well=nwell, bottom_extra=spec.iovdd_ntap_extra,
+                                 bottom_enclosure=actenc, bottom_shape=shape, top_shape=shape,
+                             )
+                             extend_nwell(n=n, l=l, bottom=False, top=(n < (n_segs - 1)))
+@@ -451,7 +451,7 @@
+                             l = layouter.add_wire(
+                                 net=net, wire=contact, space=frame.trackconn_chspace,
+                                 well_net=net,
+-                                bottom=active, bottom_well=nwell, bottom_extra=spec.iovdd_ntap_extra,
++                                bottom=active, bottom_implant=nimplant, bottom_well=nwell, bottom_extra=spec.iovdd_ntap_extra,
+                                 bottom_enclosure=actenc, bottom_shape=shape, top_shape=shape,
+                             )
+                             extend_nwell(n=n, l=l, bottom=(n > 0), top=(n < (n_segs - 1)))
+@@ -465,7 +465,7 @@
+                             l = layouter.add_wire(
+                                 net=net, wire=contact, space=frame.trackconn_chspace,
+                                 well_net=net,
+-                                bottom=active, bottom_well=nwell, bottom_extra=spec.iovdd_ntap_extra,
++                                bottom=active, bottom_implant=nimplant, bottom_well=nwell, bottom_extra=spec.iovdd_ntap_extra,
+                                 bottom_enclosure=actenc, bottom_shape=shape, top_shape=shape,
+                             )
+                             extend_nwell(n=n, l=l, bottom=False, top=(n < (n_segs - 1)))
+@@ -476,7 +476,7 @@
+                             l = layouter.add_wire(
+                                 net=net, wire=contact, space=frame.trackconn_chspace,
+                                 well_net=net,
+-                                bottom=active, bottom_well=nwell, bottom_extra=spec.iovdd_ntap_extra,
++                                bottom=active, bottom_implant=nimplant, bottom_well=nwell, bottom_extra=spec.iovdd_ntap_extra,
+                                 bottom_enclosure=actenc, bottom_shape=shape, top_shape=shape,
+                             )
+                             extend_nwell(n=n, l=l, bottom=False, top=(n < (n_segs - 1)))
+@@ -488,7 +488,7 @@
+                             layouter.add_wire(
+                                 net=net, wire=contact, space=frame.trackconn_chspace,
+                                 well_net=net,
+-                                bottom=active, bottom_well=nwell, bottom_extra=spec.iovdd_ntap_extra,
++                                bottom=active, bottom_implant=nimplant, bottom_well=nwell, bottom_extra=spec.iovdd_ntap_extra,
+                                 bottom_enclosure=actenc, bottom_shape=shape, top_shape=shape,
+                             )
+                             shape = _geo.Rect(
+@@ -498,7 +498,7 @@
+                             layouter.add_wire(
+                                 net=net, wire=contact, space=frame.trackconn_chspace,
+                                 well_net=net,
+-                                bottom=active, bottom_well=nwell, bottom_extra=spec.iovdd_ntap_extra,
++                                bottom=active, bottom_implant=nimplant, bottom_well=nwell, bottom_extra=spec.iovdd_ntap_extra,
+                                 bottom_enclosure=actenc, bottom_shape=shape, top_shape=shape,
+                             )
+                             shape = _geo.Rect(
+@@ -508,7 +508,7 @@
+                             l = layouter.add_wire(
+                                 net=net, wire=contact, space=frame.trackconn_chspace,
+                                 well_net=net,
+-                                bottom=active, bottom_well=nwell, bottom_extra=spec.iovdd_ntap_extra,
++                                bottom=active, bottom_implant=nimplant, bottom_well=nwell, bottom_extra=spec.iovdd_ntap_extra,
+                                 bottom_enclosure=actenc, bottom_shape=shape, top_shape=shape,
+                             )
+                             extend_nwell(n=n, l=l, bottom=False, top=(n < (n_segs - 1)))

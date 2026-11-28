@@ -1,0 +1,30 @@
+c4m-flexio: cover the whole clamp with its source/drain implant.
+With an n and a p implant (ICS55 NP / PP) the implant of the gates and of the contact columns
+leave gaps of uncovered active (ACT_R_1, NP_EN_2) and field poly ends without implant
+enclosure (NP_EN_3). Enabled by spec.clampimplant_poly_enclosure (set by ics55io/io.py).
+
+--- a/c4m/flexio/_helpers.py	2026-11-28 01:13:52.676064143 +0900
++++ b/c4m/flexio/_helpers.py	2026-11-28 01:25:24.493182729 +0900
+@@ -358,6 +358,22 @@
+         layout.add_shape(net=ch_net, layer=active, shape=rect)
+     assert active_right is not None
+ 
++    # ICS55 port: with an implant for both transistor types the gaps between the implant
++    # of the gates and of the contact columns leave active without implant; cover the
++    # whole clamp (active and field poly) with the implant when there is no source tap.
++    poly_enc = getattr(spec, "clampimplant_poly_enclosure", None)
++    if (poly_enc is not None) and (implant is not None) and (not spec.add_clampsourcetap):
++        assert active_left is not None
++        poly_bb = layout.bounds(mask=poly.mask)
++        act_enc = sd_enc.max() if sd_enc is not None else 0.0
++        r = _geo.Rect(
++            left=min(active_left - act_enc, poly_bb.left - poly_enc),
++            bottom=min(active_bottom - act_enc, poly_bb.bottom - poly_enc),
++            right=max(active_right + act_enc, poly_bb.right + poly_enc),
++            top=max(active_top + act_enc, poly_bb.top + poly_enc),
++        )
++        layout.add_shape(layer=implant, net=None, shape=r)
++
+     # Draw gate marker layer around the whole clamp
+     l_extra: list[_prm.DesignMaskPrimitiveT] = []
+     encs: list[float] = []

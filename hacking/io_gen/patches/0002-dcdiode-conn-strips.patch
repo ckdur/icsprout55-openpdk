@@ -1,0 +1,28 @@
+c4m-flexio: split the M2 connection between the DC diodes into strips.
+ICS55 limits M1-M5 to 12 um width (MET1_W_1, M2_W_1b ...); the original draws one
+rectangle and asserts that it is lower than tracksegment_maxpitch, which IHP met.
+
+--- a/c4m/flexio/cell.py	2026-11-28 01:20:37.384579835 +0900
++++ b/c4m/flexio/cell.py	2026-11-28 01:20:37.229049759 +0900
+@@ -2567,9 +2567,18 @@
+             bottom = ndio_m1bb.top + space
+             top = pdio_m1bb.bottom - space
+             right = pc_m2bb.right
+-            assert (top - bottom) < (self.tracksegment_maxpitch - space)
+-            shape = _geo.Rect(left=left, bottom=bottom, right=right, top=top)
+-            layouter.add_wire(net=pad, wire=metal2, shape=shape)
++            # ICS55 port: the metal width is limited, so the connection is split into
++            # strips of at most tracksegment_maxpitch - space
++            maxh = self.tracksegment_maxpitch - space
++            n_strips = int((top - bottom - _geo.epsilon)//(maxh + space)) + 1
++            h = fab.tech.on_grid(
++                (top - bottom - (n_strips - 1)*space)/n_strips, rounding="floor",
++            )
++            for i in range(n_strips):
++                b = bottom + i*(h + space)
++                t = top if i == (n_strips - 1) else (b + h)
++                shape = _geo.Rect(left=left, bottom=b, right=right, top=t)
++                layouter.add_wire(net=pad, wire=metal2, shape=shape)
+ 
+     #
+     # boundary

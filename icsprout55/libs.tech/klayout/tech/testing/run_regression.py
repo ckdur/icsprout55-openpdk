@@ -46,6 +46,9 @@ STDCELL_GDS = 'ICsprout55_9T{v}VT_basic/gds/ICsprout55_9T{v}VT_basic.gds'
 STDCELL_CDL = 'ICsprout55_9T{v}VT_basic/cdl/ICsprout55_9T{v}VT_basic.cdl'
 IO_GDS = 'IC055L_GPIO3P3V_CDG/gds/IC055L_GPIO3P3V_CDG_6M_0901.gds'
 IO_CDL = 'IC055L_GPIO3P3V_CDG/cdl/IC055L_GPIO3P3V_CDG.cdl'
+# the generated IO library (iocell_gen/ics55io, experimental)
+ICS55IO_GDS = 'ics55io/gds/ics55io.gds'
+ICS55IO_CDL = 'ics55io/cdl/ics55io.cdl'
 
 # IO supply rails are split inside a standalone IO cell and connect through the ring
 IO_IMPLICIT_NETS = 'VDD VSS VDDD VSSD POC'
@@ -67,9 +70,27 @@ TESTCASES = {
     'lvs_stdcell_9THVT': ('lvs', STDCELL_GDS.format(v='H'), STDCELL_CDL.format(v='H'), 'library'),
     'lvs_stdcell_9TLVT': ('lvs', STDCELL_GDS.format(v='L'), STDCELL_CDL.format(v='L'), 'library'),
     'lvs_io': ('lvs', IO_GDS, IO_CDL, 'per_cell'),
+    # ics55io: all cells in a grid (DRC), every cell against its subcircuit (LVS)
+    'drc_ics55io': ('drc', ICS55IO_GDS, None, True),
+    'lvs_ics55io': ('lvs', ICS55IO_GDS, ICS55IO_CDL, 'per_cell'),
     'ant_vehicle': ('ant', str(TESTING_DIR / 'antenna' / 'ant_test.gds'), None, False),
     'ant_stdcell_9TSVT': ('ant', STDCELL_GDS.format(v='S'), 'FILL4_9TSVT', True),
 }
+
+
+# extra deck options per testcase: the ics55io IO transistors are the v2 OD devices (deck
+# defaults: IO=1833 / TGOX_33, the former TG device set)
+EXTRA_DEFINES = {
+    'drc_ics55io': ['-rd', 'IO=1825'],
+    'lvs_ics55io': ['-rd', 'IO=TGOX_25'],
+}
+# per_cell LVS: names joined like Calibre VIRTUAL CONNECT NAME (the vendor IO cells split their
+# supply rails inside a standalone cell; the ics55io cells do not, nothing to join)
+IMPLICIT_NETS = {'lvs_ics55io': None}
+# per_cell LVS of the library cells only: the ics55io subcells carry no implants of their own
+# (the generator's implant fix is drawn flat in each library cell), so standalone they have no
+# devices
+CELL_LISTS = {'lvs_ics55io': 'ics55io/cell_list'}
 
 
 def missing_inputs(name):
@@ -97,6 +118,7 @@ def run_drc(name, run_dir):
         cmd += ['-rd', f'input={gds}']
     report = run_dir / f'{name}.lyrdb'
     cmd += ['-rd', f'report={report}', '-rd', f'log={run_dir / f"{name}.log"}']
+    cmd += EXTRA_DEFINES.get(name, [])
     print(f'[{name}] running {"antenna check" if kind == "ant" else "DRC"}')
     run_klayout(cmd)
     # markers of the wrapper top cell go to the cell / neighbour pair they are in
@@ -165,15 +187,21 @@ def run_lvs(name, run_dir):
     layout.read(str(gds))
     sch = subckt_pins(str(cdl))
     cells = sorted(c.name for c in layout.each_cell() if c.name.upper() in sch)
+    if name in CELL_LISTS:
+        keep = set((LIBS_REF / CELL_LISTS[name]).read_text().split())
+        cells = [c for c in cells if c in keep]
     cell_dir = run_dir / name
     cell_dir.mkdir(exist_ok=True)
     result = {}
     for cell in cells:
         report = cell_dir / f'{cell}.lvsdb'
+        implicit = IMPLICIT_NETS.get(name, IO_IMPLICIT_NETS)
         run_klayout(['-r', str(LVS_DECK), '-rd', f'input={gds}', '-rd', f'topcell={cell}',
                      '-rd', f'schematic={cdl}', '-rd', f'report={report}',
                      '-rd', f'target_netlist={cell_dir / f"{cell}.cir"}',
-                     '-rd', f'log={cell_dir / f"{cell}.log"}', '-rd', f'implicit_nets={IO_IMPLICIT_NETS}'])
+                     '-rd', f'log={cell_dir / f"{cell}.log"}']
+                    + (['-rd', f'implicit_nets={implicit}'] if implicit else [])
+                    + EXTRA_DEFINES.get(name, []))
         status = circuit_status(str(report)).get(cell)
         extracted = has_elements((cell_dir / f'{cell}.cir').read_text(), None)
         if not extracted and has_elements(cdl.read_text(encoding='latin-1'), cell):

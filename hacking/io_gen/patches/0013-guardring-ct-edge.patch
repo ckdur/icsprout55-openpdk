@@ -1,0 +1,38 @@
+c4m-flexio: guard rings: optional minimum contact distance from the ring ends
+(spec.guardring_ct_edge). Rings of abutted cells merge, and contacts 0.05 um from both
+cell edges end up 0.10 um apart (CT_S_1: 0.11).
+
+--- a/c4m/flexio/factory.py	2026-11-28 02:43:44.774984902 +0900
++++ b/c4m/flexio/factory.py	2026-11-28 02:43:44.763228090 +0900
+@@ -62,6 +62,13 @@
+         idx = cont.bottom.index(active)
+         enc = cont.min_bottom_enclosure[idx].tall()
+         side_enc = _prp.Enclosure((enc.first, cont.min_space))
++        # ICS55 port: rings of abutted cells merge; keep the contacts at least half the
++        # contact space from the ring ends (CT_S_1 across the cell edge)
++        edge = getattr(spec, "guardring_ct_edge", None)
++        row_enc = "wide"
++        if edge is not None:
++            side_enc = _prp.Enclosure((max(enc.first, edge), cont.min_space))
++            row_enc = _prp.Enclosure((max(enc.max(), edge), enc.min()))
+ 
+         if type_ == "n":
+             extra = spec.iovdd_ntap_extra
+@@ -83,7 +90,7 @@
+         _l_ch = layouter.wire_layout(
+             wire=cont, net=conn, **cont_well_args,
+             bottom=active, bottom_implant=implant, bottom_extra=extra,
+-            bottom_enclosure="wide", bottom_width=width, bottom_height=ring_width
++            bottom_enclosure=row_enc, bottom_width=width, bottom_height=ring_width
+         )
+         _actbounds = _l_ch.bounds(mask=active.mask)
+         x = left - _actbounds.left
+@@ -95,7 +102,7 @@
+         _l_ch = layouter.wire_layout(
+             wire=cont, net=conn, **cont_well_args,
+             bottom=active, bottom_implant=implant, bottom_extra=extra,
+-            bottom_enclosure="wide", bottom_width=width, bottom_height=ring_width
++            bottom_enclosure=row_enc, bottom_width=width, bottom_height=ring_width
+         )
+         _actbounds = _l_ch.bounds(mask=active.mask)
+         x = left - _actbounds.left

@@ -1,0 +1,1 @@
+IOPadIOVss IOPadIOVdd IOPadVss IOPadVdd IOPadAnalog IOPadIn IOPadOut4mA IOPadOut16mA IOPadOut30mA IOPadTriOut4mA IOPadTriOut16mA IOPadTriOut30mA IOPadInOut4mA IOPadInOut16mA IOPadInOut30mA Corner Filler200 Filler400 Filler1000 Filler2000 Filler4000 Filler10000 Bondpad
