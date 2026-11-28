@@ -25,3 +25,7 @@ __pycache__/
 
 # downloads of install.sh
 /.cache/
+
+*.log
+demo_chip/ant_prof
+
