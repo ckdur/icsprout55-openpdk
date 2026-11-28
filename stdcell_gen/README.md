@@ -5,7 +5,7 @@ Two open standard cell libraries for ICsprout 55 nm (1.2 V core SVT devices `nm1
 `make -f Makefile.<lib> deliverable`, 2026-11-27: the fixes of stdcell-gen
 `docs/ics55_pdk_feedback_2026-11-26.md` on top of 9dcd1cd, the LEF synced with the GDS and 31 / 44
 cells laid out again for pin access). They are meant for place and route with LibreLane /
-OpenROAD in this PDK, next to the vendor 7-track (`ics55_LLSC_H7C*`) and private 9-track libraries.
+OpenROAD in this PDK, as an alternative to the vendor 9-track libraries (see "Standard cells" in the top README).
 
 | Library | Height | Site | Cells | With liberty |
 |---|---|---|---|---|
@@ -16,6 +16,28 @@ Cell and pin names are the generator's (TSMC style): `ND2D1` (`a1 a2 -> zn`), `D
 (`d cp cdn -> q`), drive strength after `D`. `<lib>/cell_list` has the cells, and
 `<lib>/doc/datasheet/index.html` documents every cell (function and table, pins, size, layout
 picture, timing at tt).
+
+## Status (2026-11-28): post-layout views, **not ready for a production tapeout**
+
+The views here come from stdcell-gen `cb9ee49` (post-layout characterization: `layout_emit/pex.py`
+netlists, latches and clock gates characterized, `latch_map.v`, the floating pin pieces of 71 cells
+fixed, `TIEL/zn` among them). They were built in a work copy before that commit; they have not been
+rebuilt from the committed sources. Where the text below says commit `17c3ab1`, pre-layout liberty,
+latches missing from the liberty, hold constraints growing with the data slew or the old pin access
+counts, it describes the previous build. **This section wins.**
+
+- PDK side review: stdcell-gen `docs/ics55_pdk_feedback_2026-11-28.md`. Every cell with devices is
+  Calibre LVS clean (428 / 396); abutted DRC only latch-up / untapped well (no taps there) and density.
+- Timing is about 8 % faster than the vendor methodology on vendor cells (tt, combinational; probably
+  the transistor models differ, not proven). Setup / hold tables have one clock slew (0.1 ns): at 0.02
+  or 0.4 ns they are optimistic by up to 26 ps (setup) / 33 ps (hold). Three corners only. **These
+  risks are accepted (2026-11-28); nothing is silicon proven.** If in doubt: at least 15 % late derate,
+  clock slew near 0.1 ns or 35 ps more hold margin (judgement, not validated).
+- Excluded cells: `icsprout55/libs.tech/librelane/<lib>/synth_exclude.cells` (18 / 37: physical cells,
+  clock gates, pin access, cells the router fails at). `latch_map.v` there uses no excluded cell
+  (`stdcell_gen/librelane/<lib>/` is the copy as delivered, not used by the PDK).
+- ics55t9 designs with many hold paths need `PL_RESIZER_HOLD_MAX_BUFFER_PERCENT` /
+  `GRT_RESIZER_HOLD_MAX_BUFFER_PERCENT` 100 (the default 50 % aborts, `RSZ-0060`).
 
 ## Contents
 
