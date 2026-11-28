@@ -17,11 +17,16 @@ class SvScope
     @p = parent
     @name = name
     @defs = {}
+    @deps = {}
     @cache = {}
     @busy = {}
+    @released = {}
   end
-  def define(n, &blk)
-    @defs[n.upcase] = blk
+  # deps: the names the definition looks up (generator, global layers only; nil = unknown)
+  def define(n, deps = nil, &blk)
+    k = n.upcase
+    @defs[k] = blk
+    @deps[k] = deps
   end
   def defined?(n)
     @defs.has_key?(n.upcase) || (@p && @p.defined?(n))
@@ -29,14 +34,25 @@ class SvScope
   def [](n)
     k = n.upcase
     if @defs.has_key?(k)
+      SvScope.dep_check(k) if $sv_release_check && @p.nil?
       return @cache[k] if @cache.has_key?(k)
       raise "SVRF: cyclic definition of #{k}" if @busy[k]
+      if @released.delete(k)
+        # the dependencies of a rule or layer missed k: a wrong release would only cost time
+        # here, but it means the static dependency sets are wrong
+        msg = "SVRF: layer #{k} used after its release (#{$sv_cur_rule})"
+        raise msg if $sv_release_check
+        @e.log("WARNING: #{msg}, computed again")
+        $sv_late_uses << [$sv_cur_rule, k]
+      end
       @busy[k] = true
       t0 = Time.now
+      $sv_ctx << SvScope.dep_set(@deps[k]) if $sv_release_check && @p.nil?
       begin
         v = @defs[k].call
       ensure
         @busy[k] = false
+        $sv_ctx.pop if $sv_release_check && @p.nil?
       end
       if $sv_verbose && Time.now - t0 > 0.5
         @e.log("SVRF layer #{@name}:#{k}: #{'%.2f' % (Time.now - t0)}s (incl. dependencies)")
@@ -66,6 +82,74 @@ class SvScope
   end
   def forget
     @cache.clear
+  end
+  def cached_values
+    @cache.values
+  end
+  def cached_names
+    @cache.keys
+  end
+  # Release the computed layers no rule left to run can need. roots: the names the remaining
+  # rules look up directly ("@CONN": the connectivity). A computed layer stops the walk (its
+  # own dependencies are not needed for it any more), a layer still to be computed needs its
+  # dependencies. Returns the released [name, value] pairs and the needed names.
+  def release_unneeded(roots, conn_names)
+    need = {}
+    work = roots.dup
+    while (k = work.pop)
+      next if need[k]
+      need[k] = true
+      if k == "@CONN"
+        work.concat(conn_names)
+        next
+      end
+      next if @cache.has_key?(k) || !@defs.has_key?(k)
+      d = @deps[k]
+      return [[], nil] if d.nil?   # unknown dependencies: keep everything
+      work.concat(d)
+    end
+    rel = []
+    @cache.keys.each do |k|
+      next if need[k]
+      rel << [k, @cache.delete(k)]
+      @released[k] = true
+    end
+    [rel, need]
+  end
+end
+
+# -rd release=0: keep every computed global layer to the end (the former behaviour; for
+# comparisons). -rd release_check=1: check every global lookup against the static dependencies
+# of the rule / layer that makes it and stop at a use after release.
+$sv_release = !%w[0 false no].include?($release.to_s.downcase)
+$sv_release_check = ($release_check.to_s == "1")
+$sv_mem_log = ($mem_log.to_s == "1")
+$sv_ctx = []
+$sv_late_uses = []
+$sv_cur_rule = nil
+$sv_dep_sets = {}
+
+def sv_conn_names
+  $sv_conn_names ||= $sv_connects.collect { |layers, via| layers + [via] }.flatten.compact.collect(&:upcase).uniq
+end
+
+class SvScope
+  def self.dep_set(deps)
+    return nil if deps.nil?
+    $sv_dep_sets[deps.object_id] ||= begin
+      h = {}
+      deps.each { |d| h[d] = true }
+      h
+    end
+  end
+  # release_check: a global lookup must be in the dependencies of the rule / global layer that
+  # makes it (a CONNECT layer: through "@CONN")
+  def self.dep_check(k)
+    ctx = $sv_ctx[-1]
+    return if ctx.nil?   # outside of any rule (dump)
+    return if ctx[k]
+    return if ctx["@CONN"] && $sv_conn_names_all.include?(k)
+    raise "SVRF: #{$sv_cur_rule} looks up #{k}, which is not in the static dependencies"
   end
 end
 
@@ -185,8 +269,9 @@ def sv_define(name, value)
   $sv_defines[name.upcase] = ov.nil? ? value : ov
 end
 
-def sv_rule(name, desc, groups = [], &blk)
-  $sv_rules << [name, desc, blk]
+# deps: the global layers the rule may look up (generator; nil = unknown, no release)
+def sv_rule(name, desc, deps = nil, &blk)
+  $sv_rules << [name, desc, blk, deps]
 end
 
 def sv_connect(layers, via)
@@ -1107,6 +1192,10 @@ def sv_check(kind, a, b, cons, opts = {})
     # net aware rules built the connectivity of the whole filled chip for nothing)
     ep, swap = run.call(a, b, nargs)
     unless ep.is_empty?
+      # the pairs without the net condition are only this test: freed before the net aware
+      # check (PO_S_14: every AA / poly pair at every gate, ~1.6 GB on a 5000 cell block)
+      ep.data._destroy if $sv_release
+      ep = nil
       args << (conn ? props_eq : props_ne)
       a = sv_nets(a, opts[:netbase_a])
       b = sv_nets(b, opts[:netbase_b]) if b
@@ -1393,7 +1482,9 @@ def sv_conn_region(ep, a, b)
       r.insert(q)
     end
   end
-  groups.each_value { |gr| r += gr.merged }
+  # in place: "r += " copied r for every group (PO_S_14: ~2800 groups of a 5000 cell block,
+  # 1.6 GB of copies the GC had not freed yet)
+  groups.each_value { |gr| gr.merged.each { |q| r.insert(q) } }
   r.merged_semantics = false
   DRC::DRCLayer::new(self, r)
 end
@@ -1472,10 +1563,10 @@ def sv_enc_ray(ep, a, b, d)
       next if h <= l
       if vert
         oe.insert(ed.y1 < ed.y2 ? RBA::Edge::new(ed.x1, l, ed.x1, h) : RBA::Edge::new(ed.x1, h, ed.x1, l))
-        orr += RBA::Region::new(RBA::Box::new(bb0.left, l, bb0.right, h)) & loc
+        (RBA::Region::new(RBA::Box::new(bb0.left, l, bb0.right, h)) & loc).each { |q| orr.insert(q) }   # in place, "orr +=" copied it per piece
       else
         oe.insert(ed.x1 < ed.x2 ? RBA::Edge::new(l, ed.y1, h, ed.y1) : RBA::Edge::new(h, ed.y1, l, ed.y1))
-        orr += RBA::Region::new(RBA::Box::new(l, bb0.bottom, h, bb0.top)) & loc
+        (RBA::Region::new(RBA::Box::new(l, bb0.bottom, h, bb0.top)) & loc).each { |q| orr.insert(q) }   # in place, "orr +=" copied it per piece
       end
     end
   end
@@ -1703,7 +1794,7 @@ def sv_density(layers, cons, opts = {})
       end
       dens[bx] = a.to_f / wa
     end
-    $sv_density_cache[key] = [l.data, bound ? bound.data : nil, dens]
+    $sv_density_cache[key] = [l.data, bound ? bound.data : nil, dens, [lidx, bidx].compact]
   end
   if opts[:gradient]
     # compare neighbouring windows
@@ -1812,6 +1903,7 @@ def sv_setup_connect
   $sv_connects.each do |layers, via|
     (layers + [via]).compact.each { |n| sv_p($sv_G[n]) }
   end
+  sv_mem_log("connectivity layers computed") if $sv_mem_log
   # parts of the via layers
   parts = {}
   joins = Hash.new { |h, k| h[k] = [] }
@@ -1867,7 +1959,9 @@ end
 def sv_nets(a, base = nil)
   sv_setup_connect
   if base.nil? || base.equal?(a)
-    return sv_layer_nets(a)
+    r = sv_layer_nets(a)
+    sv_mem_log("nets extracted") if $sv_mem_log
+    return r
   end
   bn = sv_layer_nets(sv_p(base))
   sv_w(bn.data.and(a.data, RBA::Region::NoPropertyConstraint))
@@ -2289,7 +2383,10 @@ def sv_run_jobs(title)
     failed << lg unless st.success? && File.exist?(rep)
   end
   jobs.each do |pid, rep, lg, n|
-    File.readlines(lg).each { |l| $sv_failed << [l.split[3].to_s.chomp(":"), l.strip] if l =~ /SVRF rule .* FAILED/ }
+    File.readlines(lg).each do |l|
+      $sv_failed << [l.split[3].to_s.chomp(":"), l.strip] if l =~ /SVRF rule .* FAILED/
+      log("SVRF process #{File.basename(lg)}: #{l.strip}") if $sv_mem_log && l =~ /SVRF mem end:|layers used after/
+    end
   end
   raise "SVRF: #{failed.size} DRC processes failed, see #{failed.join(', ')}" unless failed.empty?
   # merge the reports
@@ -2345,16 +2442,22 @@ def sv_run_rules
   end
   sel = $sv_select
   unsel = $sv_unselect
+  run = $sv_rules.select do |name, desc, blk, deps|
+    only ? only[name] : !(sel && !(name =~ sel)) && !(unsel && (name =~ unsel))
+  end
+  # release: how many of the rules still to run look up each name directly
+  release = $sv_release && run.all? { |r| r[3] }
+  log("SVRF: release of computed layers off (#{$sv_release ? 'a rule without dependencies' : '-rd release=0'})") unless release
+  $sv_conn_names_all = sv_conn_names
+  left = Hash.new(0)
+  run.each { |r| r[3].each { |d| left[d] += 1 } } if release
+  sv_mem_log("start (layout read)") if $sv_mem_log
   n = 0
-  $sv_rules.each do |name, desc, blk|
-    if only
-      next unless only[name]
-    else
-      next if sel && !(name =~ sel)
-      next if unsel && (name =~ unsel)
-    end
+  run.each do |name, desc, blk, deps|
+    $sv_cur_rule = name
     t0 = Time.now
     outs = []
+    $sv_ctx = [SvScope.dep_set(deps)] if $sv_release_check
     begin
       blk.call(outs)
       # outputs are evaluated after all local layers of the rule are defined
@@ -2371,12 +2474,142 @@ def sv_run_rules
     rescue => ex
       $sv_failed << [name, ex.to_s]
       log("SVRF rule #{name} FAILED: #{ex}")
-      if $sv_strict
+      if $sv_strict || ($sv_release_check && ex.to_s =~ /static dependencies|after its release/)
         raise ex
       end
     end
+    outs = nil
+    $sv_ctx = []
     dt = Time.now - t0
     log("SVRF rule #{name}: #{'%.2f' % dt}s") if $sv_verbose
+    if release
+      deps.each { |d| left.delete(d) if (left[d] -= 1) <= 0 }
+      sv_release_after(left.keys)
+    end
+    sv_mem_log("rule #{name}") if $sv_mem_log
   end
+  $sv_cur_rule = nil
+  unless $sv_late_uses.empty?
+    log("SVRF: WARNING: #{$sv_late_uses.size} layers used after their release (computed again): " +
+        $sv_late_uses.collect { |r, k| "#{r}:#{k}" }.join(" "))
+  end
+  sv_mem_probe_end if $sv_mem_log
   n
+end
+
+# ---------------------------------------------------------------------------
+# Release of computed layers (-rd release=0 switches it off)
+#
+# Global layers are computed on first use and cached. After each rule the layers that no rule
+# left to run can look up (static dependencies from the generator, transitively through the
+# layers not computed yet) are dropped from the cache, and with them what the runtime caches
+# for them: input layers, density windows, merged / broken connectivity layers. The
+# connectivity is cleared after the last rule that uses it. A layer only used by one rule is
+# so computed and freed around that rule. GC.start then frees the KLayout objects (Ruby does
+# not see their size, so without it they stay until a later GC); local layers of the rule go
+# the same way. Nothing is _destroy'ed: a layer can be the value of several names (COPY,
+# aliases of one input), the GC only frees what nothing refers to any more.
+# ---------------------------------------------------------------------------
+$sv_malloc_trim = nil
+def sv_trim
+  return if $trim.to_s == "0"
+  if $sv_malloc_trim.nil?
+    $sv_malloc_trim = false
+    begin
+      require 'fiddle'
+      $sv_malloc_trim = Fiddle::Function.new(Fiddle.dlopen(nil)['malloc_trim'], [Fiddle::TYPE_SIZE_T], Fiddle::TYPE_INT)
+    rescue Exception
+    end
+  end
+  $sv_malloc_trim.call(0) if $sv_malloc_trim
+end
+
+def sv_release_after(roots)
+  rel, need = $sv_G.release_unneeded(roots, sv_conn_names)
+  return if need.nil?
+  live = {}
+  $sv_G.cached_values.each { |v| live[v.data.object_id] = true if v.respond_to?(:data) }
+  conn = need["@CONN"]
+  unless conn
+    if $sv_netter_ready || $sv_stage_cur
+      clear_connections
+      $sv_netter_ready = false
+      $sv_stage_cur = nil
+      $sv_via_parts = []
+      $sv_conn_map = {}
+      $sv_prune_cache = {}
+    end
+  end
+  # caches keyed by object ids: only for layers still alive (a freed id can be reused)
+  $sv_merged_cache.delete_if { |id, _| !live[id] }
+  $sv_broken.delete_if { |id, _| !live[id] }
+  $sv_prune_cache.delete_if { |key, r| !key[1].all? { |id| live[id] } }
+  unless need["@INPUTS"]
+    $sv_input_cache.delete_if { |_, r| !live[r.data.object_id] }
+  end
+  if $sv_density_cache
+    $sv_density_cache.delete_if do |_, e|
+      keep = live[e[0].object_id] && (e[1].nil? || live[e[1].object_id])
+      e[3].each { |c, li| $sv_area_ly.delete_cell(c.cell_index) } unless keep
+      !keep
+    end
+  end
+  # GC (~15 ms with the deck loaded) when the time since the last one is 10 x its own cost:
+  # after every rule on a large layout, every few rules on a small one
+  now = Time.now
+  $sv_gc_last ||= now
+  if now - $sv_gc_last >= 10 * ($sv_gc_cost || 0.0)
+    GC.start
+    sv_trim
+    $sv_gc_cost = Time.now - now
+    $sv_gc_last = Time.now
+  end
+  if $sv_verbose && !rel.empty?
+    log("SVRF: released #{rel.collect { |k, _| k }.join(' ')}")
+  end
+end
+
+def sv_rss
+  h = {}
+  File.readlines("/proc/self/status").each { |l| h[$1] = $2.to_i / 1024 if l =~ /^(VmRSS|VmHWM):\s+(\d+)/ }
+  h
+rescue
+  {}
+end
+
+def sv_layer_size(v)
+  d = v.respond_to?(:data) ? v.data : nil
+  return 0 if d.nil?
+  d.respond_to?(:is_deep?) && d.is_deep? ? d.hier_count : d.count
+rescue
+  0
+end
+
+# -rd mem_log=1: resident memory after each rule and the layers held
+def sv_mem_log(what)
+  m = sv_rss
+  names = $sv_G.cached_names
+  tot = 0
+  big = names.collect { |k| [k, sv_layer_size($sv_G.instance_variable_get(:@cache)[k])] }
+  big.each { |_, c| tot += c }
+  top = big.sort_by { |_, c| -c }[0, 3].collect { |k, c| "#{k}=#{c}" }.join(" ")
+  log("SVRF mem #{what}: rss #{m['VmRSS']} MB peak #{m['VmHWM']} MB, #{names.size} global layers " +
+      "(#{tot} shapes; #{top}), #{$sv_input_cache.size} inputs")
+end
+
+# mem_log: at the end, what the remaining caches held
+def sv_mem_probe_end
+  sv_mem_log("end")
+  $sv_G.forget
+  $sv_input_cache.clear
+  $sv_density_cache = {} if $sv_density_cache
+  $sv_merged_cache.clear
+  $sv_prune_cache = {}
+  clear_connections
+  $sv_netter_ready = false
+  $sv_stage_cur = nil
+  $sv_via_parts = []
+  GC.start
+  sv_trim
+  sv_mem_log("end, all caches dropped")
 end

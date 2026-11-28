@@ -67,6 +67,42 @@ DRC (`klayout -b -r ics55.drc -rd ...`): `input`, `topcell`, `report`, `thr`/`th
 `jobs=N`, `sv_verbose_flag=1` (time per rule and per slow layer), `log=<file>`, and any deck switch,
 e.g. `-rd OPEN_RECOMMENDED_ON=YES`.
 
+Memory: `release=0` (keep every computed layer to the end, the former behaviour, for comparisons),
+`release_check=1` (check the static dependencies, see below), `mem_log=1` (resident memory and the
+layers held after every rule), `trim=0` (no `malloc_trim` after the GC).
+
+### Release of computed layers
+
+Derived layers are computed on first use and cached (`SvScope`). The generator writes the static
+dependencies next to every global layer (`$sv_G.define("X", [names]) { ... }`) and every rule
+(`sv_rule(name, desc, [names])`): the names its code looks up (`s["X"]`, `$sv_G["X"]`,
+`sv_lzn(s, "X")`), for a rule all of its `#IFDEF` branches, without its own layers (a local name that
+is also a global one counts). Operations on the connectivity (`sv_nets`, `STAMP`, `NET AREA RATIO`,
+`CONNECTED` checks) add `@CONN` (all CONNECT layers), a direct `sv_input` (`DRAWN`) `@INPUTS`.
+
+`sv_run_rules` counts how many of the rules left in this process (after `select` / `unselect`,
+`rules_file` of `jobs=N`, `densityRules`) look up each name. After each rule the global layers that
+none of them can reach are dropped from the cache (`SvScope#release_unneeded`: the walk goes through
+the layers that are not computed yet; a computed one needs nothing any more). With them go what the
+runtime keeps for them: input layers, density window indexes, merged / broken connectivity layers (all
+caches keyed by object id are pruned to live layers, a freed id can be reused), and after the last
+rule with `@CONN` the connectivity (`clear_connections`). A layer that only one rule needs is
+computed and freed around that rule. Nothing cached is `_destroy`ed (only the plain pairs a
+CONNECTED check computes to see whether it needs the nets): a layer can be the value of several
+names (`COPY`, aliases of one input); `GC.start` (when the time since the last GC is 10 x its cost)
+frees what nothing refers to, local layers of the finished rule included, then `malloc_trim`.
+Ruby does not see the size of the KLayout objects, so without the explicit GC they stay until a
+later one.
+
+Two quadratic copies in the runtime were the largest single transients: `sv_conn_region` (the
+CONNECTED REGION merge, PO_S_14) and `sv_enc_ray` collected their result with `r += piece`, which
+copies the whole region per piece, and the copies stayed until a GC (PO_S_14 on a 5000 cell
+block: 2.2 GB peak, 0.6 GB in place). With `mem_log=1` such a rule shows as a jump of `peak`.
+
+A use after release (a missing dependency) computes the layer again and logs a warning;
+`release_check=1` stops instead, and checks every global lookup against the dependencies of the
+rule / layer making it.
+
 `jobs=N` (as the IHP sg13g2 runner does with its rule tables): the parent reads no layout, splits the
 selected rules into N groups (the density rules together, the others round-robin in deck order) and
 runs each in its own KLayout process (`-rd rules_file=...`, the threads divided among them), then

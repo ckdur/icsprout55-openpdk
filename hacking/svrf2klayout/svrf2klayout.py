@@ -15,6 +15,9 @@ Run-time variables (klayout -rd):
   select / unselect               regexp of rule names to run / skip
   flat                            "1" -> flat mode (default deep)
   densityRules                    "False" disables density rules
+  release                         "0" keeps every computed layer to the end (default: release
+                                  layers no later rule needs, README "Release of computed layers")
+  release_check / mem_log         "1": check the static dependencies / log memory per rule
   <SWITCH>=<value>                override any #DEFINE switch (e.g. OPEN_RECOMMENDED_ON=YES)
 """
 
@@ -62,6 +65,7 @@ class Gen:
         self.conn_layers = set()
         self.global_defs = {}
         self.local_defs = {}
+        self.global_names = set(self.layer_numbers)
 
         def fc(s, p):
             if s[0] == 'connect':
@@ -71,7 +75,28 @@ class Gen:
                     self.conn_layers.add(s[3].upper())
             elif s[0] == 'assign' and not any(q[0] == 'rule' for q in p):
                 self.global_defs.setdefault(s[1].upper(), s[2])
+                self.global_names.add(s[1].upper())
         P.walk_stmts(deck.stmts, fc)
+
+    # Layer lookups in the generated code: s["X"] / $sv_G["X"] and the lazy sv_lzn(s, "X"). The
+    # names a definition or rule looks up are its static dependencies; the runtime releases a
+    # computed global layer once no rule left to run can need it (SvScope#release_unneeded).
+    # Operations that use the connectivity depend on all CONNECT layers ("@CONN"), the direct
+    # sv_input of DRAWN on the input layer cache ("@INPUTS").
+    REF_RX = re.compile(r'(?:(?:\$sv_G|(?<![\w$])s)\[|sv_lzn\((?:\$sv_G|s), )"((?:[^"\\]|\\.)*)"')
+    CONN_RX = re.compile(r'\bsv_(?:nets|stamp|net_area_ratio|nar|net_area)\(|:connected =>|:netbase_[ab] =>')
+
+    def refs(self, code):
+        r = set(re.sub(r'\\(.)', r'\1', m).upper() for m in self.REF_RX.findall(code))
+        if self.CONN_RX.search(code):
+            r.add('@CONN')
+        if 'sv_input(' in code:
+            r.add('@INPUTS')
+        return sorted(r)
+
+    @staticmethod
+    def deps_rb(deps):
+        return '[' + ', '.join(rb_str(d) for d in deps) + ']'
 
     def net_base(self, n, depth=0):
         """name of a layer in the connectivity from which n derives"""
@@ -528,7 +553,7 @@ class Gen:
             elif k == 'layer':
                 name = s[1]
                 specs = self.layer_specs(name)
-                self.emit('%s.define(%s) { sv_input(%s) }' % (sc, rb_str(name), repr([list(x) for x in specs])),
+                self.emit('%s.define(%s, []) { sv_input(%s) }' % (sc, rb_str(name), repr([list(x) for x in specs])),
                           ind)
             elif k == 'directive' and ' '.join(s[1].upper().split()) == 'DRC INCREMENTAL CONNECT YES':
                 self.incremental = True
@@ -545,7 +570,11 @@ class Gen:
                 name, e = s[1], s[2]
                 try:
                     code = self.expr(e, sc)
-                    self.emit('%s.define(%s) { %s }' % (sc, rb_str(name), code), ind)
+                    if in_rule:
+                        self.emit('%s.define(%s) { %s }' % (sc, rb_str(name), code), ind)
+                    else:
+                        self.emit('%s.define(%s, %s) { %s }' % (sc, rb_str(name), self.deps_rb(self.refs(code)),
+                                                               code), ind)
                 except NotImplementedError as ex:
                     self.unsupported.append((name, str(ex)))
                     self.emit('%s.define(%s) { raise "SVRF unsupported: %s" }' % (sc, rb_str(name), str(ex)), ind)
@@ -558,13 +587,21 @@ class Gen:
                 _, name, comments, body, ln = s
                 desc = ' '.join(comments)
                 self.rule_names.append(name)
-                self.emit('sv_rule(%s, %s) do |outs|' % (rb_str(name), rb_str(desc)), ind)
+                head = len(self.out)
+                self.emit('', ind)   # the sv_rule line, once the dependencies are known
                 self.emit('s = SvScope.new(self, $sv_G, %s)' % rb_str(name), ind + 1)
                 self.local_defs = {}
                 P.walk_stmts(body, lambda q, pth: self.local_defs.setdefault(q[1].upper(), q[2])
                              if q[0] == 'assign' else None)
                 self.gen_stmts(body, ind + 1, 's', in_rule=True)
                 self.emit('end', ind)
+                # global layers the rule may use: every name its code looks up that is not one of
+                # its own layers (a local name that is also global counts: it may be defined in
+                # one #IFDEF branch only)
+                refs = self.refs('\n'.join(self.out[head:]))
+                deps = [r for r in refs if r.startswith('@') or r not in self.local_defs or r in self.global_names]
+                self.out[head] = '  ' * ind + 'sv_rule(%s, %s, %s) do |outs|' % (rb_str(name), rb_str(desc),
+                                                                              self.deps_rb(deps))
             elif k == 'out':
                 e = s[1]
                 try:
@@ -648,7 +685,7 @@ $sv_overrides = {{}}
 $sv_switches = {{}}
 {overrides}
 # options handed to the child processes of -rd jobs=N
-$sv_fwd_vars = %w[input topcell flat densityRules sv_verbose_flag strict break_points{fwd}]
+$sv_fwd_vars = %w[input topcell flat densityRules sv_verbose_flag strict break_points release release_check mem_log trim{fwd}]
 if $densityRules && $densityRules.to_s.downcase == "false"
   $sv_overrides["DENSITY_RULES"] = "NO"
 end
