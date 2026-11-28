@@ -47,6 +47,14 @@ corner. Static IOVDD current while the pad sits between the levels: tt 7 uA at 0
 2.0 V (worst 16 / 116 uA, ff), pA at 0 V and IOVDD. No pull resistors: do not leave input pads
 floating.
 
+## Analog pad (IOPadAnalog)
+
+`pad` is the bond pad node (clamps and diodes on it); `padres` is the same signal behind the series
+resistor and secondary protection. ngspice, netlist without layout parasitics, tt at 25 and 125 C:
+DC transfer 0 .. 3.3 V both ways within 0.03 mV into a high impedance, about 750 - 760 ohm from `pad` to
+`padres`, pad leakage below 5 nA; -3 dB: about 190 MHz pad -> padres (50 ohm source, 1 pF load),
+about 19 MHz padres -> pad (10 pF load).
+
 ## Bond pads, fill, seal ring
 
 The bond pad is a separate cell outside the IO cell (towards the die edge): its T4M2 overlaps the
@@ -117,9 +125,10 @@ supply pad), 1.6 x 1.6 mm, LibreLane 3.0 Chip flow, run tag `ics55io`:
 The KLayout density step of the first chip run took about 4 h because its rule filter was lost in
 the PDK config (fixed; it ran all 713 rules). Its run time and memory with the filter are not measured.
 
-**Memory:** KLayout DRC of the filled chip runs flat; every process keeps every derived layer it has
-computed. With 4 jobs it took about 54 GB (2026-11-28). The PDK now uses 2 jobs (memory of that on
-this chip is not measured). Run big jobs one at a time, in a container with a memory limit.
+**Memory:** KLayout DRC of the filled chip runs flat. With 4 jobs it took about 54 GB (2026-11-28). The
+PDK now uses 2 jobs, and since 2026-11-29 the decks release derived layers after their last use and two
+quadratic copies are fixed (2.4 - 2.9 x less memory on the 4000 cell designs and the PLL). **Neither is
+measured on this chip.** Run big jobs one at a time, in a container with a memory limit.
 
 ## Verification
 

@@ -43,8 +43,12 @@ test design, own OpenROAD flow: `cd adpll_gen && make PDK=ics55`).
   extracted (LVS: `no_layout_devices`, never a pass) and `CT_EN_1` etc. fire on it (Calibre too).
 
 **KLayout DRC memory:** flat DRC of a filled chip is very large (4 jobs: ~54 GB, 2026-11-28; the system closed
-other programs). The PDK uses `jobs 2`; run one big job at a time with a container memory limit. A fix that releases
-derived layers after their last use is in work (branch `drc-memory`).
+other programs). The PDK uses `jobs 2`; run one big job at a time with a container memory limit. Since 2026-11-29 the
+decks release every derived layer after its last use (`release=0` off, `release_check=1`, `mem_log=1`, see
+`hacking/svrf2klayout/README.md`) and two quadratic region copies are fixed (`sv_conn_region`, `sv_enc_ray`; PO_S_14
+alone peaked at 2.2 GB on the PLL). Peak per process on 4000 cell designs and the PLL 2.0 - 2.3 GB -> 0.7 - 0.8 GB,
+mostly from the copy fix; the layer cache held 0.2 - 0.5 GB there. **Not measured on a filled full chip.** Compare
+reports with `hacking/svrf2klayout/lyrdb_diff.py`.
 
 ## Environment
 
