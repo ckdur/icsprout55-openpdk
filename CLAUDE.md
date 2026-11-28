@@ -129,10 +129,8 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
     NP / PP of the cells extend past the cell edge and are only complete with neighbours on all four sides;
     `testing/rowend_check.py` checks every cell at a row end / outer row (clean with both, 12410 markers
     without).
-  - `ICsprout55_9T{S,H,L}VT_basic` — 9-track, **private**, installed by `install.sh` from
-    `../pdk/ICsprout_55LLULP1225_STD_0818` when that directory exists (`PRIVATE_STD_ROOT=` to point elsewhere,
-    `PRIVATE_STD_LIBERTY=all` for every NLDM corner instead of the three in `STA_CORNERS`; the vendor `lib/` is
-    ~15 GB per library, so only the used corners are installed). Site `SC9T_site` (0.2 × 1.8, same geometry as the
+  - `ICsprout55_9T{S,H,L}VT_basic` — vendor 9-track, public (ICS55 v2 submodule), **the default** (SVT). A design
+    uses these or the generated libraries below (`--scl`), never both. Site `SC9T_site` (0.2 × 1.8, same geometry as the
     tech LEF's `core9`), signal pins on MET1 so no `_ecos` / `_M2` split, and every cell carries the well bias pins
     `VNW` / `VPW` besides the rails. Shared configuration in
     `libs.tech/librelane/ICsprout55_SC9T_common.tcl`, sourced by each library's `config.tcl`; the three Vt flavours

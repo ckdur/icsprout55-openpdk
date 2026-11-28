@@ -5,7 +5,7 @@ Two open standard cell libraries for ICsprout 55 nm (1.2 V core SVT devices `nm1
 `make -f Makefile.<lib> deliverable`, 2026-11-27: the fixes of stdcell-gen
 `docs/ics55_pdk_feedback_2026-11-26.md` on top of 9dcd1cd, the LEF synced with the GDS and 31 / 44
 cells laid out again for pin access). They are meant for place and route with LibreLane /
-OpenROAD in this PDK, next to the vendor 7-track (`ics55_LLSC_H7C*`) and private 9-track libraries.
+OpenROAD in this PDK, as an alternative to the vendor 9-track libraries (see "Standard cells" in the top README).
 
 | Library | Height | Site | Cells | With liberty |
 |---|---|---|---|---|
