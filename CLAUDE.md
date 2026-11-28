@@ -273,14 +273,12 @@ Open work is tracked in the SymbioticEDA Plane tracker (bugs.ckdur.dev, workspac
   `OpenROAD.IRDropReport` then fails with `PSM-0069` and `KLayout.Render` writes a zero-height image.
   `demo_counter` sets both lengths to 1 um and completes (2026-11-13, Netgen and KLayout LVS clean).
 - RCX: Cbest / Cworst ITF corners are not generated (no STA corner uses them).
-- Generated libraries `ics55t9` / `ics55t7` (stdcell-gen 17c3ab1, 2026-11-27, handoff in
-  stdcell-gen `docs/ics55_pdk_feedback_2026-11-26.md`): LEF synced with the GDS (`lef_sync.py`), 31 / 44 cells laid
-  out again, pin access exclusions 32 / 53 -> 0 / 6 (ics55t7: AO221D4 AO222D4 DFCSNQD1 IIND4D2 IND4D4 MAOI222D4; no
-  usable set+reset flip-flop in ics55t7) plus AOI31D2 / XOR3D2, OA31D1, AOI21D2 (router fails at them in a bigger design), Calibre
-  LVS of every cell clean, ics55t7 DCAP* only through `ICS55.FillInsertion` (upstream insertion shorts them to routed MET1). `demo_counter` (run tags
-  `fix3_ics55t9` / `fix3_ics55t7`): KLayout and Calibre DRC only `CHIPEDGE_EN_1`. Open: latches not in the liberty
-  (lctime), hold constraints of the flip-flops grow ~0.47 x data slew (hold repair does not converge on a
-  100-flip-flop design), liberty is pre-layout (no parasitics). See `stdcell_gen/README.md`.
+- Generated libraries `ics55t9` / `ics55t7` (post-layout views of stdcell-gen `cb9ee49`, 2026-11-28): latches
+  synthesize (`SYNTH_LATCH_MAP`), flip-flop hold no longer grows with the data slew. **Not ready for a production
+  tapeout; risk accepted**: timing ~8 % faster than the vendor methodology, setup / hold tables with one clock
+  slew, 3 corners, not rebuilt from the committed generator sources, nothing silicon proven. ics55t9 may need a
+  100 % hold buffer budget; ics55t7 has no usable set+reset flip-flop. See `stdcell_gen/README.md` and
+  stdcell-gen `docs/ics55_pdk_feedback_2026-11-28.md`.
 - `demo_chip` with OpenROAD 26Q4: the detailed routing crash (pad MET5 pins), the unconnected VDD pad and
   `PSM-0025` are fixed (`io_lef_openpdk.py`, `pad_supply_terminals.tcl`; PDN checked alone: both nets connected,
   no unconnected shapes). Full run 2026-11-15 (`runs/debug_ics`): route DRC 0, power grid 0, OpenROAD and KLayout
