@@ -93,16 +93,34 @@ view (the Magic extraction) is not replaced by the KLayout netlist.
   meta:
     substituting_steps:
       OpenROAD.FillInsertion: ICS55.FillInsertion
+
+  ICS55.SpiceExtraction  Magic.SpiceExtraction for the ICS55 views. With
+                    MAGIC_EXT_USE_GDS (transistor level LVS) the GDS is first
+                    copied into the layer numbering of ics55.tech (magic_gds.py:
+                    Magic cannot read the marker layers above GDS layer 255, so
+                    it stops on the cell boundary 351/12 and never sees the
+                    VNW / VPW labels), the cells matching ICS55_MAGIC_FLATGLOB are
+                    flattened while reading (ics55io: implants drawn in the
+                    parent cell), and the extracted netlist gets the split gate
+                    reduction and the ICS55_EXT_TIE_PINS ties of the netgen
+                    reference views (ext_netlist.py). With the default abstract
+                    extraction it is Magic.SpiceExtraction unchanged.
+
+  meta:
+    substituting_steps:
+      Magic.SpiceExtraction: ICS55.SpiceExtraction
 """
 
 import os
 from decimal import Decimal
 from typing import List, Optional
 
+from librelane.logging import info
 from librelane.config import Variable
 from librelane.state import DesignFormat
 from librelane.steps import Step
 from librelane.steps.klayout import LVS as KLayoutLVS
+from librelane.steps.magic import SpiceExtraction
 from librelane.steps.openroad import FillInsertion, OpenROADStep, TapEndcapInsertion
 
 
@@ -306,3 +324,63 @@ class ICS55ScanInsertion(OpenROADStep):
 
     def get_script_path(self):
         return os.path.join(os.path.dirname(__file__), "scripts", "scan_insertion.tcl")
+
+
+@Step.factory.register()
+class ICS55SpiceExtraction(SpiceExtraction):
+    """
+    Magic SPICE extraction; for transistor level LVS (MAGIC_EXT_USE_GDS) with the
+    GDS layer renumbering, subcell flattening, split gate reduction and well pin
+    ties the ICS55 views need.
+    """
+
+    id = "ICS55.SpiceExtraction"
+    name = "SPICE Extraction (ICS55)"
+
+    config_vars = SpiceExtraction.config_vars + [
+        Variable(
+            "ICS55_EXT_TIE_PINS",
+            Optional[List[str]],
+            "Cell pins tied to a rail in the extracted netlist when MAGIC_EXT_USE_GDS "
+            "is set ('PIN=RAIL', e.g. VNW=VDD): the netgen reference views are made "
+            "with the same ties (lvs_netlist.py --tie-pins).",
+            pdk=True,
+        ),
+        Variable(
+            "ICS55_MAGIC_FLATGLOB",
+            Optional[List[str]],
+            "Cell name patterns flattened by Magic while reading the GDS (gds "
+            "flatglob) when MAGIC_EXT_USE_GDS is set: cells whose devices are only "
+            "complete with layers of the parent cell.",
+            pdk=True,
+        ),
+    ]
+
+    def get_script_path(self):
+        return os.path.join(os.path.dirname(__file__), "scripts", "extract_spice.tcl")
+
+    def prepare_env(self, env, state):
+        env = super().prepare_env(env, state)
+        if self.config["MAGIC_EXT_USE_GDS"] and env.get("CURRENT_GDS"):
+            from .magic_gds import convert
+
+            dst = os.path.join(self.step_dir, "magic_layers.gds")
+            moved = convert(env["CURRENT_GDS"], dst)
+            info(f"GDS in the layer numbering of ics55.tech ({moved} layers renumbered): {dst}")
+            env["CURRENT_GDS"] = dst
+        return env
+
+    def run(self, state_in, **kwargs):
+        views, metrics = super().run(state_in, **kwargs)
+        spice = views.get(DesignFormat.SPICE)
+        if self.config["MAGIC_EXT_USE_GDS"] and spice is not None:
+            from .ext_netlist import parse_ties, process
+
+            ties = parse_ties(",".join(self.config["ICS55_EXT_TIE_PINS"] or []))
+            raw = str(spice) + ".magic"
+            os.replace(str(spice), raw)
+            ntie, nred = process(raw, str(spice), ties, True)
+            info(
+                f"Extracted netlist: well pins tied in {ntie} subcircuits, {nred} split stacks merged"
+            )
+        return views, metrics

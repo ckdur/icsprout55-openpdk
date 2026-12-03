@@ -23,6 +23,9 @@ import sys
 
 import klayout.db as db
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from lvs_lib import ICS55IO_FLATGLOB  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 PDK = os.path.join(ROOT, 'icsprout55')
@@ -30,23 +33,35 @@ TECH = os.path.join(PDK, 'libs.tech', 'magic', 'ics55.tech')
 KTEST = os.path.join(PDK, 'libs.tech', 'klayout', 'tech', 'testing')
 REF = os.path.join(PDK, 'libs.ref')
 
+# name -> (library GDS, filler to abut with or None, wrapped in a top cell "ALL"), exactly the
+# DRC testcases drc_<name> of the KLayout regression (run_regression.py TESTCASES)
 LIBS = {
-    'stdcell_H7CR_M2': ('ics55_LLSC_H7CR/gds/ics55_LLSC_H7CR_M2.gds', 'FILLER4H7R'),
-    'stdcell_H7CR': ('ics55_LLSC_H7CR/gds/ics55_LLSC_H7CR.gds', 'FILLER4H7R'),
-    'stdcell_9TSVT': ('ICsprout55_9TSVT_basic/gds/ICsprout55_9TSVT_basic.gds', 'FILL1_9TSVT'),
-    'io': ('ICsprout_55LLULP1233_IO_251013/gds/ICSIOA_N55_3P3_1P6M1TM.gds', None),
+    'stdcell_9TSVT': ('ICsprout55_9TSVT_basic/gds/ICsprout55_9TSVT_basic.gds', None, False),
+    'abut_9TSVT': ('ICsprout55_9TSVT_basic/gds/ICsprout55_9TSVT_basic.gds', 'FILL4_9TSVT', True),
+    'ics55io': ('ics55io/gds/ics55io.gds', None, True),
+    # deprecated libraries (7-track, vendor IO)
+    'stdcell_H7CR_M2': ('ics55_LLSC_H7CR/gds/ics55_LLSC_H7CR_M2.gds', 'FILLER4H7R', True),
+    'stdcell_H7CR': ('ics55_LLSC_H7CR/gds/ics55_LLSC_H7CR.gds', 'FILLER4H7R', True),
+    'io': ('ICsprout_55LLULP1233_IO_251013/gds/ICSIOA_N55_3P3_1P6M1TM.gds', None, True),
 }
-# Libraries with one top cell per standard cell are wrapped in abutted rows like
-# the KLayout regression; the others (one library top cell) keep the grid layout.
-ABUTTED = {'stdcell_H7CR_M2', 'stdcell_H7CR'}
 
 
-def magic_run(gds, top, style, out):
+# cells flattened while Magic reads the GDS (implants drawn in the parent, lvs_lib.py)
+FLATGLOB = {'ics55io': ICS55IO_FLATGLOB}
+
+
+def top_cell(gds):
+    ly = db.Layout()
+    ly.read(gds)
+    return ly.top_cell().name
+
+
+def magic_run(gds, top, style, out, flatglob=()):
     tcl = os.path.join(out, 'drc.tcl')
     res = os.path.join(out, 'drc_boxes.txt')
     with open(tcl, 'w') as f:
         f.write('''tech load %s
-gds read %s
+%sgds read %s
 load %s
 select top cell
 drc style %s
@@ -62,7 +77,7 @@ foreach {why boxes} [drc listall why] {
 }
 close $fo
 quit -noprompt
-''' % (TECH, gds, top, style, res))
+''' % (TECH, ''.join('gds flatglob %s\n' % g for g in flatglob), gds, top, style, res))
     with open(os.path.join(out, 'drc.log'), 'w') as lf:
         subprocess.run(['magic', '-dnull', '-noconsole', '-norcfile', tcl], stdout=lf,
                        stderr=subprocess.STDOUT, cwd=out)
@@ -78,25 +93,30 @@ def main():
     a = ap.parse_args()
     out = os.path.abspath(a.out or '/tmp/magic_drc_' + a.lib)
     os.makedirs(out, exist_ok=True)
-    src, filler = LIBS[a.lib]
-    wrapped = os.path.join(out, 'wrapped.gds')
-    cmd = [sys.executable, os.path.join(KTEST, 'wrap_lib.py'), os.path.join(REF, src), wrapped]
-    if filler:
-        cmd.append(filler)
-    if a.lib not in ABUTTED:
-        cmd.append('--grid')
-    subprocess.run(cmd, check=True)
+    src, filler, wrap = LIBS[a.lib]
+    if wrap:
+        wrapped = os.path.join(out, 'wrapped.gds')
+        cmd = [sys.executable, os.path.join(KTEST, 'wrap_lib.py'), os.path.join(REF, src), wrapped]
+        if filler:
+            cmd.append(filler)
+        else:
+            cmd.append('--grid')
+        subprocess.run(cmd, check=True)
+        top = 'ALL'
+    else:
+        wrapped = os.path.join(REF, src)
+        top = top_cell(wrapped)
     mgds = os.path.join(out, 'wrapped_magic.gds')
     subprocess.run([sys.executable, os.path.join(HERE, '..', 'magic_gds.py'), wrapped, mgds], check=True)
     res = os.path.join(out, 'drc_boxes.txt')
     if not (a.reuse and os.path.exists(res)):
-        res = magic_run(mgds, 'ALL', a.style, out)
+        res = magic_run(mgds, top, a.style, out, FLATGLOB.get(a.lib, ()))
 
     # same attribution as the KLayout regression (testing/summary.py): the cell or
     # neighbour pair "A|B" whose boundary the marker overlaps
     sys.path.insert(0, KTEST)
     from summary import Attributor
-    attr = Attributor(wrapped, 'ALL')
+    attr = Attributor(wrapped, top)
     per = {}
     for line in open(res):
         why, coords = line.rstrip('\n').split('\t')

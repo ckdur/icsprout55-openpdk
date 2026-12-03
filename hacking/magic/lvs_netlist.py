@@ -134,15 +134,17 @@ def inline(body, subs, prefix='', netmap=None, values=None, depth=0):
 
 
 def device_stubs(subs):
-    """Empty subcircuits that other subcircuits call: device model stubs of the CDL
-    (".SUBCKT re_ppo_sab_2t POS NEG / .ENDS"). Empty cells nobody calls (fillers) stay."""
+    """Empty subcircuits that other subcircuits call with device parameters: device model
+    stubs of the CDL (".SUBCKT re_ppo_sab_2t POS NEG / .ENDS", called with w= l=). Empty
+    cells nobody calls (fillers) and empty cells called without parameters (the ics55io tie
+    cell C4MIO_sc_tie, its guard rings: physical cells, not devices) stay."""
     called = set()
     for sd in subs.values():
         for line in sd['body']:
             t = line.split()
             if t and t[0][0] in 'Xx':
                 c = split_call(t, subs)
-                if c:
+                if c and c[3]:
                     called.add(c[2])
     stubs = set()
     for k, sd in subs.items():

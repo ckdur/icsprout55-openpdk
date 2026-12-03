@@ -36,6 +36,12 @@ import svrf_parse as P  # noqa: E402
 DRC_DECK = os.path.join(ROOT, 'hacking', 'svrf2klayout', 'ICsprout_CalDRC_expanded.svrf')
 CIF_BUDGET = 250          # Magic: at most 255 CIF layers per style
 UM = 1000.0               # DRC scalefactor 10 with lambda 10 nm: values in nm
+# CIF rules that get the CIF layer budget last: recommended rules and the special resistors
+LOW_PRIORITY = r'_R_|^NWres|^AAres|^HRP'
+# exemption markers of the deck ("... NOT INSIDE NODRC", "... NOT SRINGBLK"): rule results
+# restricted by them are translated without the restriction
+WAIVERS = ['NODRC', 'SRAMALL', 'SRINGBLK', 'INDALL', 'LATCHUP', 'SRBLK', 'GRID', 'EFUSEALL',
+           'ESDIOE', 'LDMOS']
 
 
 class Unsupported(Exception):
@@ -126,6 +132,12 @@ class Translator:
         for s in self.stmts:
             if s[0] == 'assign':
                 self.defs[s[1].upper()] = s[2]
+        self.waiver_prims = set()
+        for w in WAIVERS:
+            try:
+                self.waiver_prims |= self.prims(P.Node('name', name=w), {})
+            except Exception:
+                pass
         self.cif_layers = []     # (name, lines)
         self.cif_memo = {}
         self.native = []
@@ -159,6 +171,16 @@ class Translator:
                     pass
             if not out:
                 raise Empty('or')
+            return out
+        if n.op == 'bool' and n.kw.get('op_') == 'NOT':
+            # "M1 = MET1o NOT MET1sloti": subtracting layers Magic never has (metal slots)
+            out = self.types_of(n.args[0], local, depth + 1)
+            for b in n.args[1:]:
+                try:
+                    self.cif(b, local, Ctx(self), depth + 1)
+                except Empty:
+                    continue
+                raise Unsupported('not a type set')
             return out
         raise Unsupported('not a type set')
 
@@ -232,7 +254,7 @@ class Translator:
             return self._mk(ctx, a[1], lines)
         if op == 'holes':
             a = self.cif(n.args[0], local, ctx, depth + 1)
-            return self._mk(ctx, a[1], ['close 1000000000000', 'and-not %s' % a[1]])
+            return self._mk(ctx, a[1], ['close 2000000000', 'and-not %s' % a[1]])
         if op == 'sel':
             if n.kw.get('cons'):
                 raise Unsupported('selection with a count')
@@ -240,6 +262,11 @@ class Translator:
                 raise Unsupported('selection option')
             kind, neg = n.kw['kind'], n.kw.get('neg')
             a = self.cif(n.args[0], local, ctx, depth + 1)
+
+            def flood(x):
+                # bloat-all floods into a CIF layer: a type list there misses the stacked
+                # contact types (a via on a contact), a templayer of the same types does not
+                return x[1] if x[0] == 'layer' else self._mk(ctx, x[1], [])[1]
             try:
                 b = self.cif(n.args[1], local, ctx, depth + 1)
             except Empty:
@@ -249,7 +276,11 @@ class Translator:
                     if neg:
                         return a
                     raise Empty('interact empty')
-                hit = self._mk(ctx, None, ['bloat-all %s %s' % (b[1], a[1]), 'and %s' % a[1]])
+                # Magic's bloat-all only floods reliably from seeds inside the flood layer
+                # (a seed region larger than the flood shapes reaches few of them), so the seed
+                # is the part of a within 1 nm of b (INTERACT includes touching shapes)
+                seed = self._mk(ctx, b[1], ['grow 1', 'and %s' % a[1]])
+                hit = self._mk(ctx, None, ['bloat-all %s %s' % (seed[1], flood(a)), 'and %s' % a[1]])
                 return self._mk(ctx, a[1], ['and-not %s' % hit[1]]) if neg else hit
             if kind in ('inside', 'outside'):
                 if b is None:
@@ -257,7 +288,7 @@ class Translator:
                         return a
                     raise Empty('inside empty')
                 part = self._mk(ctx, a[1], ['and-not %s' % b[1]] if kind == 'inside' else ['and %s' % b[1]])
-                touched = self._mk(ctx, None, ['bloat-all %s %s' % (part[1], a[1]), 'and %s' % a[1]])
+                touched = self._mk(ctx, None, ['bloat-all %s %s' % (part[1], flood(a)), 'and %s' % a[1]])
                 return touched if neg else self._mk(ctx, a[1], ['and-not %s' % touched[1]])
             if kind == 'enclose':
                 if b is None:
@@ -265,9 +296,9 @@ class Translator:
                         return a
                     raise Empty('enclose empty')
                 bout = self._mk(ctx, b[1], ['and-not %s' % a[1]])
-                bcross = self._mk(ctx, None, ['bloat-all %s %s' % (bout[1], b[1]), 'and %s' % b[1]])
+                bcross = self._mk(ctx, None, ['bloat-all %s %s' % (bout[1], flood(b)), 'and %s' % b[1]])
                 binside = self._mk(ctx, b[1], ['and-not %s' % bcross[1]])
-                hit = self._mk(ctx, None, ['bloat-all %s %s' % (binside[1], a[1]), 'and %s' % a[1]])
+                hit = self._mk(ctx, None, ['bloat-all %s %s' % (binside[1], flood(a)), 'and %s' % a[1]])
                 return self._mk(ctx, a[1], ['and-not %s' % hit[1]]) if neg else hit
             raise Unsupported('selection %s' % kind)
         raise Unsupported(op if op != 'esel' else 'edge operation')
@@ -307,6 +338,12 @@ class Translator:
         if n.kw.get('metric', 'opposite') not in ('opposite', 'square', 'opposite_extended'):
             raise Unsupported('metric %s' % n.kw.get('metric'))
         d = self.limit(n.kw['cons'])
+        # '> 0': coincident edges (ENC) or touching shapes (EXT) are allowed. Magic's surround
+        # flags a coincident edge and the two-layer cifspacing touching shapes, so those forms
+        # cannot take such a rule (single layer spacing and native touching_ok can)
+        zero_ok = any(c[0] == '>' and c[1] == 0 for c in n.kw['cons'])
+        if zero_ok and kind == 'enc':
+            raise Unsupported('ENC > 0 (coincident edges allowed)')
         args = n.args
         # native form
         try:
@@ -316,6 +353,17 @@ class Translator:
             ts = [','.join(sorted(t)) for t in tsets]
             if kind == 'int' and len(ts) == 1:
                 return ('native', ['width %s %d \\\n\t"%s"' % (ts[0], d, msg)])
+            if kind == 'ext' and n.kw.get('metric') == 'opposite' and \
+                    (len(ts) == 1 or not (tsets[0] & tsets[1])):
+                # OPPOSITE: only edges facing each other count, no corner to corner distance.
+                # Magic's spacing rule always checks the corners, edge4way with corner
+                # distance 0 does not: from the edges between a and the space (neither a nor
+                # b), the d wide region in front must hold no b (touching_ok as above)
+                b = ts[-1]
+                pl = sorted(self.plane_of(set().union(*tsets)))[0]
+                both = ','.join(sorted(set().union(*tsets)))
+                return ('native', ['edge4way %s ~(%s)/%s %d ~(%s)/%s 0 0 \\\n\t"%s"'
+                                   % (ts[0], both, pl, d, b, pl, msg)])
             if kind == 'ext' and len(ts) == 1:
                 return ('native', ['spacing %s %s %d touching_ok \\\n\t"%s"' % (ts[0], ts[0], d, msg)])
             if kind == 'ext' and len(ts) == 2:
@@ -342,6 +390,15 @@ class Translator:
             # Magic: touching_ok only between a layer and itself; for two layers it looks
             # outward from the edges of the first, so overlap inside it is not flagged
             adj = 'touching_ok' if a == b else 'touching_illegal'
+            if zero_ok and a != b:
+                raise Unsupported('EXT > 0 between two layers (touching allowed)')
+            if a != b:
+                # Calibre measures exterior edges only: a shape of b that overlaps or crosses a
+                # (poly through a SAB edge) is not a spacing error at the crossing, Magic would
+                # flag it. Shapes of b touching a are left out (also their far parts: partial)
+                seed = self._mk(ctx, a, ['grow 1', 'and %s' % b])
+                cross = self._mk(ctx, None, ['bloat-all %s %s' % (seed[1], b), 'and %s' % b])
+                b = self._mk(ctx, b, ['and-not %s' % cross[1]])[1]
             return ('cif', ctx, ['cifspacing %s %s %d %s \\\n\t"%s"' % (a, b, d, adj, msg)])
         if kind == 'enc' and len(ops) == 2:
             inner, outer = ops
@@ -350,7 +407,13 @@ class Translator:
                 err = self._mk(ctx, inner[1], lines)
             else:
                 part = self._mk(ctx, inner[1], ['and %s' % outer[1]])
-                err = self._mk(ctx, part[1], ['grow %d' % d, 'and-not %s' % outer[1]])
+                # where inner leaves outer, the cut edge of part is no inner edge, and the
+                # inner edges running out of outer are perpendicular to its edge (ABUT 90, not
+                # measured): the error region near the inner parts outside outer is dropped
+                # (partial there)
+                outp = self._mk(ctx, inner[1], ['and-not %s' % outer[1], 'grow %d' % d])
+                err = self._mk(ctx, part[1], ['grow %d' % d, 'and-not %s' % outer[1],
+                                              'and-not %s' % outp[1]])
             return ('cif', ctx, ['cifmaxwidth %s 0 bend_illegal \\\n\t"%s"' % (err[1], msg)])
         raise Unsupported('%s with %d operands' % (kind, len(ops)))
 
@@ -401,15 +464,124 @@ class Translator:
         lay = x[1] if x[0] == 'layer' else self._mk(ctx, x[1], [])[1]
         return ('cif', ctx, ['cifarea %s %d %d \\\n\t"%s"' % (lay, int(round(a)), max(1, int(a ** 0.5)), msg)])
 
+    def waiver_only(self, n, local):
+        """True if the expression is built from waiver / exemption markers only (NODRC,
+        SRAMALL, SRINGBLK, ...): Magic cannot exempt regions per rule, so a rule result
+        restricted by them is translated without the restriction."""
+        try:
+            p = self.prims(n, local)
+        except Exception:
+            return False
+        return bool(p) and p <= self.waiver_prims
+
+    def unwrap(self, n, local):
+        """Strips the exemption wrappers around a check result: "<check> NOT INSIDE /
+        NOT INTERACT <marker>", "<check> NOT <waiver marker>", with the check given directly
+        or through a name of the rule ("X = EXT ...", "(X NOT INSIDE SRAMALL) NOT INSIDE
+        NODRC"). Returns (node, restricted): restricted is True when the result was limited
+        to the inside of a waiver marker ("<check> AND INDALL"), a variant Magic sees as
+        the unrestricted check."""
+        restricted = False
+        for _ in range(40):
+            if n.op == 'name' and n.kw['name'].upper() in local:
+                n = local[n.kw['name'].upper()]
+                continue
+            if n.op == 'bracket' and n.args:
+                n = n.args[0]
+                continue
+            if n.op == 'sel' and n.kw.get('neg') and n.kw.get('kind') in ('inside', 'interact') \
+                    and not n.kw.get('cons'):
+                inner = n.args[0]
+                while inner.op == 'name' and inner.kw['name'].upper() in local:
+                    inner = local[inner.kw['name'].upper()]
+                if inner.op in ('check', 'sel', 'area', 'bool', 'rectangle', 'rect_enc'):
+                    n = inner
+                    continue
+            if n.op == 'bool' and n.kw.get('op_') in ('NOT', 'AND') and len(n.args) == 2 \
+                    and self.waiver_only(n.args[1], local):
+                inner = n.args[0]
+                while inner.op == 'name' and inner.kw['name'].upper() in local:
+                    inner = local[inner.kw['name'].upper()]
+                if inner.op in ('check', 'sel', 'area', 'bool', 'rectangle', 'rect_enc'):
+                    restricted |= n.kw.get('op_') == 'AND'
+                    n = inner
+                    continue
+            break
+        return n, restricted
+
+    def rectangle(self, n, local, msg):
+        """NOT RECTANGLE <layer> == a BY == a (fixed square cut size). Magic's maxwidth only
+        bounds the narrow side of a shape, so the size is checked with the CIF "squares"
+        operator: the layer minus the a x a squares it holds must be empty (a smaller or
+        larger cut, or a bar, leaves a rest), plus width a."""
+        if not n.kw.get('neg') or n.kw.get('aspect') or n.kw.get('ortho'):
+            raise Unsupported('rectangle')
+        w, l = n.kw.get('w'), n.kw.get('l')
+        if not (w and l and len(w) == 1 and len(l) == 1 and w[0][0] == '==' and l[0][0] == '=='
+                and isinstance(w[0][1], (int, float)) and w[0][1] == l[0][1]):
+            raise Unsupported('rectangle')
+        d = nm(w[0][1])
+        out = []
+        ctx = Ctx(self)
+        x = self.cif(n.args[0], local, ctx)
+        if x[0] == 'types' and self.plane_of(set(x[1].split(','))):
+            out.append(('native', ['width %s %d \\\n\t"%s"' % (x[1], d, msg)]))
+            rules = []
+        else:
+            lay = x[1] if x[0] == 'layer' else self._mk(ctx, x[1], [])[1]
+            rules = ['cifwidth %s %d \\\n\t"%s"' % (lay, d, msg)]
+        sq = self._mk(ctx, x[1], ['squares 0 %d %d' % (d, 4 * d)])
+        rest = self._mk(ctx, x[1], ['and-not %s' % sq[1]])
+        rules.append('cifmaxwidth %s 0 bend_illegal \\\n\t"%s"' % (rest[1], msg))
+        out.append(('cif', ctx, rules))
+        return out
+
+    def rect_enc(self, n, local, msg):
+        """RECTANGLE ENCLOSURE <cut> <metal> GOOD ... (cut enclosure, several allowed sets).
+        Each GOOD set asks for p on one pair of opposite sides and q on the other (sides are
+        given cyclically, svrf_runtime.rb sv_rect_enc). Magic has no "one of these sets", so
+        what every set implies is checked: enclosure >= min(p, q) on all sides and >=
+        max(p, q) on two opposite sides (surround ... directional), each the smallest over
+        the sets. Never flags a cut Calibre accepts; misses some it rejects."""
+        if n.kw.get('bads'):
+            raise Unsupported('rect_enc BAD')
+        goods = n.kw.get('goods') or []
+        if not goods:
+            raise Unsupported('rect_enc without GOOD')
+        allv, dirv = [], []
+        for spec in goods:
+            vals = [v for v, _ in spec]
+            if not vals or not all(isinstance(v, (int, float)) for v in vals):
+                raise Unsupported('rect_enc value')
+            vals = vals + [vals[-1]] * (4 - len(vals))
+            p, q = max(vals[0], vals[2]), max(vals[1], vals[3])
+            allv.append(min(p, q))
+            dirv.append(max(p, q))
+        inner = self.types_of(n.args[0], local)
+        outer = self.types_of(n.args[1], local)
+        if not self.plane_of(inner | outer):
+            raise Unsupported('rect_enc on several planes')
+        ti, to = ','.join(sorted(inner)), ','.join(sorted(outer))
+        rules = []
+        a, d = nm(min(allv)), nm(min(dirv))
+        if a > 0:
+            rules.append('surround %s %s %d absence_illegal \\\n\t"%s"' % (ti, to, a, msg))
+        if d > a:
+            rules.append('surround %s %s %d directional \\\n\t"%s"' % (ti, to, d, msg))
+        if not rules:
+            raise Unsupported('rect_enc: no enclosure to check')
+        return ('native', rules)
+
     def output(self, rule, n, local, msg):
-        # exemption wrappers around a check result: "<check> NOT INSIDE / NOT INTERACT <marker>"
-        while n.op == 'sel' and n.kw.get('neg') and n.kw.get('kind') in ('inside', 'interact') \
-                and not n.kw.get('cons') and n.args[0].op in ('check', 'sel', 'area'):
-            n = n.args[0]
+        n, restricted = self.unwrap(n, local)
         if n.op == 'check':
             return self.check(rule, n, local, msg)
         if n.op == 'area' and not n.kw.get('neg'):
             return self.area(n, local, msg)
+        if n.op == 'rectangle':
+            return self.rectangle(n, local, msg)
+        if n.op == 'rect_enc':
+            return self.rect_enc(n, local, msg)
         # any other region expression: must be empty
         ctx = Ctx(self)
         r = self.cif(n, local, ctx)
@@ -440,7 +612,8 @@ class Translator:
             done, why = [], None
             for o in outs:
                 try:
-                    done.append(self.output(name, o, dict(local), msg))
+                    res = self.output(name, o, dict(local), msg)
+                    done += res if isinstance(res, list) else [res]
                 except Empty as e:
                     done.append(('empty', str(e)))
                 except Unsupported as e:
@@ -460,34 +633,48 @@ class Translator:
                 self.report.append((name, 'never', 'uses layers Magic does not read'))
             else:
                 self.report.append((name, status, why or ''))
-        # CIF rules, cheapest first, re-resolving shared layers as they get committed
-        pending.sort(key=lambda x: x[0])
-        dropped = set()
+        # CIF rules: whole rules (all their outputs or none), cheapest first by the number of
+        # layers they still need once the layers committed so far are shared; the
+        # recommended rules (*_R_*) and those of the special resistors (NW / AA / high
+        # resistance poly, LOW_PRIORITY) only after all the others
+        byrule = collections.OrderedDict()
         for _, name, d in pending:
-            ctx = d[1]
-            # rename the attempt's layers onto the committed list (identical layers shared)
-            sim, need = {}, 0
-            for (lname, lines) in ctx.new:
-                key = self._key(lines, sim)
-                if key in self.cif_memo:
-                    sim[lname] = self.cif_memo[key]
-                else:
-                    need += 1
-                    sim[lname] = 'n%d' % need
-            mapping = {}
+            byrule.setdefault(name, []).append(d)
+        dropped = set()
+
+        def need_of(ds):
+            memo, need = dict(self.cif_memo), 0
+            for d in ds:
+                sim = {}
+                for (lname, lines) in d[1].new:
+                    key = self._key(lines, sim)
+                    if key not in memo:
+                        need += 1
+                        memo[key] = 'n%d' % need
+                    sim[lname] = memo[key]
+            return need
+
+        left = dict(byrule)
+        while left:
+            costs = sorted(((bool(re.search(LOW_PRIORITY, name)), need_of(ds), name)
+                            for name, ds in left.items()))
+            rec, need, name = costs[0]
+            ds = left.pop(name)
             if len(self.cif_layers) + need > budget:
                 dropped.add(name)
                 continue
-            for (lname, lines) in ctx.new:
-                key = self._key(lines, mapping)
-                if key in self.cif_memo:
-                    mapping[lname] = self.cif_memo[key]
-                    continue
-                newname = 'c%d' % len(self.cif_layers)
-                mapping[lname] = newname
-                self.cif_memo[key] = newname
-                self.cif_layers.append((newname, self._subst(lines, mapping)))
-            self.cif_rules.append((name, self._subst(d[2], mapping)))
+            for d in ds:
+                mapping = {}
+                for (lname, lines) in d[1].new:
+                    key = self._key(lines, mapping)
+                    if key in self.cif_memo:
+                        mapping[lname] = self.cif_memo[key]
+                        continue
+                    newname = 'c%d' % len(self.cif_layers)
+                    mapping[lname] = newname
+                    self.cif_memo[key] = newname
+                    self.cif_layers.append((newname, self._subst(lines, mapping)))
+                self.cif_rules.append((name, self._subst(d[2], mapping)))
         for i, (name, st, why) in enumerate(self.report):
             if name in dropped:
                 ncif = sum(1 for r in self.cif_rules if r[0] == name)

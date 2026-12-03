@@ -39,3 +39,10 @@ set ::env(PAD_EDGE_SPACING) 85
 
 # The deck switches of the ics55io IO devices (IO=1825 / TGOX_25) are set in the PDK config.tcl
 # (the define dicts are made there; "dict set" on them here fails in LibreLane's Tcl bridge).
+
+# Magic transistor level extraction (ICS55.SpiceExtraction with MAGIC_EXT_USE_GDS): the
+# implants of the subcells (guard rings, clamps, level shifters, the small logic cells) are
+# drawn in the IO cells, and Magic derives the device types per cell, so these subcells are
+# flattened while the GDS is read (hacking/magic/testing/lvs_lib.py does the same).
+set ::env(ICS55_MAGIC_FLATGLOB) [list C4MIO_GuardRing_* C4MIO_Level* C4MIO_sc_* \
+    C4MIO_SecondaryProtection C4MIO_Gate* C4MIO_Clamp_* C4MIO_RCClamp* C4MIO_DC*]

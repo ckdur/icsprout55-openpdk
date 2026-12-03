@@ -110,6 +110,11 @@ set ::env(CELL_PAD_EXCLUDE) [list \
 # The VDD / VSS MET1 pins are 0.3 um tall, centred on the row boundary.
 set ::env(PDN_RAIL_WIDTH) 0.3
 
+# Transistor level Magic extraction (ICS55.SpiceExtraction with MAGIC_EXT_USE_GDS): the cells'
+# well bias pins are tied to the rails, as in the netgen reference views (install.sh,
+# lvs_netlist.py --tie-pins); netgen does not check the wells, KLayout LVS does
+set ::env(ICS55_EXT_TIE_PINS) [list VNW=VDD VPW=VSS]
+
 # --- Clock tree synthesis --------------------------------------------------------
 # These libraries have dedicated balanced clock buffers (CLKBUF*).
 set ::env(CTS_ROOT_BUFFER) "CLKBUFX16${sfx}"

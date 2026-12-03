@@ -39,6 +39,7 @@ test design, own OpenROAD flow: `cd adpll_gen && make PDK=ics55`).
   0 violations, both LVS match, KLayout DRC = Calibre (density, CHIPEDGE), setup timing not met in its 1 GHz
   digital paths. `demo_antenna` (4 mm die) and `demo_sim` use 9-track cells. **Open:** `demo_chip` is rewritten
   for the new IO but not run. The regression (`testing/`) has 9-track and new IO testcases only.
+- **Default IO is the generated `ics55io` since 2026-12-03** (vendor IO unusable, SYMBI-94; `--pad IC055L_GPIO3P3V_CDG` still selects it; `demo_chip` still lists vendor pad cell names and needs porting to `demo_chip_ics55io`). The 7-track tickets SYMBI-27..33 are cancelled.
 - **The ICS55 v2 IO GDS has no active (2/1) and no drawn gate poly (41/1) layers**: no IO transistor can be
   extracted (LVS: `no_layout_devices`, never a pass) and `CT_EN_1` etc. fire on it (Calibre too).
 
@@ -206,14 +207,19 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
   `hacking/magic/gen_magic_tech.py` (layer numbers and device recognition from the Calibre LVS runset, R/C from the ITF
   and the WP1 FasterCap solutions, DRC rules translated from the Calibre DRC deck by `svrf2magic_drc.py`). Don't
   hand-edit; `hacking/magic/README.md` has the type model, the approximations and the regression results.
-  - Devices: core svt/lvt/hvt/native MOS, 3.3 V TGOX MOS, junction diodes, poly resistors (no BJT/MOM/varactor/SRAM).
+  - Devices: core svt/lvt/hvt/native MOS, 3.3 V TGOX MOS, the ics55io OD devices (`nmod3p3_lp` / `pmod3p3_lp`),
+    junction diodes, poly resistors (no BJT/MOM/varactor/SRAM).
   - Magic only reads GDS layers <= 255: markers above (NODRC, SUBCKTLVS, PSUB, CHIPBLK, WELTXT/SUBTXT, ...) are read
-    as `(L-256, D+100)` from a GDS converted with `hacking/magic/magic_gds.py`, ignored otherwise, never written.
-  - DRC: ~160 of the 711 Calibre rules (native rules + CIF rules on derived layers, 255 CIF layers max per style);
-    coverage per rule in `hacking/magic/drc_coverage.txt`. KLayout stays signoff.
+    as `(L-256, D+100)` from a GDS converted with `magic_gds.py` (in the LibreLane plugin, `hacking/magic/magic_gds.py`
+    calls it), ignored otherwise, never written.
+  - DRC: 151 full + 13 partial of the 711 Calibre rules (native rules + CIF rules on derived layers, 255 CIF layers
+    max per style, 58 rules do not fit); coverage per rule in `hacking/magic/drc_coverage.txt`. KLayout stays
+    signoff. 9TSVT (plain / abutted), ics55io and demo_counter: 0 Magic markers, as KLayout on those rules.
   - Netgen compares against `libs.ref/<lib>/spice/<lib>_lvs.spice` (`CELL_SPICE_MODELS`), made by
     `hacking/magic/lvs_netlist.py` in install.sh: parametrised helper subckts inlined, CDL device stubs dropped,
-    split gates reduced (`reduce_split_gates.py`).
+    split gates reduced (`reduce_split_gates.py`). For `MAGIC_EXT_USE_GDS: true` substitute
+    `Magic.SpiceExtraction: ICS55.SpiceExtraction` (plugin): converts the GDS, flattens `ICS55_MAGIC_FLATGLOB`
+    (ics55io subcells), ties `ICS55_EXT_TIE_PINS` (9-track `VNW=VDD VPW=VSS`) and reduces split gates.
   - Library regressions: `hacking/magic/testing/lvs_lib.py` (Magic extraction + netgen per cell) and `drc_lib.py`
     (Magic DRC vs. the KLayout goldens).
 - `icsprout55/libs.tech/klayout/tech/` — KLayout DRC (`ics55.drc`) and LVS (`ics55.lvs`) decks. Both are GENERATED
@@ -326,9 +332,10 @@ Open work is tracked in the SymbioticEDA Plane tracker (bugs.ckdur.dev, workspac
   more have a series stack in another order than the CDL (NAND2X0P5 ...; KLayout per cell, netgen and Calibre
   agree, the KLayout library-wrapper regression misses them, list in `hacking/magic/README.md`). All usable ones
   are excluded since 2026-11-17 (AOI22X4 already was).
-- Magic: GDS layers > 255 need `hacking/magic/magic_gds.py`; netgen has no split-gate reduction, so LibreLane LVS with
-  `MAGIC_EXT_USE_GDS: true` fails on cells with split stacks (the default abstract extraction is fine); Magic DRC
-  covers ~160 Calibre rules, no RECTANGLE ENCLOSURE via rules, no antenna, no density.
+- Magic: GDS layers > 255 need `magic_gds.py`; `MAGIC_EXT_USE_GDS: true` needs the step `ICS55.SpiceExtraction`
+  (split gates, well pins; upstream `Magic.SpiceExtraction` fails on split stacks); netgen does not check the 9-track
+  wells; Magic DRC covers 151 + 13 partial Calibre rules (via enclosure only partly), no antenna, no density;
+  `MAGIC_GDS_FLATGLOB` for Magic.DRC on an ics55io chip is not set / tested.
 - The standard cell libraries have no endcap cells (7-track: fillers instead, see Architecture; a design that does
   not substitute `ICS55.TapEndcapInsertion` only gets the row end `FILLER1`, and the cells in its top / bottom
   rows report `NP_EN_3` / `PP_EN_3`; 9-track: not checked). OpenROAD `tapcell` inserts no taps in rows shorter
@@ -346,8 +353,8 @@ Open work is tracked in the SymbioticEDA Plane tracker (bugs.ckdur.dev, workspac
   `DCAP*` / 9-track `FILLCAP*` were clean stacked and abutted on the test design, not proven for every
   neighbour); on the 140 um die the die level AA / PO density of H7CR drops by ~1 % (19.4 -> 18.2 % AA, the row
   area stays >= 24 % AA / 22 % PO); `demo_chip` (Chip flow) does not substitute the step yet (not run); KLayout DRC takes longer with many decaps (ics55t7 test: 1.5 -> 7.5 min). 9-track runs
-  need Magic off (its LEF reader rejects the `NP` / `PP` pin layers of the 9-track LEF), so Netgen LVS was not
-  run there. Inserting the decaps before detailed routing instead (all free sites, the router sees the OBS) was
+  needed Magic off at the time (its LEF reader rejected the `NP` / `PP` pin layers of the 9-track LEF, removed by
+  `hacking/lef_implants.py` since), so Netgen LVS was not run there. Inserting the decaps before detailed routing instead (all free sites, the router sees the OBS) was
   also clean on ics55t7 (3389 DCAP*, detailed routing 7.9 instead of 5.9 min, routed MET1 150 instead of 967 um)
   but costs routability and is blind to MET1 rules missing from the tech LEF; not used.
 - 7-track DRC fix (`stdcell_fixed/`): 179 cells per library still fail DRC and are excluded, among them every

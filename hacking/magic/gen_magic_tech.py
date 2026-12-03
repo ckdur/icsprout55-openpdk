@@ -127,6 +127,8 @@ MARKERS = [
     ('esdioe',  'ESDIOE',   'implant1'),
     ('esdiot',  'ESDIOT',   'implant2'),
     ('subckt',  'SUBCKTLVS', 'implant3'),
+    # aluminium pad (bond pad cells, the passivation opening CB sits on it); not routed
+    ('alpad',   'ALPAD',    'overglass'),
     ('nodrc',   'NODRC',    'check_paint'),
     ('lvsoff',  'NOLVS',    'check_paint'),
     ('ioarea',  'IO',       'comment'),
@@ -181,9 +183,15 @@ FETS = [
     ('pfet',      'p', 'core', [],       ['PVT1', 'PVT3'],         'pm1p2_svt_lp', 'pcore_svt_gate'),
     ('pfetlvt',   'p', 'core', ['PVT1'], [],                       'pm1p2_lvt_lp', 'pcore_lvt_gate'),
     ('pfethvt',   'p', 'core', ['PVT3'], ['PVT1'],                 'pm1p2_hvt_lp', 'pcore_hvt_gate'),
-    ('mvnfet',    'n', 'mv',   [],       ['PSUB'],                 'nm3p3_lp',     'nio2_gate'),
-    ('mvnfetnat', 'n', 'mv',   ['PSUB'], [],                       'nnat3p3_lp',   'nio2_nt_gate'),
-    ('mvpfet',    'p', 'mv',   [],       [],                       'pm3p3_lp',     'pio2_gate'),
+    ('mvnfet',    'n', 'mv',   [],       ['PSUB', 'OD'],           'nm3p3_lp',     'nio2_gate'),
+    ('mvnfetnat', 'n', 'mv',   ['PSUB'], ['OD'],                   'nnat3p3_lp',   'nio2_nt_gate'),
+    ('mvpfet',    'p', 'mv',   [],       ['OD'],                   'pm3p3_lp',     'pio2_gate'),
+    # 2.5 V oxide overdriven to 3.3 V (OD marker): the devices of the deck option IO = TGOX_25
+    # (KLayout: -rd IO=TGOX_25), used by the generated IO library ics55io. With the default
+    # TGOX_33 Calibre extracts nothing under OD; Magic extracts both sets.
+    ('mvnfetod',    'n', 'mv', ['OD'],         ['PSUB'],           'nmod3p3_lp',   'nio2_od_gate'),
+    ('mvnfetodnat', 'n', 'mv', ['OD', 'PSUB'], [],                 'nnatod3p3_lp', 'nio2_od_nt_gate'),
+    ('mvpfetod',    'p', 'mv', ['OD'],         [],                 'pmod3p3_lp',   'pio2_od_gate'),
 ]
 
 # diffusions: (type, contact, polarity, well ('in' = inside NW, 'out'), oxide, and, and-not,
@@ -1058,6 +1066,13 @@ PHYSICAL_ONLY_CELLS = [
 ]
 
 
+# Cells of the reference netlist that are only connections (no devices) and have no
+# counterpart in the extracted layout: flattened away (ics55io guard rings, one pin each)
+FLATTEN_CELLS = [
+    r'C4MIO_GuardRing_\w+',
+]
+
+
 def lvs_tolerances(path=LVS_RUNSET):
     """Calibre TRACE PROPERTY tolerances (VARIABLE mos_err ...), in percent."""
     tol = {}
@@ -1148,6 +1163,14 @@ def generate_netgen():
     o('foreach cell $cells2 {')
     for rx in PHYSICAL_ONLY_CELLS:
         o('    if {[regexp {^%s$} $cell]} {ignore class "-circuit2 $cell"}' % rx)
+    o('}')
+    o()
+    o('# connection-only cells of the reference (no devices, netgen keeps them as placeholders): ignored')
+    o('foreach c {1 2} {')
+    o('    foreach cell [set cells$c] {')
+    for rx in FLATTEN_CELLS:
+        o('        if {[regexp {^%s$} $cell]} {ignore class "-circuit$c $cell"}' % rx)
+    o('    }')
     o('}')
     return o.text()
 

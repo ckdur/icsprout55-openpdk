@@ -31,6 +31,12 @@ TECH = os.path.join(PDK, 'libs.tech', 'magic', 'ics55.tech')
 SETUP = os.path.join(PDK, 'libs.tech', 'netgen', 'ics55_setup.tcl')
 REF = os.path.join(PDK, 'libs.ref')
 
+# ics55io: the implants of the subcells (guard rings, clamps, level shifters, ...) are drawn in
+# the library cells. Magic derives device types per cell from the GDS, so these subcells are
+# flattened while reading (as libs.tech/librelane/ics55io/config.tcl does for LibreLane)
+ICS55IO_FLATGLOB = ['C4MIO_GuardRing_*', 'C4MIO_Level*', 'C4MIO_sc_*', 'C4MIO_SecondaryProtection',
+                    'C4MIO_Gate*', 'C4MIO_Clamp_*', 'C4MIO_RCClamp*', 'C4MIO_DC*']
+
 LIBS = {
     'ics55_LLSC_H7CR': dict(gds='ics55_LLSC_H7CR/gds/ics55_LLSC_H7CR_M2.gds',
                             spice='ics55_LLSC_H7CR/spice/ics55_LLSC_H7CR.spice',
@@ -46,6 +52,13 @@ LIBS = {
     'IO': dict(gds='ICsprout_55LLULP1233_IO_251013/gds/ICSIOA_N55_3P3_1P6M1TM.gds',
                spice='ICsprout_55LLULP1233_IO_251013/spice/ICSIOA_N55_3P3.spice',
                tie={}),
+    # generated IO cells (c4m-flexio port): guard rings tap their wells; only the library
+    # cells are compared (the subcells carry no implants of their own, as in the KLayout
+    # regression lvs_ics55io)
+    'ics55io': dict(gds='ics55io/gds/ics55io.gds', spice='ics55io/spice/ics55io.spice',
+                    # rails split inside a cell (joined by the abutted ring): same name
+                    tie={r'(\w+?)_uq\d+': r'\1'}, cell_list='ics55io/cell_list',
+                    flatglob=ICS55IO_FLATGLOB),
 }
 
 
@@ -68,6 +81,8 @@ def extract(lib, cells, out):
     with open(tcl, 'w') as f:
         f.write('tech load %s\n' % TECH)
         f.write('set SUB VSUBS\n')
+        for g in LIBS[lib].get('flatglob', []):
+            f.write('gds flatglob %s\n' % g)
         f.write('gds read %s\n' % gds)
         f.write('set cells {%s}\n' % ' '.join(cells))
         f.write('extract path %s\n' % out)
@@ -150,7 +165,12 @@ def main():
     out = os.path.abspath(a.out or os.path.join('/tmp', 'magic_lvs_' + a.lib))
     os.makedirs(out, exist_ok=True)
     ref = os.path.join(REF, LIBS[a.lib]['spice'])
-    cells = a.cells.split(',') if a.cells else subckts(ref)
+    if a.cells:
+        cells = a.cells.split(',')
+    elif LIBS[a.lib].get('cell_list'):
+        cells = open(os.path.join(REF, LIBS[a.lib]['cell_list'])).read().split()
+    else:
+        cells = subckts(ref)
     # only cells that exist in the GDS (the spice view also holds helper subcircuits)
     extract(a.lib, cells, out)
     # reference: parametrised helper subcircuits inlined (+ split gate reduction)

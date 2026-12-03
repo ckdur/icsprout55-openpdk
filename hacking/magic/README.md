@@ -31,7 +31,12 @@ implant, oxide and Vt markers exactly as the Calibre deck derives its seeds (IO 
 | nfethvt / pfethvt (NVT3/PVT3) | nm1p2_hvt_lp / pm1p2_hvt_lp | ndiodehvt / pdiodehvt | dio_1p2_*_hvt_lp |
 | nfetnat (PSUB) | nnat1p2_lp | mvndiode / mvpdiode | dio_3p3_np_pw_lp / dio_3p3_pp_nw_lp |
 | mvnfet / mvpfet (TGOX) | nm3p3_lp / pm3p3_lp | rnpo, rppo, rnposab, rpposab, rhrpo | re_{n,p}po[_sab]_2t, re_hrpo_2t |
-| mvnfetnat | nnat3p3_lp | | |
+| mvnfetnat | nnat3p3_lp | mvnfetod / mvpfetod (TGOX + OD) | nmod3p3_lp / pmod3p3_lp |
+| | | mvnfetodnat | nnatod3p3_lp |
+
+The OD types are the IO devices of the generated IO library `ics55io` (KLayout deck option
+`IO=1825` / `TGOX_25`); the plain TGOX types exclude OD, so both options extract with one tech
+file.
 
 MOS are extracted as subcircuit calls (`X ... nm1p2_svt_lp w= l=`, like the ngspice models and the
 `libs.ref/*/spice` views), diodes as `D` elements with `area` / `pj`, resistors as two-pin
@@ -55,8 +60,9 @@ Approximations:
 Magic (8.3) only accepts GDS layer / datatype numbers up to 255. The vendor marker layers above
 that (CHIPBLK 351, NODRC 357, SUBCKTLVS 313, PSUB 261, HRPBLK 385, WELTXT 388 / SUBTXT 387, ...)
 are read as `(layer - 256, datatype + 100)`. `magic_gds.py <in.gds> <out.gds>` converts a GDS
-into that numbering; without the conversion those layers are simply not seen. What depends on
-them:
+into that numbering (a record level rewrite, no KLayout needed; the module lives in the LibreLane
+plugin, `libs.tech/librelane/librelane_plugin_ics55/magic_gds.py`, `hacking/magic/magic_gds.py`
+calls it); without the conversion those layers are simply not seen. What depends on them:
 
 - `SUBCKTLVS` cuts the substrate (Calibre `sub2Ring`): in Magic it is the isolating substrate
   type `isosub`. The IO cells need it (e.g. VSS1 and VSSIO of `P65_1233_VSS1` are separate
@@ -64,8 +70,10 @@ them:
 - `WELTXT` / `SUBTXT` carry the VNW / VPW pin labels of the 9-track cells.
 - `PSUB` marks native devices, `HRPBLK` the high resistance poly, `NODRC` the DRC exemptions.
 
-Magic never writes these layers. LibreLane's Magic steps read the unconverted GDS (or the LEF
-abstracts); the flows below do not depend on them.
+Magic never writes these layers. LibreLane's Magic.DRC / StreamOut read the unconverted GDS (or
+the LEF abstracts) and do not depend on them. A GDS extraction does (well labels, and Magic
+reports the unknown layers as errors, which `MAGIC_CAPTURE_ERRORS` makes fatal): the plugin step
+`ICS55.SpiceExtraction` converts the GDS first (see Netgen).
 
 ## Netgen
 
@@ -78,72 +86,70 @@ the spice views (install.sh):
 
 - the vendor cells call parametrised helper subcircuits (`XI0 ... INV nw=210n pw=270n`);
   netgen does not pass parameters into a subcircuit, so they are inlined;
-- the empty device stubs of the CDL (`.SUBCKT re_ppo_sab_2t POS NEG`) are dropped, so that the
-  calls are black-box devices with numbered pins on both sides and the setup applies to them;
+- the empty device stubs of the CDL (`.SUBCKT re_ppo_sab_2t POS NEG`, called with parameters)
+  are dropped, so that the calls are black-box devices with numbered pins on both sides and the
+  setup applies to them; empty subcircuits called without parameters (the ics55io tie cell
+  `C4MIO_sc_tie`, the guard rings) are kept;
 - split gates are reduced (`reduce_split_gates.py`, Calibre `LVS REDUCE SPLIT GATES YES`, as in
   the KLayout deck): the vendor layouts split wide series stacks into parallel legs while the
   CDL has one stack.
 
-`reduce_split_gates.py` is applied to the extracted netlist by the library regression as well.
-In a LibreLane flow with `MAGIC_EXT_USE_GDS: true` the extracted netlist is not reduced, so
-cells with split stacks would fail; the default (abstract cells, connectivity check) is not
-affected.
+Physical-only subcircuits of ics55io (`C4MIO_GuardRing_*`, empty in the CDL) are
+`ignore class`ed in both netlists (`FLATTEN_CELLS` in the generator; netgen keeps an empty
+subcircuit as a placeholder, `flatten class` does nothing there).
+
+`reduce_split_gates.py` is applied to the extracted netlist by the library regression and by the
+LibreLane plugin step `ICS55.SpiceExtraction` (substitute `Magic.SpiceExtraction:
+ICS55.SpiceExtraction`; needed for `MAGIC_EXT_USE_GDS: true`, harmless otherwise). The step
+
+- converts the GDS to the Magic layer numbering (`magic_gds.py`) when it extracts from GDS;
+- flattens the cells matching `ICS55_MAGIC_FLATGLOB` while reading (ics55io sets its subcells:
+  their implants are drawn in the parent cell, and Magic derives device types per cell);
+- ties the well pins `ICS55_EXT_TIE_PINS` (9-track: `VNW=VDD VPW=VSS`, as `lvs_netlist.py
+  --tie-pins` makes the reference) and reduces split gates (`ext_netlist.py`). The extracted
+  netlist before this is kept as `<design>.spice.magic`.
+
+Netgen does not check the 9-track wells (they are tied on both sides); KLayout LVS does.
 
 ## Regressions
 
 ```bash
 # inside the asic-all container, from the repo root
-python3 hacking/magic/testing/lvs_lib.py ics55_LLSC_H7CR        # or ICsprout55_9TSVT_basic, IO, ics55_LLSC_H7CR_M1
-python3 hacking/magic/testing/drc_lib.py stdcell_H7CR_M2        # or stdcell_9TSVT, io
+python3 hacking/magic/testing/lvs_lib.py ICsprout55_9TSVT_basic   # or ics55io (7-track / former IO entries: deprecated)
+python3 hacking/magic/testing/drc_lib.py stdcell_9TSVT            # or abut_9TSVT, ics55io
 ```
 
 `lvs_lib.py` extracts every cell with Magic and compares it with netgen against the `_lvs.spice`
-view. Tap-less cells are tied to the rails before comparing, as the KLayout regression does with
-`tapless=true` (7-track: substrate -> VSS, n-well -> VDD; 9-track: the wells are the VNW / VPW
-pins). `drc_lib.py` wraps the library like the KLayout DRC regression and compares the markers of
-every translated rule with the KLayout goldens.
+view (split gates reduced on both sides, `--no-reduce` to switch it off). The 9-track wells are
+the VNW / VPW pins; ics55io cells are read with the subcells flattened (`gds flatglob`, as
+`ICS55_MAGIC_FLATGLOB`) and rails split inside a cell (`iovss_uq0`) joined by name.
+`drc_lib.py` wraps the library like the KLayout DRC regression testcases of the same name
+(`stdcell_9TSVT` plain, `abut_9TSVT` abutted rows with `FILL4_9TSVT`, `ics55io` grid) and
+compares the markers of every translated rule with the KLayout goldens.
 
-Results (2026-11-13):
+Results (2026-12-03, ICS55 v2):
 
-LVS (Magic extraction + netgen per cell, same verdicts with the MET1-pin and the `_M2` GDS):
+| check | result |
+|---|---|
+| LVS ICsprout55_9TSVT_basic | 711 match, 8 empty (fillers); without the reduction 677 / 34 mismatch (AND2X4, AOI21X2, DFFRNQX4, the X4 AO / OA, TBUFX6 / 8, ...) |
+| LVS ics55io | 15 match (every cell with devices), 8 empty (fillers, corner, bond pad) |
+| DRC stdcell_9TSVT / abut_9TSVT / ics55io | 0 Magic markers, KLayout 0 on the translated rules (its goldens only hold untranslated rules: LU_S_2, density, NW1_R_1) |
+| demo_counter (9TSVT, Classic flow) | Magic StreamOut, Magic DRC 0, Netgen LVS match (878 devices); KLayout DRC / LVS as before |
+| demo_counter, `MAGIC_EXT_USE_GDS: true` + `ICS55.SpiceExtraction` | Netgen LVS match (well pins tied in 15 subcircuits) |
+| split stack test (AND2X4, AOI21X2, AOI22X2, OA22X4, DFFRNQX4, GDS extraction) | Netgen match, 7 split stacks merged; without the reduction "Netlists do not match" |
 
-| library | match | property | topology | not compared |
-|---|---|---|---|---|
-| ics55_LLSC_H7CR | 744 | 13 | 20 | 8 empty fillers |
-| ICsprout55_9TSVT_basic | 711 | 0 | 0 | 8 empty fillers |
-| IO (ICSIOA_N55_3P3) | 13 | 0 | 0 | |
+The 9-track LEF needs `hacking/lef_implants.py` (install.sh) for Magic: its LEF reader rejects
+the NP / PP pin geometry, which the script removes. Magic is no longer switched off for 9-track.
 
-- The 13 property mismatches are exactly the cells the KLayout regression lists for W
-  (`testing/README.md`: ADDFX1P4, ADDHX1P4, AND*X0P7 / X1P4, INVX7, INVX16, MUX4X4, OAI33X0P5,
-  TBUFX8), with the Calibre 0.1 % tolerance.
-- Topology: AND2X8 / X12 / X16 and NAND3BBX0P5 / X0P7 are on the KLayout list too. The other 15
-  (NAND2X0P5 / X6 / X8 / X12 / X16, AOI22X1-X6, AOI211X6, AOI2BB2X2 / X3, OAI33X3 / X4) have a
-  series stack in another order than the CDL (e.g. NAND2X0P5: B next to VSS in the layout, next to
-  Y in the CDL). KLayout reports the same when run per cell (`ics55.lvs -rd topcell=<cell>
-  -rd tapless=true`); its library regression (all cells under one top) does not.
+Rule level checks of the translation on small test layouts (not in the regression): `V1_EN_2*`
+fires on a via with 0.02 um enclosure and not on 0.04 / 0 (two sides) or 0.03 all round,
+`V1_W_1` on a 0.09 x 0.18 via, `NP_S_1` (OPPOSITE) on facing edges 0.1 um apart and not corner to
+corner.
 
-DRC (`drc_lib.py`, translated rules that fire in either tool):
-
-| library | rule | KLayout | Magic |
-|---|---|---|---|
-| H7CR_M2 | ACT_S_1 | 19 | 19 (same cells) |
-| H7CR_M2 | PO_A_1 | 113 | 113 (same cells) |
-| H7CR_M2 | NW1_W_1 | 14 | 17 (row ends; KLayout counts them at the top) |
-| H7CR_M2 | CT_EN_2b / 3 / 4, V1_EN_2 | 142 / 296 / 34889 / 2198 | 0: partly translated, cut enclosure (see below) |
-| H7CR_M2 | MET1 width (technology LEF) | n/a | 1 |
-| 9TSVT | (none) | 0 | 0 |
-
-IO library (`drc_lib.py io`, ~1 h): a few rules agree (POLYres_EN_1 24 / 24, RDL_EN_2 13 / 13,
-SAB_S_5 720 / 810, SAB_W_1 11 / 13), but most of the 49 firing rules are Magic only or inflated
-(SAB_S_6 422 / 7863, SAB_EX_*, SAB_S_3, POLYres_EX_2, TG_*, T4V2_EN_5_EN_6, and the technology
-LEF width / spacing baseline on RV, T4V2, RDL, T4M2, which the pad structures do not follow).
-Likely causes: the dropped NODRC exemptions and the approximated SAB / resistor regions. Magic DRC
-is not meaningful on the IO cells; use KLayout there.
-
-`demo_counter` (LibreLane, Magic DRC on the full GDS): PO_A_1, PP_A_1 and NW1_W_1 as with KLayout.
-Open: NP_W_1 / NP_S_1 / PP_W_1 / PP_S_1 (~290 tiles each) where FILLTAPH7R abuts the fillers, which
-KLayout does not report; the implant strips there are >= 0.18 um, so probably a Magic hierarchy
-interaction artefact (not yet confirmed).
+The 7-track results of 2026-11-13 (744 match, 13 property, 20 topology on H7CR; the FILLTAPH7R
+NP / PP tile markers next to the fillers) are not followed up: the vendor 7-track is deprecated.
+On the 9-track the tap cells next to the fillers give no implant marker (abut_9TSVT,
+demo_counter).
 
 ## Cell antenna data (`lef_antenna.py`)
 
@@ -167,20 +173,45 @@ Magic. The antenna diode cells ANT2 / ANT4 get a liberty from `hacking/antenna_l
 
 ## DRC translation
 
-`svrf2magic_drc.py` (coverage per rule in `drc_coverage.txt`):
+`svrf2magic_drc.py` (coverage per rule in `drc_coverage.txt`): of 711 Calibre rules 151 are
+translated fully and 13 partly (sound: no false markers, some violations missed), 446 skipped, 101
+never apply (other metal options, SRAM, ...); 107 native and 88 CIF rules, 250 of 255 CIF layers.
+(2026-11-13: 142 / 20, of which some were unsound, see the fixes below.)
 
 - native rules (variants `fast`, `full`): width / spacing / surround / area on layers that are
-  unions of drawn layers;
+  unions of drawn layers (also `X NOT <layer Magic does not have>`, e.g. `MET1o NOT MET1sloti`).
+  `EXT ... OPPOSITE` becomes `edge4way` with corner distance 0 (Magic's `spacing` always checks
+  corner to corner).
 - CIF rules (variant `full`): `cifwidth`, `cifspacing`, `cifarea`, and `cifmaxwidth ... 0
   bend_illegal` (layer must be empty) on derived layers. Derived layers are templayers of the CIF
   output style `drc`, built with and / and-not / or / grow / shrink / `bloat-all` (INTERACT,
-  INSIDE, OUTSIDE, ENCLOSE) / `close` (HOLES). Magic allows 255 CIF layers per style; rules are
-  taken cheapest first until the budget is used.
-- skipped: edge operations, RECTANGLE (exact via sizes), WITH WIDTH, LENGTH, ANGLE, DENSITY,
-  NET AREA RATIO (antenna), WITH TEXT, AREA as a selection, constrained INTERACT counts,
-  CONNECTED spacing, PROJECTING / PARALLEL / ANGLED filters, rules beyond the CIF budget.
+  INSIDE, OUTSIDE, ENCLOSE; seeded from inside the flooded layer, which is a CIF layer so that
+  stacked contact types are included) / `close` (HOLES) / `squares`.
+- `NOT RECTANGLE X == a BY == a` (fixed cut size, `V1_W_1` ...): `width a` plus "X minus the
+  a x a squares it holds is empty" (Magic's `maxwidth` only bounds the narrow side).
+- `RECTANGLE ENCLOSURE ... GOOD` (`V*_EN_2*`, `CT_EN_4*`): partial, `surround` with the smallest
+  enclosure of all GOOD sets on every side plus the largest needed on two opposite sides
+  (`directional`). Enclosures that pass only through a specific GOOD combination are missed.
+- `ENC` in CIF: the error region next to the parts of the inner layer outside the outer one is
+  dropped (where poly leaves SAB its edges are perpendicular to the SAB edge, Calibre does not
+  measure them). Two-layer `EXT` in CIF: shapes of the second layer that touch or cross the first
+  are left out (Calibre measures exterior edges only). Both partial near such crossings.
+- Lower bound `> 0` (zero allowed, `TG_EX_*`, `DG_*`): skipped for `ENC` and two-layer CIF `EXT`
+  (Magic flags coincident edges / touching shapes there).
+- Exemption wrappers (`... NOT INSIDE NODRC`, `NOT INTERACT SRAMALL`, `NOT <waiver marker>`, also
+  through named intermediate layers) are stripped: Magic cannot exempt regions per rule. Waiver
+  markers: NODRC, SRAMALL, SRINGBLK, INDALL, LATCHUP, SRBLK, GRID, EFUSEALL, ESDIOE, LDMOS.
+- CIF budget: whole rules only, greedily by the layers they still need after sharing; recommended
+  rules (`_R_`) and the special resistors (`NWres*`, `AAres*`, `HRP*`) last. 58 rules do not fit
+  (among them `NP_EN_3` / `PP_EN_3`, `DNW_S_5`, the resistor rules); a second style would be needed
+  for them, LibreLane runs `drc(full)` only.
+- skipped: edge operations, WITH WIDTH, LENGTH, ANGLE, DENSITY, NET AREA RATIO (antenna), WITH
+  TEXT, AREA as a selection, constrained INTERACT counts, CONNECTED spacing, PROJECTING / PARALLEL
+  / ANGLED filters.
 - Magic contact and via types always carry their metal, so "cut not enclosed by metal" cannot
-  be seen; the RECTANGLE ENCLOSURE via rules (`V*_EN_2*`, `CT_EN_4*`) are not translated.
-- Exemption wrappers (`... NOT INSIDE NODRC`) are dropped: Magic cannot exempt regions per rule.
+  be seen directly (the enclosure rules above check it through `surround`).
+- The translation uses the deck defaults (IO `TGOX_33`); with ics55io (`IO=1825`) KLayout
+  evaluates a few TGOX / OD edge rules differently.
+- `ALPAD` (aluminium pad of the bond pad cells) is a marker type, for `RDL_EN_2`.
 
 KLayout stays the signoff DRC / LVS.

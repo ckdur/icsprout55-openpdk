@@ -8,11 +8,12 @@ if { ![info exist ::env(STD_CELL_LIBRARY)] } {
     set ::env(STD_CELL_LIBRARY) "ICsprout55_9TSVT_basic"
 }
 
-# IO library: the vendor IC055L_GPIO3P3V_CDG, or the generated (experimental) ics55io with
-# --pad ics55io / PAD_CELL_LIBRARY (views selected further down, ring settings in
+# IO library: the generated ics55io (default since 2026-12-03: the vendor IC055L_GPIO3P3V_CDG GDS has
+# no active / gate poly layers, SYMBI-94, so it cannot be used), or the vendor one with
+# --pad IC055L_GPIO3P3V_CDG / PAD_CELL_LIBRARY (views selected further down, ring settings in
 # libs.tech/librelane/<pad library>/config.tcl)
 if { ![info exist ::env(PAD_CELL_LIBRARY)] } {
-	set ::env(PAD_CELL_LIBRARY) "IC055L_GPIO3P3V_CDG"
+	set ::env(PAD_CELL_LIBRARY) "ics55io"
 }
 
 # Power/ground pins
