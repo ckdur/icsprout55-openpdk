@@ -323,10 +323,22 @@ def sv_lvs_extract
   end
   # connectivity
   n_ok = 0
-  $sv_connects.each do |layers, via|
+  # SCONNECT upper lower.. [BY via]: KLayout soft connections, extracted as SOFT diodes and resolved
+  # the Calibre way after the extraction (sv_resolve_soft). -rd soft_connect=hard: hard connections.
+  $sv_soft = $soft_connect.to_s != "hard" && $sv_connects.any? { |_l, _v, soft| soft }
+  l2n_data.make_soft_connection_diodes = true if $sv_soft
+  $sv_connects.each do |layers, via, soft|
     begin
       ls = layers.collect { |n| sv_p(g[n]) }
-      if via
+      if soft && $sv_soft
+        if via
+          v = sv_p(g[via])
+          connect(ls[0], v)
+          ls[1..-1].each { |l| soft_connect(v, l) }
+        else
+          ls[1..-1].each { |l| soft_connect(ls[0], l) }
+        end
+      elsif via
         v = sv_p(g[via])
         ls.each { |l| connect(l, v) }
       else
@@ -492,6 +504,78 @@ end
 # -rd implicit_nets="VDD VSS CELL:LABEL": nets with the same label are joined
 # by name (KLayout connect_implicit), e.g. supply rails which are only
 # connected through the ring outside of a standalone IO cell
+# Calibre SCONNECT: the lower net (well, substrate) takes the net of the upper layer (tap) it is
+# soft-connected to; the soft connection never joins two upper nets. A lower net reached from several
+# upper nets is a soft-connection conflict (Calibre LVS SOFTCHK): it is given the upper net with the
+# most soft contacts, the others stay separate nets (so LVS fails like Calibre's), and it is logged.
+# KLayout extracts the soft connections as SOFT diodes (A = upper net, C = lower net), removed here.
+$sv_soft_fail = []
+def sv_resolve_soft(nl, top = false)
+  return 0 unless $sv_soft
+  cls = nl.device_class_by_name("SOFT")
+  return 0 unless cls
+  ta = cls.terminal_id("A")
+  tc = cls.terminal_id("C")
+  nconf = 0
+  nl.each_circuit do |c|
+    devs = []
+    c.each_device { |d| devs << d if d.device_class.name == "SOFT" }
+    next if devs.empty?
+    # net objects are not unique in Ruby: work with cluster ids
+    per_lower = {}
+    devs.each do |d|
+      a = d.net_for_terminal(ta)
+      k = d.net_for_terminal(tc)
+      next unless a && k && a.cluster_id != k.cluster_id
+      (per_lower[k.cluster_id] ||= Hash.new(0))[a.cluster_id] += 1
+    end
+    devs.each { |d| c.remove_device(d) }
+    alias_of = {}
+    res = lambda { |n| n = alias_of[n] while alias_of[n]; n }
+    per_lower.keys.sort.each do |low0|
+      ups = per_lower[low0]
+      low = res.call(low0)
+      w = Hash.new(0)
+      ups.each { |u, n| w[res.call(u)] += n }
+      w.delete(low)
+      next if w.empty?
+      name = lambda { |id| (n = c.net_by_cluster_id(id)) ? n.expanded_name : "?" }
+      if w.size > 1
+        nconf += 1
+        log("SVRF LVS: SOFTCHK #{c.name}: lower net #{name.call(low)} is soft-connected to the separate nets " +
+            w.keys.collect { |u| name.call(u) }.sort.join(" | "))
+      end
+      best = w.keys.max_by { |u| [w[u], -u] }
+      c.join_nets(c.net_by_cluster_id(best), c.net_by_cluster_id(low))
+      alias_of[low] = best
+      # Calibre keeps the other upper nets as nets of their own. One with devices makes the compare
+      # fail by itself; a texted one without devices is still a port in Calibre (port count
+      # differs), but KLayout purges it: count it as a failure of the compare.
+      if top
+        w.keys.each do |u|
+          next if u == best
+          n = c.net_by_cluster_id(u)
+          next if n.nil? || n.name.to_s.empty? || n.terminal_count > 0 || n.subcircuit_pin_count > 0
+          $sv_soft_fail << "#{c.name}: #{n.expanded_name} (texted, soft-connected only)"
+          # a layout-only marker device on it keeps the net and fails the compare in the report
+          mk = nl.device_class_by_name("SOFTCHK_SEPARATE_NET")
+          unless mk
+            mk = RBA::DeviceClass::new
+            mk.name = "SOFTCHK_SEPARATE_NET"
+            td = RBA::DeviceTerminalDefinition::new("N", "net split by a soft-connection conflict")
+            mk.add_terminal(td)
+            nl.add(mk)
+          end
+          d = c.create_device(mk, "SOFTCHK_#{n.expanded_name}")
+          d.connect_terminal(mk.terminal_id("N"), n)
+        end
+      end
+    end
+  end
+  log("SVRF LVS: #{nconf} soft-connection conflict(s) (Calibre LVS SOFTCHK)") if nconf > 0
+  nconf
+end
+
 def sv_implicit_nets
   ($implicit_nets || "").split(/[\s,]+/).reject { |x| x.empty? }.each do |entry|
     cell, label = entry.split(":", 2)

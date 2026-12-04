@@ -580,8 +580,8 @@ class Gen:
                     self.emit('%s.define(%s) { raise "SVRF unsupported: %s" }' % (sc, rb_str(name), str(ex)), ind)
             elif k == 'connect':
                 _, soft, layers, via = s
-                self.emit('sv_connect(%s, %s)' % ('[' + ', '.join(rb_str(x) for x in layers) + ']',
-                                                  rb_str(via) if via else 'nil'), ind)
+                self.emit('sv_connect(%s, %s%s)' % ('[' + ', '.join(rb_str(x) for x in layers) + ']',
+                                                    rb_str(via) if via else 'nil', ', true' if soft else ''), ind)
                 self.nconnect += 1
             elif k == 'rule':
                 _, name, comments, body, ln = s

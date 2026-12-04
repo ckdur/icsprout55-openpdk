@@ -186,9 +186,15 @@ VIAS = [
 #
 # Common building blocks (Calibre): gate = POLY AND ACT (not resistor poly),
 # diffusion = ACT NOT POLY, nDif = AA AND NP, pDif = AA AND PP, nWell = NW NOT NW1res,
-# thin oxide = NOT (DGOX OR TGOX), 3.3 V oxide (IO = TGOX_33) = TGOX.
-# The IO option of the vendor deck is TGOX_33, so DGOX has no devices; DGOX gates are
-# treated as core devices here (Calibre extracts nothing there).
+# thin oxide = NOT (DGOX OR TGOX), thick oxide = TGOX.
+# TGOX devices without OD carry the 2.5 V names of the deck option IO = TGOX_25 (nm2p5_lp,
+# dio_2p5_*): the models of the PDK (libs.tech/ngspice, 1225 kit) and the ICS55 v2 libraries
+# (vendor IO IC055L_GPIO3P3V_CDG, ics55io with KLayout IO=TGOX_25 in LibreLane) use them.
+# The deck default TGOX_33 calls the same gates nm3p3_lp (only the deprecated former IO uses
+# that name; NETGEN_ALIASES keeps the netgen setup for it). No translated Magic DRC rule
+# depends on the choice (the channel length rules PO_W_2c / 2d are edge operations).
+# DGOX (1.8 V) has no devices in either option; DGOX gates are treated as core devices
+# here (Calibre extracts nothing there).
 
 RESPOLY = ['POLYres', 'HRPBLK']   # POLY touching either is resistor poly
 
@@ -207,9 +213,9 @@ FETS = [
     ('pfet',      'p', 'core', [],       ['PVT1', 'PVT3'],         'pm1p2_svt_lp', 'pcore_svt_gate'),
     ('pfetlvt',   'p', 'core', ['PVT1'], [],                       'pm1p2_lvt_lp', 'pcore_lvt_gate'),
     ('pfethvt',   'p', 'core', ['PVT3'], ['PVT1'],                 'pm1p2_hvt_lp', 'pcore_hvt_gate'),
-    ('mvnfet',    'n', 'mv',   [],       ['PSUB', 'OD'],           'nm3p3_lp',     'nio2_gate'),
-    ('mvnfetnat', 'n', 'mv',   ['PSUB'], ['OD'],                   'nnat3p3_lp',   'nio2_nt_gate'),
-    ('mvpfet',    'p', 'mv',   [],       ['OD'],                   'pm3p3_lp',     'pio2_gate'),
+    ('mvnfet',    'n', 'mv',   [],       ['PSUB', 'OD'],           'nm2p5_lp',     'nio2_gate'),
+    ('mvnfetnat', 'n', 'mv',   ['PSUB'], ['OD'],                   'nnat2p5_lp',   'nio2_nt_gate'),
+    ('mvpfet',    'p', 'mv',   [],       ['OD'],                   'pm2p5_lp',     'pio2_gate'),
     # 2.5 V oxide overdriven to 3.3 V (OD marker): the devices of the deck option IO = TGOX_25
     # (KLayout: -rd IO=TGOX_25), used by the generated IO library ics55io. With the default
     # TGOX_33 Calibre extracts nothing under OD; Magic extracts both sets.
@@ -245,10 +251,19 @@ DIFFS = [
     ('pdiodehvt',  'pdichvt',  'p', 'in',  'core', ['DIODE', 'PVT3'], ['PSUB', 'PVT1'], 'pdio',
      'dio_1p2_pp_nw_hvt_lp', 'pdiocore_hvt_diode'),
     ('mvndiode',   'mvndic',   'n', 'out', 'mv',   ['DIODE'], ['PSUB'], 'ndio',
-     'dio_3p3_np_pw_lp', 'ndioio2_diode'),
+     'dio_2p5_np_pw_lp', 'ndioio2_diode'),
     ('mvpdiode',   'mvpdic',   'p', 'in',  'mv',   ['DIODE'], ['PSUB'], 'pdio',
-     'dio_3p3_pp_nw_lp', 'pdioio2_diode'),
+     'dio_2p5_pp_nw_lp', 'pdioio2_diode'),
 ]
+
+# Markers above GDS layer 255 that Magic writes (in its numbering, see magic_gds): the ones
+# the device generators (libs.tech/magic/ics55.tcl) draw. The others (NODRC, CHIPBLK = the
+# Magic boundary, SUBCKTLVS, ...) stay read-only as before.
+WRITE_REMAPPED = {'PSUB', 'HRPBLK'}
+
+# TGOX_33 names of the 2.5 V devices: netgen setup only (the deprecated former IO netlists)
+NETGEN_ALIASES = {'mos': ['nm3p3_lp', 'nnat3p3_lp', 'pm3p3_lp'],
+                  'dio': ['dio_3p3_np_pw_lp', 'dio_3p3_pp_nw_lp']}
 
 # poly resistors: (type, and, and-not, model, Calibre seed)
 POLYRES = [
@@ -258,6 +273,10 @@ POLYRES = [
     ('rpposab', ['POLYres', 'PP', 'SAB'], ['HRP', 'HRPBLK'],        're_ppo_sab_2t', 'rpposab_2T'),
     ('rhrpo',   ['HRPBLK'],               [],                       're_hrpo_2t',    'rhrpo_2T'),
 ]
+
+# metal resistors (re_mN_2t: MET AND METres, Calibre rmN; the type rmN is not connected to mN)
+METALRES = [('rm1', 're_m1_2t'), ('rm2', 're_m2_2t'), ('rm3', 're_m3_2t'), ('rm4', 're_m4_2t'),
+            ('rm5', 're_m5_2t'), ('rm6', 're_tm2_2t')]
 
 DIFF_STYLE = {'n': 'ndiffusion', 'p': 'pdiffusion'}
 MVDIFF_STYLE = {'n': 'mvndiff', 'p': 'mvpdiff'}
@@ -420,7 +439,9 @@ def generate(drc=None):
     o('# 357/12 as 101/112. Vendor GDS has to be converted with hacking/magic/magic_gds.py')
     o('# for Magic to see them (SUBCKTLVS substrate cuts, NODRC, PSUB native devices, HRPBLK,')
     o('# CHIPBLK boundary, WELTXT / SUBTXT well labels); in an unconverted GDS they are')
-    o('# ignored. They are never written (GDS output from Magic does not contain them).')
+    o('# ignored. PSUB and HRPBLK (drawn by the device generators of ics55.tcl) are written')
+    o('# in the same numbering, `magic_gds.py --to-vendor` converts such a GDS back; the')
+    o('# others are never written.')
     line = '#  '
     for n in remapped:
         if len(line) + len(n) > 90:
@@ -651,14 +672,19 @@ def generate(drc=None):
         return ' calma %d %d' % ld
 
     def outlayer(name, types, ops=(), labels=None):
-        if name in remapped:
+        if name in remapped and name not in WRITE_REMAPPED:
             return
         o(' layer %s %s' % (name, types))
         for op in ops:
             o('  ' + op)
         if labels:
             o('  labels %s' % labels)
-        o(' ' + calma(name))
+        if name in remapped:
+            # Magic writes no layer / datatype above 255: written where cifinput reads it,
+            # magic_gds.py --to-vendor moves it back (PSUB of native MOS, HRPBLK, ...)
+            o(' calma %d %d' % magic_gds(*gds[name][0]))
+        else:
+            o(' ' + calma(name))
         o()
 
     outlayer('DNW', 'dnwell')
@@ -845,7 +871,21 @@ def generate(drc=None):
     o()
 
     # ---------------------------------------------------------------- mzrouter
+    # Maze router (iroute / the irouter and garouter styles): M1..M5 with alternating
+    # preferred directions (M1 horizontal, M2 vertical, ... as the tech LEF), via1..via4.
+    # Widths / spacings come from the DRC section. The contacts are single cuts
+    # (cut-exact types): the router paints the cut and its two metals at the routing width
+    # (0.09 / 0.10), so the via enclosure (V*_EN_2b: 0.04 on two sides) still needs the
+    # wiring tool or a manual patch; KLayout / Magic DRC flag it.
     o('mzrouter')
+    for style in ('irouter', 'garouter'):
+        o(' style %s' % style)
+        for i in range(1, 6):
+            h, v = (1, 2) if i % 2 == 1 else (2, 1)
+            o(' layer m%d %d %d 256 1' % (i, 32 * h, 32 * v))
+        for i in range(1, 5):
+            o(' contact via%d m%d m%d 1024' % (i, i, i + 1))
+        o(' notactive poly pc')
     o('end')
     o()
 
@@ -1001,16 +1041,42 @@ def generate(drc=None):
             o(' device pdiode %s *%s allnwell error a=area p=pj' % (d[8], d[0]))
     for p in POLYRES:
         o(' device rsubcircuit %s %s *poly l=l w=w' % (p[3], p[0]))
+    for t, model in METALRES:
+        o(' device rsubcircuit %s %s *%s l=l w=w' % (model, t, t[1:]))
     o('end')
     o()
 
+    # Wiring tool (and the `wire` command): contact sizes and metal / diffusion surrounds
+    # in nm (scalefactor 10, lambda 10 nm). Values (Calibre rules): CT 0.09 in AA 0.015 /
+    # 0.03 (CT_EN_2a/2b), in poly 0.01 / 0.04 (CT_EN_3a/3b), M1 over CT 0 / 0.04 (CT_EN_4b);
+    # VIAn 0.09, lower metal 0 / 0.04 (V1_EN_2b), upper 0.005 / 0.02 (V1_EN_5a/5b); T4V2
+    # 0.36, M5 0.01 / 0.05, T4M2 0.02 (T4V2_EN_2/3, _5/6); RV 3.0, T4M2 / RDL 1.5 (techfile
+    # via definition RDL_T4M2).
     o('wiring')
+    o(' scalefactor 10')
+    o()
+    o(' contact pc 90 poly 10 40 m1 0 40')
+    for d in DIFFS:
+        o(' contact %s 90 %s 15 30 m1 0 40' % (d[1], d[0]))
+    for i in range(1, 5):
+        o(' contact via%d 90 m%d 0 40 m%d 5 20' % (i, i, i + 1))
+    o(' contact via5 360 m5 10 50 m6 20 20')
+    o(' contact via6 3000 m6 1500 m7 1500')
     o('end')
     o()
+    # The channel router (`route`) assumes contacts that carry their metal surround; with
+    # the cut-exact contacts of this file it would draw unenclosed vias: left empty (use
+    # the maze router or OpenROAD).
     o('router')
     o('end')
     o()
+    # Plowing: transistors keep their size and stay covered by their gate / diffusion and
+    # drag their surroundings along; contacts and vias are fixed size single cuts.
     o('plowing')
+    o(' fixed %s,allcont,%s,glass' % (','.join(f[0] for f in FETS),
+                                       ','.join('via%d' % i for i in range(1, 7))))
+    o(' covered %s' % ','.join(f[0] for f in FETS))
+    o(' drag %s' % ','.join(f[0] for f in FETS))
     o('end')
     o()
     o('plot')
@@ -1165,7 +1231,7 @@ def generate_netgen():
     o('    }')
     o('}')
     o()
-    mos = sorted(set(f[5] for f in FETS))
+    mos = sorted(set(f[5] for f in FETS) | set(NETGEN_ALIASES['mos']))
     o('# MOS (d g s b): source / drain swap, parallel devices merge by width')
     o('ics55_each {%s} {' % ' '.join(mos))
     o('    permute $circ 1 3')
@@ -1176,7 +1242,7 @@ def generate_netgen():
     o('    property $circ delete as ad ps pd mult mr nf sa sb sd nrd nrs sca scb scc')
     o('}')
     o()
-    dio = sorted(set(d[8] for d in DIFFS if d[8]))
+    dio = sorted(set(d[8] for d in DIFFS if d[8]) | set(NETGEN_ALIASES['dio']))
     o('# junction diodes (.MODEL d): parallel devices merge by area / perimeter')
     o('ics55_each {%s} {' % ' '.join(dio))
     o('    property $circ parallel enable')
@@ -1186,8 +1252,8 @@ def generate_netgen():
     o('    property $circ delete perim w l mult')
     o('}')
     o()
-    res = sorted(set(p[3] for p in POLYRES))
-    o('# poly resistors (n2 n1)')
+    res = sorted(set(p[3] for p in POLYRES) | set(m for _, m in METALRES))
+    o('# poly and metal resistors (n2 n1)')
     o('ics55_each {%s} {' % ' '.join(res))
     o('    permute $circ 1 2')
     o('    property $circ series enable')

@@ -201,12 +201,62 @@ DRC
   predates the runtime fixes of 2026-11-26 below; the current state is in the testing README.
 * Known approximations: DENSITY windows (BACKUP/GRADIENT), `DRAWN ACUTE/OFFGRID` (not supported),
   projection enclosure against diagonal edges, WITH WIDTH on non-orthogonal shapes.
-* Found 2026-12-04 (`testing/results/status_2026-12-04.md`), not fixed:
-  - `SIZE ... INSIDE OF ... STEP s BEVEL 4` (LU_S_1c/1d, LU_S_2_*): `sv_size` ignores BEVEL and uses
-    a step of `d / ceil(d / s)`. On the 9TSVT container cell KLayout misses 40 of 10774 `LU_S_2_PTAP` edges.
-  - LVS: `SCONNECT` is emitted as a hard connect. With the deck default `SOFT_CHECK TRUE`, Calibre does
-    not join two tap nets through `bulk_all` / the wells; KLayout does. Four standalone ics55io pads (split
-    `iovss`) match in KLayout but are INCORRECT in Calibre.
+* Fixed 2026-12-04 (found in `testing/results/status_2026-12-04.md`):
+  - `SIZE` semantics, settled with Calibre experiments: obtuse corners mitred, 90 degree corners
+    square, acute corners mitred up to 2.613 d (1 / sin 22.5) and cut there; `BEVEL n` turns only
+    convex 90 degree corners into n chords on the circle of radius d; `INSIDE OF / OUTSIDE OF ... STEP s`
+    = floor(d / s) steps of s plus one step of the rest, each sized (bevelled) and clipped. `sv_size`
+    ignored BEVEL and stepped `d / ceil(d / s)`; it now uses a raw offset with Calibre's corners for
+    BEVEL (`sv_calibre_sized`) and KLayout sizing mode 3 otherwise (mode 2 cut 45 degree acute
+    corners, which Calibre keeps up to the limit). LU_S_2_PTAP: luclip 832 -> 872 (Calibre 872),
+    9TSVT container 10734 -> 10774 (Calibre 10774), every marker paired; LU_S_2_NTAP equal too.
+  - LVS `SCONNECT` (deck default `SOFT_CHECK TRUE`) is a soft connect now: KLayout soft connections
+    with diodes, resolved after extraction (`sv_resolve_soft`, flat top circuit): the lower net joins
+    the upper net; a lower net soft-connected to more than one upper net is a Calibre SOFTCHK
+    conflict, logged, the upper nets stay separate. A separated texted net without devices is a
+    port in Calibre (port count differs, INCORRECT) but KLayout would purge it: it gets a marker
+    device `SOFTCHK_SEPARATE_NET` and the compare fails. ics55io standalone: IOPadIn, IOPadIOVdd,
+    IOPadVdd, IOPadVss INCORRECT as in Calibre, the other cells unchanged; 9TSVT library, demo_counter
+    and adpll still match. `-rd soft_connect=hard` restores the old hard connect.
+  - `EXT a b ... INSIDE ALSO` (TG_S_6): was parsed and ignored. Calibre reports every edge of
+    (a AND b) as a zero distance pair, REGION output as 4 dbu strips inside the overlap
+    (`tests/micro/inside_also.*`, identical now).
+  - Two-layer `INT a b` (all `*_O_*` overlap rules and many more): Calibre measures only the edges of
+    each layer that lie inside the other one. KLayout's overlap check also took an edge of b outside a
+    when a shares an edge with b (an AA box inside NP touching its edge: NP_O_1 / DG_O_2 / TG_O_*
+    false markers; also euclidean corner extensions beyond the overlap). Now
+    `sv_ein(a.edges, b).overlap(sv_ein(b.edges, a))`; for polygons against an edge layer
+    (PP_O_1, `AA NOT TOUCH EDGE SDP`) the edges inside the polygons (`tests/micro/int_inside.*`,
+    `int_edges.*`).
+  - `INT a b ... ABUT<90` (abut range including 0, not `ABUT>0<90`): Calibre reports polygons that abut
+    from outside (coincident edges, interiors on opposite sides) as overlap 0, REGION as a 4 dbu
+    strip centred on the edge; KLayout did not (`tests/micro/int_abut.*`). EXT already agreed.
+  - Boolean with an empty operand: KLayout returns the other operand unmerged, Calibre merged
+    (PODUM_W_1, M*DUM_W_1: overlapping dummy shapes reported one by one, 249 vs 398 markers).
+* Differential fuzz test against Calibre (`fuzz_drc.py`, 2026-12-04): per rule, random windows from
+  the rule's input layers (the drawn layers its derived layers come from) with sizes / gaps /
+  enclosures around the rule values (value - 5 nm, value, + 5 nm, 2x, 3x), implant / well context and
+  15 % 45 degree shapes; one GDS, both tools run the whole deck (Calibre ~10 min, KLayout flat
+  `jobs=4` ~2 h 50 min for 5680 windows), every window compared per rule (marker count and pairing).
+  `--show RULE:WINDOW` prints one window. Run of 8 windows x 710 rules (seed 11): 454 rules fire,
+  Calibre fires 451. Before the fixes above 144 rules differed in at least one window, after the
+  INT-inside / INSIDE ALSO / merge fixes 135 (the INT ABUT fix was settled on micro tests only).
+  Classification of the rest:
+  - marker count only, same windows and places (most of them): Calibre splits or doubles a region
+    where KLayout writes one (RECTANGLE ENC of non-rectangular vias: V*_EN_*, T4V2_EN_*, CB_EN_*,
+    CT_EN_*; ENC OUTSIDE ALSO pieces; regions joined at 45 degree joints, NW1_S_1 / TG_S_6), or
+    the reverse. No effect on pass / fail.
+  - one tool only, in pathological windows (5 nm touches, 45 degree spikes and notches, slots with
+    chamfers): Calibre only: CT_EN_3a_3b_3c 2, DG_S_4 2, TG_EX_1 2, TG_EX_3 2, TG_S_4 2, V4_S_3 2,
+    NW1_S_1 4 (region of a corner pair across a 45 degree spike of LVNW0, then `NOT NWRES`),
+    MET1_S_2, NWresAA_S_4, PO_W_2a, RV_EN_3_4, SRCK_11b, V4_S_1 (1 window each); KLayout only:
+    M2..M5_S_4 (45 degree slot edges, 1 - 3 each), ACT_D_2 4, DGR_3 / skew_edge_check 2, and
+    1 - 2 windows of a few *DUM_S_* / SAB_* / TG_* rules. Not investigated further (diminishing
+    returns: none occurs in the library, IO or demo layouts, where both tools agree marker by marker).
+  - Per rule table: `tests/results/fuzz_rules.txt` (agree 319, count-only 88, differs 47, not fired
+    258). Of the 258 not fired, 103 are covered by the critical-shape tiles above; 155 rules are
+    verified by neither (special context: SRAM, ESD, BJT / MOM / varactor markers, recommended rules
+    off, density windows that need larger layouts, rule combinations the random windows did not hit).
 * Seal ring (`ics55_sealring.py`, 300 x 300 um test die): identical to Calibre on all 712 rules,
   SRCK_* included (a 2.1 um outer ring is caught by SRCK_4 / SRCK_5 in both tools).
 * Runtime fixes of 2026-11-17, each settled with Calibre on `tests/micro`:

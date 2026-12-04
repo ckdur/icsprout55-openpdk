@@ -1,4 +1,9 @@
 {
- "match": 23,
- "not_matching": {}
+ "match": 19,
+ "not_matching": {
+  "C4MIO_IOPadIOVdd": "nomatch",
+  "C4MIO_IOPadIn": "nomatch",
+  "C4MIO_IOPadVdd": "nomatch",
+  "C4MIO_IOPadVss": "nomatch"
+ }
 }

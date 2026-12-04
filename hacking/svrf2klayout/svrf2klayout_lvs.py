@@ -16,6 +16,8 @@ Run-time variables (klayout -rd):
   implicit_nets="A B CELL:C"   join nets with these labels by name (connect_implicit)
   thr / threads
   no_compare=1          only extract
+  soft_connect=hard     SCONNECT as hard connections (the former behaviour; the deck switch
+                        SOFT_CHECK=FALSE selects the vendor's CONNECT branch instead)
   <SWITCH>=<value>      override any #DEFINE switch
 """
 import os
@@ -184,7 +186,10 @@ $sv_top_name = $topcell || source.cell_name
 if !$sv_hier
   tc = netlist.circuit_by_name($sv_top_name)
   netlist.flatten_circuits(netlist.each_circuit.select { |c| c != tc }) if tc
+  # SCONNECT: resolve the soft connections (SOFT diodes) the Calibre way
+  sv_resolve_soft(netlist, true)
 else
+  sv_resolve_soft(netlist)
   sv_expose_labeled_pins(netlist, $sv_top_name)
   if $sv_tapless
     nj = sv_tie_tapless(netlist, $tapless_power || "VDD", $tapless_ground || "VSS")
@@ -261,6 +266,11 @@ if $schematic && $no_compare.to_s != "1"
     schematic.write($schematic_out, RBA::NetlistSpiceWriter::new, "Reduced schematic")
   end
   ok = compare
+  unless $sv_soft_fail.empty?
+    log("ERROR : soft-connection conflicts leave separate texted nets (Calibre: different numbers of ports / nets): " +
+        $sv_soft_fail.join("; "))
+    ok = false
+  end
   if ok
     log("INFO : Congratulations! Netlists match.")
   else

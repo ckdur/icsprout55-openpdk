@@ -205,8 +205,20 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
   `hacking/magic/gen_magic_tech.py` (layer numbers and device recognition from the Calibre LVS runset, R/C from the ITF
   and the WP1 FasterCap solutions, DRC rules translated from the Calibre DRC deck by `svrf2magic_drc.py`). Don't
   hand-edit; `hacking/magic/README.md` has the type model, the approximations and the regression results.
-  - Devices: core svt/lvt/hvt/native MOS, 3.3 V TGOX MOS, the ics55io OD devices (`nmod3p3_lp` / `pmod3p3_lp`),
-    junction diodes, poly resistors (no BJT/MOM/varactor/SRAM).
+  - Devices: core svt/lvt/hvt/native MOS, TGOX MOS under the 2.5 V names (`nm2p5_lp`, deck `IO=TGOX_25`, since
+    2026-12-04; netgen also knows the `nm3p3_lp` names), the ics55io OD devices (`nmod3p3_lp` / `pmod3p3_lp`),
+    junction diodes, poly and metal resistors (no BJT/MOM/varactor/diffusion or well resistor/SRAM).
+  - Device generators (analog layout, 2026-12-04): `libs.tech/magic/ics55.tcl` draws all of the above plus taps /
+    guard rings (`magic::gencell` / "Devices" menu; batch `ics55::gencell` / `ics55::draw`), values from the
+    Calibre rules (vendor pcell rule values are encrypted). `hacking/magic/devices.md` has parameters, pin order
+    and results; `hacking/magic/testing/devices_test.py` (netgen, Magic / KLayout DRC, KLayout LVS, `--calibre`)
+    is clean on every case. Magic writes PSUB / HRPBLK as (L-256, D+100): `magic_gds.py --to-vendor` after
+    `gds write`. The tech file has wiring / maze router / plowing sections.
+  - KLayout PCells (2026-12-04): `libs.tech/klayout/python/ics55_pycell_lib` (library "ICS55" for technology
+    `ics55`, registered by the autorun `libs.tech/klayout/tech/pymacros/ics55_pcells.lym`; `KLAYOUT_PATH=
+    libs.tech/klayout`). `draw.py` is a line by line port of ics55.tcl (same parameters, XOR-identical): change
+    both together. `extra.py` adds `re_{n,p}dif[_sab]_2t`, `re_nwsti_2t`, `mom_2t` (Calibre LVS checks LF/NF/BM/TM;
+    the KLayout deck compares MOM topology only). Regression `hacking/klayout_pcells/pcells_test.py` (README there).
   - Magic only reads GDS layers <= 255: markers above (NODRC, SUBCKTLVS, PSUB, CHIPBLK, WELTXT/SUBTXT, ...) are read
     as `(L-256, D+100)` from a GDS converted with `magic_gds.py` (in the LibreLane plugin, `hacking/magic/magic_gds.py`
     calls it), ignored otherwise, never written.
@@ -248,6 +260,13 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
   - Metal stack is fixed to the Calibre default: 6 metals, 1 top metal (M1–M5, T4V2, T4M2).
   - LVS flattens by default like Calibre; `tapless=true` compares per cell and ties the wells to the rails,
     `implicit_nets=` joins same-named labels (Calibre `VIRTUAL CONNECT NAME`).
+  - Since 2026-12-04 `SCONNECT` is a soft connection resolved like Calibre (SOFTCHK conflicts logged, a
+    split texted net fails; `-rd soft_connect=hard` = former behaviour): the standalone ics55io pads
+    IOPadIn / IOPadIOVdd / IOPadVdd / IOPadVss do not match, as in Calibre (split `iovss`). SIZE follows
+    Calibre's corner / BEVEL / STEP rules (LU_S_2_* = Calibre in flat mode; deep mode still differs on the
+    9T container cell). `hacking/svrf2klayout/fuzz_drc.py` compares random windows per rule with
+    Calibre (`tests/results/fuzz_rules.txt`: 319 agree, 88 count-only, 47 differ in a few pathological
+    windows, 258 not fired).
   - Antenna (WP2): the tech LEFs carry the runset's antenna rules (`hacking/svrf2klayout/ant2lef.py`, re-run after
     `itf2lef.py`); 7-track `DIODE_CELL` = `ANT2H7*` with a generated liberty (`hacking/antenna_liberty.py`,
     `<lib>_antenna.lib` added to LIB); `demo_antenna` checks OpenROAD vs KLayout with and without repair.

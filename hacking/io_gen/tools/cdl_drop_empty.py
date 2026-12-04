@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Copy of a CDL without the instances of empty subcircuits (guard rings, sc_tie: layout only,
 no devices). KLayout LVS removes such cells itself; Calibre keeps them as instances that the
-layout cannot have. Device stubs (re_ppo_sab_2t, a device of the deck) are kept.
+layout cannot have. Device stubs (re_* resistors, mom_* capacitors: devices of the deck) are kept.
     cdl_drop_empty.py IN OUT"""
 import re
 import sys
@@ -20,7 +20,7 @@ for l in lines:
         cur = None
     elif cur and t[0][0] in "MDRCQXmdrcqx" and t[0][0] not in "*":
         body[cur] += 1
-empty = {n for n, k in body.items() if k == 0 and n != "re_ppo_sab_2t"}
+empty = {n for n, k in body.items() if k == 0 and not n.startswith(("re_", "mom_"))}
 changed = True
 while changed:  # cells that only hold empty cells are empty too
     changed = False
@@ -39,7 +39,7 @@ while changed:  # cells that only hold empty cells are empty too
             sub = next((x for x in reversed(t[1:]) if "=" not in x), None) if t[0][0] in "Xx" else None
             if sub not in empty:
                 cnt[cur] += 1
-    new = {n for n, k in cnt.items() if k == 0 and n != "re_ppo_sab_2t"} - empty
+    new = {n for n, k in cnt.items() if k == 0 and not n.startswith(("re_", "mom_"))} - empty
     if new:
         empty |= new
         changed = True

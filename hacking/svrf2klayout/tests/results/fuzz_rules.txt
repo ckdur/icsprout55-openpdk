@@ -1,0 +1,718 @@
+# fuzz_drc.py, 8 windows x 710 rules (seed 11), deck of 2026-12-04 before the INT ABUT fix
+# agree: every window equal; count-only: same windows fire in both tools, marker counts differ;
+# differs: some window fires in one tool only; not fired: no window triggered the rule.
+# critical-tiles: also covered by the pass / fail tiles of drc_critical_report.md
+# totals: agree 319, count-only 88, differs 47, not fired 258
+
+AADUM_R_1                  agree      cal=4     kl=4     windows cal/kl=4/4 differing=0
+AADUM_S_1                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+AADUM_S_10                 differs    cal=5     kl=6     windows cal/kl=2/3 differing=2  critical-tiles
+AADUM_S_11                 not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+AADUM_S_12                 differs    cal=4     kl=5     windows cal/kl=4/5 differing=1  critical-tiles
+AADUM_S_13                 agree      cal=3     kl=3     windows cal/kl=3/3 differing=0  critical-tiles
+AADUM_S_2                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+AADUM_S_3                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+AADUM_S_4                  count-only cal=87    kl=88    windows cal/kl=52/52 differing=6  critical-tiles
+AADUM_S_5                  count-only cal=35    kl=34    windows cal/kl=23/23 differing=1  critical-tiles
+AADUM_S_6                  count-only cal=21    kl=22    windows cal/kl=17/17 differing=1  critical-tiles
+AADUM_S_7                  agree      cal=3     kl=3     windows cal/kl=2/2 differing=0  critical-tiles
+AADUM_S_8                  agree      cal=1     kl=1     windows cal/kl=1/1 differing=0  critical-tiles
+AADUM_S_9                  differs    cal=2     kl=3     windows cal/kl=1/2 differing=1  critical-tiles
+AADUM_W_1                  agree      cal=293   kl=293   windows cal/kl=175/175 differing=0
+AAres_EN_1                 agree      cal=3     kl=3     windows cal/kl=2/2 differing=0  critical-tiles
+AAres_EX_1                 agree      cal=13    kl=13    windows cal/kl=9/9 differing=0  critical-tiles
+AAres_R_1                  agree      cal=4     kl=4     windows cal/kl=4/4 differing=0
+AAres_R_2                  agree      cal=2     kl=2     windows cal/kl=2/2 differing=0
+AAres_R_3                  agree      cal=8     kl=8     windows cal/kl=1/1 differing=0
+AAres_R_4                  agree      cal=35    kl=35    windows cal/kl=10/10 differing=0
+AAres_S_1_ESD              not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+AAres_S_1_HRP              agree      cal=1     kl=1     windows cal/kl=1/1 differing=0  critical-tiles
+AAres_S_1_NP               not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+AAres_S_1_NVT1             not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+AAres_S_1_NVT3             not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+AAres_S_1_PP               agree      cal=2     kl=2     windows cal/kl=2/2 differing=0  critical-tiles
+AAres_S_1_PVT1             not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+AAres_S_1_PVT3             not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+AAres_S_2                  agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+AAres_W_1                  agree      cal=28    kl=28    windows cal/kl=8/8 differing=0
+ACT_A_1                    agree      cal=182   kl=182   windows cal/kl=159/159 differing=0
+ACT_A_2                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+ACT_D_1_max                not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+ACT_D_1_min                agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+ACT_D_2                    differs    cal=9     kl=14    windows cal/kl=8/12 differing=1
+ACT_D_3                    agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+ACT_D_4_max                not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+ACT_D_4_min                agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+ACT_EN_1                   count-only cal=23    kl=21    windows cal/kl=14/14 differing=1
+ACT_EN_2                   count-only cal=55    kl=51    windows cal/kl=47/47 differing=3
+ACT_EN_2a                  agree      cal=5     kl=5     windows cal/kl=5/5 differing=0
+ACT_L_1                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+ACT_L_2                    agree      cal=6     kl=6     windows cal/kl=6/6 differing=0
+ACT_R_1                    agree      cal=453   kl=453   windows cal/kl=339/339 differing=0
+ACT_S_1                    count-only cal=61    kl=60    windows cal/kl=52/52 differing=1  critical-tiles
+ACT_S_1a                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+ACT_S_2                    agree      cal=3     kl=3     windows cal/kl=3/3 differing=0
+ACT_S_3                    count-only cal=32    kl=31    windows cal/kl=25/25 differing=1
+ACT_S_4                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+ACT_S_5                    count-only cal=42    kl=40    windows cal/kl=38/38 differing=1
+ACT_S_6                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+ACT_S_7                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+ACT_S_8                    count-only cal=15    kl=12    windows cal/kl=9/9 differing=3
+ACT_W_1                    agree      cal=117   kl=117   windows cal/kl=96/96 differing=0  critical-tiles
+ACT_W_2                    agree      cal=25    kl=25    windows cal/kl=25/25 differing=0
+ACT_W_3a                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+ACT_W_3b                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+CB_EN_1_EN_2               count-only cal=161   kl=139   windows cal/kl=91/91 differing=20  critical-tiles
+CB_S_1                     agree      cal=17    kl=17    windows cal/kl=14/14 differing=0  critical-tiles
+CB_W_1                     agree      cal=83    kl=83    windows cal/kl=63/63 differing=0  critical-tiles
+CHIPEDGE_EN_1              not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+CHIPEDGE_EN_2              agree      cal=1     kl=1     windows cal/kl=1/1 differing=0  critical-tiles
+CHIPEDGE_EN_3              not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+COVER_EN_1                 count-only cal=26    kl=25    windows cal/kl=13/13 differing=1  critical-tiles
+COVER_L_1                  agree      cal=61    kl=61    windows cal/kl=51/51 differing=0
+COVER_S_1                  agree      cal=11    kl=11    windows cal/kl=11/11 differing=0  critical-tiles
+COVER_S_2                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+COVER_W_1                  agree      cal=70    kl=70    windows cal/kl=52/52 differing=0  critical-tiles
+CT_EN_1                    agree      cal=662   kl=662   windows cal/kl=464/464 differing=0
+CT_EN_2a                   count-only cal=131   kl=99    windows cal/kl=69/69 differing=15
+CT_EN_2b                   agree      cal=79    kl=79    windows cal/kl=64/64 differing=0
+CT_EN_3a_3b_3c             differs    cal=413   kl=162   windows cal/kl=55/53 differing=37
+CT_EN_4a_4b_4c             agree      cal=1311  kl=1311  windows cal/kl=467/467 differing=0
+CT_EN_4d                   count-only cal=4     kl=3     windows cal/kl=3/3 differing=1  critical-tiles
+CT_R_1                     agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+CT_R_2                     agree      cal=37    kl=37    windows cal/kl=35/35 differing=0
+CT_R_3                     agree      cal=72    kl=72    windows cal/kl=69/69 differing=0
+CT_R_5                     agree      cal=47    kl=47    windows cal/kl=41/41 differing=0
+CT_S_1                     agree      cal=72    kl=72    windows cal/kl=58/58 differing=0
+CT_S_1a                    agree      cal=3     kl=3     windows cal/kl=3/3 differing=0  critical-tiles
+CT_S_2                     agree      cal=50    kl=50    windows cal/kl=47/47 differing=0  critical-tiles
+CT_S_3                     agree      cal=2     kl=2     windows cal/kl=2/2 differing=0  critical-tiles
+CT_S_4                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+CT_S_5                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+CT_S_6                     agree      cal=4     kl=4     windows cal/kl=2/2 differing=0
+CT_W_1                     agree      cal=662   kl=662   windows cal/kl=464/464 differing=0
+CT_W_2                     count-only cal=422   kl=424   windows cal/kl=340/340 differing=1
+DENSITY_PRINT_FILES        not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+DEUPAD_R_2                 agree      cal=9     kl=9     windows cal/kl=5/5 differing=0
+DEUPAD_R_3                 agree      cal=22    kl=22    windows cal/kl=8/8 differing=0
+DEUPAD_R_5                 not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+DEUPAD_R_6                 agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+DEUPAD_R_7                 agree      cal=11    kl=11    windows cal/kl=8/8 differing=0
+DGR_3                      differs    cal=0     kl=2     windows cal/kl=0/2 differing=2
+DG_EN_1                    agree      cal=10    kl=10    windows cal/kl=7/7 differing=0  critical-tiles
+DG_EN_2                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+DG_EN_3                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+DG_EX_1                    count-only cal=20    kl=18    windows cal/kl=12/12 differing=1  critical-tiles
+DG_EX_2                    count-only cal=21    kl=19    windows cal/kl=13/13 differing=2  critical-tiles
+DG_EX_3                    agree      cal=15    kl=15    windows cal/kl=10/10 differing=0  critical-tiles
+DG_O_1                     differs    cal=5     kl=4     windows cal/kl=5/4 differing=1  critical-tiles
+DG_O_2                     agree      cal=4     kl=4     windows cal/kl=4/4 differing=0  critical-tiles
+DG_S_1                     count-only cal=32    kl=31    windows cal/kl=27/27 differing=1  critical-tiles
+DG_S_2                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+DG_S_3                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+DG_S_4                     differs    cal=15    kl=12    windows cal/kl=13/11 differing=2  critical-tiles
+DG_S_5                     differs    cal=12    kl=14    windows cal/kl=10/11 differing=2  critical-tiles
+DG_W_1                     agree      cal=111   kl=111   windows cal/kl=85/85 differing=0  critical-tiles
+DNW_EN_1                   count-only cal=573   kl=572   windows cal/kl=74/74 differing=4  critical-tiles
+DNW_EN_2                   agree      cal=1     kl=1     windows cal/kl=1/1 differing=0  critical-tiles
+DNW_O_1                    differs    cal=13    kl=12    windows cal/kl=10/9 differing=1  critical-tiles
+DNW_R_1                    agree      cal=534   kl=534   windows cal/kl=69/69 differing=0
+DNW_R_3                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+DNW_S_1                    count-only cal=38    kl=37    windows cal/kl=30/30 differing=1  critical-tiles
+DNW_S_2a                   count-only cal=28    kl=36    windows cal/kl=27/27 differing=4  critical-tiles
+DNW_S_3                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+DNW_S_4                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+DNW_S_5                    agree      cal=4     kl=4     windows cal/kl=4/4 differing=0  critical-tiles
+DNW_W_1                    agree      cal=99    kl=99    windows cal/kl=73/73 differing=0  critical-tiles
+EFU_1b_G                   agree      cal=123   kl=123   windows cal/kl=95/95 differing=0
+EFU_1c_G                   agree      cal=91    kl=91    windows cal/kl=64/64 differing=0
+EFU_2b_G                   agree      cal=83    kl=83    windows cal/kl=59/59 differing=0
+EFU_2c_G                   agree      cal=22    kl=22    windows cal/kl=11/11 differing=0
+ESDN_10                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+ESDN_11                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+ESDN_12                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+ESDN_1_SEDP_1              not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+ESDN_2_ESDP_2              not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+ESDN_3                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+ESDN_4_ESDP_4              not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+ESDN_5_ESDP_5              not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+ESDN_6_ESDP_6              not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+ESDN_7_ESDP_7              not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+ESDN_8_ESDP_8              not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+ESDN_9                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+ESDP_3                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+ESDP_9                     agree      cal=6     kl=6     windows cal/kl=2/2 differing=0
+ESD_A_1                    agree      cal=36    kl=36    windows cal/kl=27/27 differing=0  critical-tiles
+ESD_A_2                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+ESD_S_1                    agree      cal=11    kl=11    windows cal/kl=10/10 differing=0  critical-tiles
+ESD_W_1                    agree      cal=40    kl=40    windows cal/kl=29/29 differing=0  critical-tiles
+HRP_EN_1                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+HRP_EX_1                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+HRP_O_1                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+HRP_R_1                    agree      cal=3     kl=3     windows cal/kl=3/3 differing=0
+HRP_R_2                    agree      cal=16    kl=16    windows cal/kl=14/14 differing=0
+HRP_S_1                    agree      cal=12    kl=12    windows cal/kl=9/9 differing=0  critical-tiles
+HRP_S_2                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+HRP_S_3                    agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+HRP_W_1                    agree      cal=40    kl=40    windows cal/kl=35/35 differing=0  critical-tiles
+HRP_W_2                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+LU_R_2                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+LU_S_1a                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+LU_S_1b                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+LU_S_1c                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+LU_S_1d                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+LU_S_2_NTAP                not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+LU_S_2_PTAP                agree      cal=8     kl=8     windows cal/kl=2/2 differing=0
+LU_W_1                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+M1DUM_S_1                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M1DUM_S_10                 agree      cal=9     kl=9     windows cal/kl=5/5 differing=0  critical-tiles
+M1DUM_S_11                 agree      cal=4     kl=4     windows cal/kl=3/3 differing=0  critical-tiles
+M1DUM_S_12                 count-only cal=27    kl=26    windows cal/kl=19/19 differing=3  critical-tiles
+M1DUM_S_13                 agree      cal=1     kl=1     windows cal/kl=1/1 differing=0  critical-tiles
+M1DUM_S_14                 differs    cal=0     kl=2     windows cal/kl=0/2 differing=2  critical-tiles
+M1DUM_S_15                 differs    cal=6     kl=9     windows cal/kl=2/4 differing=4  critical-tiles
+M1DUM_S_2                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M1DUM_S_3                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M1DUM_S_4                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M1DUM_S_5                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M1DUM_S_6                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M1DUM_S_7                  agree      cal=6     kl=6     windows cal/kl=6/6 differing=0
+M1DUM_S_8                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+M1DUM_S_9                  count-only cal=11    kl=8     windows cal/kl=5/5 differing=2  critical-tiles
+M1DUM_W_1                  agree      cal=240   kl=240   windows cal/kl=149/149 differing=0
+M2DUM_S_1                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M2DUM_S_10                 count-only cal=14    kl=13    windows cal/kl=6/6 differing=1  critical-tiles
+M2DUM_S_11                 count-only cal=6     kl=5     windows cal/kl=5/5 differing=1  critical-tiles
+M2DUM_S_12                 count-only cal=18    kl=14    windows cal/kl=10/10 differing=3  critical-tiles
+M2DUM_S_13                 not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M2DUM_S_14                 agree      cal=7     kl=7     windows cal/kl=6/6 differing=0  critical-tiles
+M2DUM_S_15                 agree      cal=2     kl=2     windows cal/kl=2/2 differing=0  critical-tiles
+M2DUM_S_2                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M2DUM_S_3                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M2DUM_S_4                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M2DUM_S_5                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M2DUM_S_6                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M2DUM_S_7                  agree      cal=8     kl=8     windows cal/kl=5/5 differing=0
+M2DUM_S_8                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+M2DUM_S_9                  count-only cal=7     kl=6     windows cal/kl=4/4 differing=1  critical-tiles
+M2DUM_W_1                  agree      cal=248   kl=248   windows cal/kl=153/153 differing=0
+M2_A_1                     agree      cal=34    kl=34    windows cal/kl=26/26 differing=0
+M2_A_2                     agree      cal=3     kl=3     windows cal/kl=3/3 differing=0
+M2_D_1_max                 not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+M2_D_1_min                 agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+M2_D_2                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+M2_D_3                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+M2_S_1                     agree      cal=11    kl=11    windows cal/kl=8/8 differing=0
+M2_S_2                     differs    cal=17    kl=18    windows cal/kl=9/10 differing=1
+M2_S_3                     agree      cal=14    kl=14    windows cal/kl=6/6 differing=0
+M2_S_4                     differs    cal=1     kl=3     windows cal/kl=1/3 differing=2
+M2_S_5                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+M2_W_1a                    agree      cal=37    kl=37    windows cal/kl=29/29 differing=0  critical-tiles
+M2_W_1b                    agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+M2_W_2                     agree      cal=4     kl=4     windows cal/kl=3/3 differing=0
+M2_W_3                     agree      cal=124   kl=124   windows cal/kl=84/84 differing=0
+M3DUM_S_1                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M3DUM_S_10                 agree      cal=8     kl=8     windows cal/kl=3/3 differing=0  critical-tiles
+M3DUM_S_11                 count-only cal=9     kl=7     windows cal/kl=3/3 differing=2  critical-tiles
+M3DUM_S_12                 count-only cal=32    kl=31    windows cal/kl=18/18 differing=1  critical-tiles
+M3DUM_S_13                 not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M3DUM_S_14                 agree      cal=4     kl=4     windows cal/kl=4/4 differing=0  critical-tiles
+M3DUM_S_15                 count-only cal=2     kl=3     windows cal/kl=2/2 differing=1  critical-tiles
+M3DUM_S_2                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M3DUM_S_3                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M3DUM_S_4                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M3DUM_S_5                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M3DUM_S_6                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M3DUM_S_7                  agree      cal=11    kl=11    windows cal/kl=10/10 differing=0
+M3DUM_S_8                  agree      cal=2     kl=2     windows cal/kl=2/2 differing=0
+M3DUM_S_9                  agree      cal=13    kl=13    windows cal/kl=5/5 differing=0  critical-tiles
+M3DUM_W_1                  agree      cal=229   kl=229   windows cal/kl=147/147 differing=0
+M3_A_1                     agree      cal=38    kl=38    windows cal/kl=27/27 differing=0  critical-tiles
+M3_A_2                     agree      cal=3     kl=3     windows cal/kl=2/2 differing=0
+M3_D_1_max                 not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+M3_D_1_min                 agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+M3_D_2                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+M3_D_3                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+M3_S_1                     agree      cal=8     kl=8     windows cal/kl=5/5 differing=0  critical-tiles
+M3_S_2                     agree      cal=15    kl=15    windows cal/kl=9/9 differing=0
+M3_S_3                     agree      cal=21    kl=21    windows cal/kl=12/12 differing=0
+M3_S_4                     differs    cal=2     kl=8     windows cal/kl=2/5 differing=5
+M3_S_5                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+M3_W_1a                    count-only cal=80    kl=79    windows cal/kl=49/49 differing=1  critical-tiles
+M3_W_1b                    agree      cal=3     kl=3     windows cal/kl=3/3 differing=0
+M3_W_2                     agree      cal=5     kl=5     windows cal/kl=5/5 differing=0
+M3_W_3                     count-only cal=154   kl=152   windows cal/kl=87/87 differing=2
+M4DUM_S_1                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M4DUM_S_10                 agree      cal=8     kl=8     windows cal/kl=6/6 differing=0  critical-tiles
+M4DUM_S_11                 count-only cal=13    kl=11    windows cal/kl=5/5 differing=1  critical-tiles
+M4DUM_S_12                 count-only cal=25    kl=26    windows cal/kl=13/13 differing=3  critical-tiles
+M4DUM_S_13                 not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M4DUM_S_14                 count-only cal=4     kl=3     windows cal/kl=3/3 differing=1  critical-tiles
+M4DUM_S_15                 agree      cal=3     kl=3     windows cal/kl=3/3 differing=0  critical-tiles
+M4DUM_S_2                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M4DUM_S_3                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M4DUM_S_4                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M4DUM_S_5                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M4DUM_S_6                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M4DUM_S_7                  agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+M4DUM_S_8                  agree      cal=3     kl=3     windows cal/kl=3/3 differing=0
+M4DUM_S_9                  agree      cal=3     kl=3     windows cal/kl=3/3 differing=0  critical-tiles
+M4DUM_W_1                  agree      cal=237   kl=237   windows cal/kl=149/149 differing=0
+M4_A_1                     agree      cal=43    kl=43    windows cal/kl=36/36 differing=0  critical-tiles
+M4_A_2                     agree      cal=5     kl=5     windows cal/kl=5/5 differing=0
+M4_D_1_max                 not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+M4_D_1_min                 agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+M4_D_2                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+M4_D_3                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+M4_S_1                     agree      cal=11    kl=11    windows cal/kl=9/9 differing=0  critical-tiles
+M4_S_2                     agree      cal=9     kl=9     windows cal/kl=6/6 differing=0
+M4_S_3                     agree      cal=2     kl=2     windows cal/kl=1/1 differing=0
+M4_S_4                     differs    cal=1     kl=4     windows cal/kl=1/2 differing=2
+M4_S_5                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+M4_W_1a                    agree      cal=57    kl=57    windows cal/kl=35/35 differing=0  critical-tiles
+M4_W_1b                    agree      cal=5     kl=5     windows cal/kl=5/5 differing=0
+M4_W_2                     agree      cal=9     kl=9     windows cal/kl=9/9 differing=0
+M4_W_3                     agree      cal=126   kl=126   windows cal/kl=79/79 differing=0
+M5DUM_S_1                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M5DUM_S_10                 count-only cal=11    kl=10    windows cal/kl=4/4 differing=1  critical-tiles
+M5DUM_S_11                 count-only cal=8     kl=9     windows cal/kl=4/4 differing=1  critical-tiles
+M5DUM_S_12                 agree      cal=16    kl=16    windows cal/kl=15/15 differing=0  critical-tiles
+M5DUM_S_13                 agree      cal=1     kl=1     windows cal/kl=1/1 differing=0  critical-tiles
+M5DUM_S_14                 agree      cal=4     kl=4     windows cal/kl=2/2 differing=0  critical-tiles
+M5DUM_S_15                 agree      cal=1     kl=1     windows cal/kl=1/1 differing=0  critical-tiles
+M5DUM_S_2                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M5DUM_S_3                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M5DUM_S_4                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M5DUM_S_5                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M5DUM_S_6                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M5DUM_S_7                  agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+M5DUM_S_8                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+M5DUM_S_9                  agree      cal=2     kl=2     windows cal/kl=2/2 differing=0  critical-tiles
+M5DUM_W_1                  agree      cal=249   kl=249   windows cal/kl=155/155 differing=0
+M5_A_1                     agree      cal=30    kl=30    windows cal/kl=27/27 differing=0  critical-tiles
+M5_A_2                     agree      cal=8     kl=8     windows cal/kl=8/8 differing=0
+M5_D_1_max                 not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+M5_D_1_min                 agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+M5_D_2                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+M5_D_3                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+M5_S_1                     agree      cal=13    kl=13    windows cal/kl=13/13 differing=0  critical-tiles
+M5_S_2                     agree      cal=4     kl=4     windows cal/kl=3/3 differing=0
+M5_S_3                     agree      cal=2     kl=2     windows cal/kl=2/2 differing=0
+M5_S_4                     differs    cal=1     kl=5     windows cal/kl=1/4 differing=4
+M5_S_5                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+M5_W_1a                    agree      cal=54    kl=54    windows cal/kl=37/37 differing=0  critical-tiles
+M5_W_1b                    agree      cal=4     kl=4     windows cal/kl=4/4 differing=0
+M5_W_2                     agree      cal=4     kl=4     windows cal/kl=4/4 differing=0
+M5_W_3                     agree      cal=108   kl=108   windows cal/kl=82/82 differing=0
+M6DUM_S_1                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M6DUM_S_10                 agree      cal=6     kl=6     windows cal/kl=3/3 differing=0  critical-tiles
+M6DUM_S_11                 agree      cal=2     kl=2     windows cal/kl=1/1 differing=0  critical-tiles
+M6DUM_S_12                 count-only cal=13    kl=11    windows cal/kl=7/7 differing=2  critical-tiles
+M6DUM_S_13                 agree      cal=5     kl=5     windows cal/kl=3/3 differing=0  critical-tiles
+M6DUM_S_14                 agree      cal=2     kl=2     windows cal/kl=2/2 differing=0  critical-tiles
+M6DUM_S_15                 agree      cal=1     kl=1     windows cal/kl=1/1 differing=0  critical-tiles
+M6DUM_S_2                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M6DUM_S_3                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M6DUM_S_4                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M6DUM_S_5                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M6DUM_S_6                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M6DUM_S_7                  agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+M6DUM_S_8                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+M6DUM_S_9                  count-only cal=18    kl=15    windows cal/kl=7/7 differing=3  critical-tiles
+M6DUM_W_1                  agree      cal=164   kl=164   windows cal/kl=109/109 differing=0
+M7DUM_S_1                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M7DUM_S_10                 agree      cal=8     kl=8     windows cal/kl=5/5 differing=0  critical-tiles
+M7DUM_S_11                 count-only cal=9     kl=12    windows cal/kl=4/4 differing=1  critical-tiles
+M7DUM_S_12                 count-only cal=13    kl=11    windows cal/kl=4/4 differing=2  critical-tiles
+M7DUM_S_13                 agree      cal=2     kl=2     windows cal/kl=2/2 differing=0  critical-tiles
+M7DUM_S_14                 differs    cal=3     kl=4     windows cal/kl=2/3 differing=1  critical-tiles
+M7DUM_S_15                 agree      cal=4     kl=4     windows cal/kl=3/3 differing=0  critical-tiles
+M7DUM_S_2                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M7DUM_S_3                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M7DUM_S_4                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M7DUM_S_5                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M7DUM_S_6                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M7DUM_S_7                  agree      cal=8     kl=8     windows cal/kl=6/6 differing=0
+M7DUM_S_8                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+M7DUM_S_9                  count-only cal=14    kl=14    windows cal/kl=5/5 differing=2  critical-tiles
+M7DUM_W_1                  agree      cal=181   kl=181   windows cal/kl=111/111 differing=0
+M8DUM_S_1                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M8DUM_S_10                 agree      cal=16    kl=16    windows cal/kl=6/6 differing=0  critical-tiles
+M8DUM_S_11                 agree      cal=8     kl=8     windows cal/kl=6/6 differing=0  critical-tiles
+M8DUM_S_12                 agree      cal=13    kl=13    windows cal/kl=6/6 differing=0  critical-tiles
+M8DUM_S_13                 agree      cal=4     kl=4     windows cal/kl=2/2 differing=0  critical-tiles
+M8DUM_S_14                 agree      cal=8     kl=8     windows cal/kl=5/5 differing=0  critical-tiles
+M8DUM_S_15                 not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M8DUM_S_2                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M8DUM_S_3                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M8DUM_S_4                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M8DUM_S_5                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M8DUM_S_6                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+M8DUM_S_7                  agree      cal=3     kl=3     windows cal/kl=3/3 differing=0
+M8DUM_S_8                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+M8DUM_S_9                  count-only cal=12    kl=11    windows cal/kl=5/5 differing=1  critical-tiles
+M8DUM_W_1                  agree      cal=182   kl=182   windows cal/kl=115/115 differing=0
+MET1_A_1                   agree      cal=27    kl=27    windows cal/kl=23/23 differing=0
+MET1_A_2                   agree      cal=5     kl=5     windows cal/kl=5/5 differing=0
+MET1_D_1_max               not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+MET1_D_1_min               agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+MET1_D_2                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+MET1_D_3                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+MET1_S_1                   agree      cal=13    kl=13    windows cal/kl=6/6 differing=0
+MET1_S_2                   differs    cal=11    kl=10    windows cal/kl=6/5 differing=1
+MET1_S_3                   agree      cal=12    kl=12    windows cal/kl=8/8 differing=0
+MET1_S_4                   agree      cal=6     kl=6     windows cal/kl=5/5 differing=0
+MET1_S_5                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+MET1_W_1                   agree      cal=47    kl=47    windows cal/kl=35/35 differing=0  critical-tiles
+MET1_W_2                   agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+MET1_W_3                   agree      cal=127   kl=127   windows cal/kl=91/91 differing=0
+MOM_R_1                    agree      cal=2     kl=2     windows cal/kl=2/2 differing=0
+MOM_R_2                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+MOM_S_1                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+NP_A_1                     agree      cal=167   kl=167   windows cal/kl=138/138 differing=0  critical-tiles
+NP_A_2                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+NP_A_3                     agree      cal=1     kl=1     windows cal/kl=1/1 differing=0  critical-tiles
+NP_EN_1                    differs    cal=35    kl=38    windows cal/kl=24/26 differing=3
+NP_EN_2                    differs    cal=84    kl=80    windows cal/kl=57/58 differing=4
+NP_EN_3                    count-only cal=25    kl=24    windows cal/kl=23/23 differing=1  critical-tiles
+NP_EX_1_EX_1a              agree      cal=22    kl=22    windows cal/kl=12/12 differing=0
+NP_O_1                     agree      cal=26    kl=26    windows cal/kl=25/25 differing=0  critical-tiles
+NP_S_1                     count-only cal=31    kl=32    windows cal/kl=27/27 differing=3  critical-tiles
+NP_S_2                     agree      cal=9     kl=9     windows cal/kl=9/9 differing=0
+NP_S_3                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+NP_S_4                     agree      cal=49    kl=49    windows cal/kl=48/48 differing=0
+NP_S_5                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+NP_S_6                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+NP_W_1                     agree      cal=229   kl=229   windows cal/kl=197/197 differing=0  critical-tiles
+NVT1_A_1                   agree      cal=37    kl=37    windows cal/kl=28/28 differing=0  critical-tiles
+NVT1_A_2                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+NVT1_EX_1                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+NVT1_EX_2                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+NVT1_R_1                   agree      cal=5     kl=5     windows cal/kl=4/4 differing=0
+NVT1_S_1                   agree      cal=13    kl=13    windows cal/kl=8/8 differing=0  critical-tiles
+NVT1_S_2                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+NVT1_S_3                   agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+NVT1_S_4                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+NVT1_W_1                   agree      cal=33    kl=33    windows cal/kl=22/22 differing=0  critical-tiles
+NVT3_A_1                   agree      cal=48    kl=48    windows cal/kl=31/31 differing=0  critical-tiles
+NVT3_A_2                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+NVT3_EX_1                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+NVT3_EX_2                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+NVT3_R_1                   agree      cal=5     kl=5     windows cal/kl=5/5 differing=0
+NVT3_S_1                   agree      cal=9     kl=9     windows cal/kl=8/8 differing=0  critical-tiles
+NVT3_S_2                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+NVT3_S_3                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+NVT3_S_4                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+NVT3_W_1                   agree      cal=44    kl=44    windows cal/kl=25/25 differing=0  critical-tiles
+NW1_A_1                    agree      cal=185   kl=185   windows cal/kl=153/153 differing=0  critical-tiles
+NW1_A_2                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+NW1_R_1                    agree      cal=2456  kl=2456  windows cal/kl=2341/2341 differing=0
+NW1_S_1                    differs    cal=61    kl=49    windows cal/kl=44/40 differing=5  critical-tiles
+NW1_S_2                    agree      cal=55    kl=55    windows cal/kl=49/49 differing=0  critical-tiles
+NW1_S_3                    count-only cal=15    kl=16    windows cal/kl=12/12 differing=1  critical-tiles
+NW1_S_4                    agree      cal=2     kl=2     windows cal/kl=1/1 differing=0  critical-tiles
+NW1_S_5                    agree      cal=5     kl=5     windows cal/kl=5/5 differing=0  critical-tiles
+NW1_W_1                    agree      cal=319   kl=319   windows cal/kl=270/270 differing=0  critical-tiles
+NWresAA_EN_1               agree      cal=5     kl=5     windows cal/kl=4/4 differing=0  critical-tiles
+NWresAA_EN_2               agree      cal=10    kl=10    windows cal/kl=1/1 differing=0
+NWresAA_EN_3               not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+NWresAA_EN_4               not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+NWresAA_EX_1               agree      cal=4     kl=4     windows cal/kl=4/4 differing=0  critical-tiles
+NWresAA_O_1                not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+NWresAA_R_1                agree      cal=5     kl=5     windows cal/kl=5/5 differing=0
+NWresAA_R_2                agree      cal=27    kl=27    windows cal/kl=27/27 differing=0
+NWresAA_R_4                agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+NWresAA_S_1                not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+NWresAA_S_2                agree      cal=128   kl=128   windows cal/kl=25/25 differing=0
+NWresAA_S_3                agree      cal=17    kl=17    windows cal/kl=15/15 differing=0  critical-tiles
+NWresAA_S_4                differs    cal=28    kl=20    windows cal/kl=4/3 differing=1
+NWresAA_W_1                agree      cal=16    kl=16    windows cal/kl=4/4 differing=0
+NWresSTI_EN_1              not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+NWresSTI_EN_2              agree      cal=2     kl=2     windows cal/kl=2/2 differing=0  critical-tiles
+NWresSTI_EN_3              not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+NWresSTI_EX_1              count-only cal=59    kl=58    windows cal/kl=37/37 differing=1  critical-tiles
+NWresSTI_EX_2              agree      cal=5     kl=5     windows cal/kl=3/3 differing=0  critical-tiles
+NWresSTI_R_1               agree      cal=7     kl=7     windows cal/kl=7/7 differing=0
+NWresSTI_R_2               agree      cal=95    kl=95    windows cal/kl=72/72 differing=0
+NWresSTI_R_3               agree      cal=27    kl=27    windows cal/kl=27/27 differing=0
+NWresSTI_S_1               differs    cal=5     kl=6     windows cal/kl=3/4 differing=1  critical-tiles
+NWresSTI_S_2               agree      cal=5     kl=5     windows cal/kl=5/5 differing=0
+NWresSTI_S_3               agree      cal=13    kl=13    windows cal/kl=11/11 differing=0  critical-tiles
+NWresSTI_W_1               agree      cal=293   kl=293   windows cal/kl=67/67 differing=0
+PODUM_R_1                  agree      cal=8     kl=8     windows cal/kl=6/6 differing=0
+PODUM_S_1                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+PODUM_S_10                 not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+PODUM_S_11                 differs    cal=4     kl=5     windows cal/kl=4/5 differing=1  critical-tiles
+PODUM_S_12                 agree      cal=1     kl=1     windows cal/kl=1/1 differing=0  critical-tiles
+PODUM_S_2                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+PODUM_S_3                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+PODUM_S_4                  agree      cal=13    kl=13    windows cal/kl=7/7 differing=0  critical-tiles
+PODUM_S_5                  count-only cal=60    kl=66    windows cal/kl=36/36 differing=7  critical-tiles
+PODUM_S_6                  agree      cal=11    kl=11    windows cal/kl=8/8 differing=0  critical-tiles
+PODUM_S_7                  differs    cal=7     kl=6     windows cal/kl=4/5 differing=2  critical-tiles
+PODUM_S_8                  count-only cal=5     kl=6     windows cal/kl=3/3 differing=1  critical-tiles
+PODUM_S_9                  agree      cal=2     kl=2     windows cal/kl=2/2 differing=0  critical-tiles
+PODUM_W_1                  agree      cal=249   kl=249   windows cal/kl=143/143 differing=0
+POLYres_EN_1               agree      cal=3     kl=3     windows cal/kl=3/3 differing=0  critical-tiles
+POLYres_EX_1               differs    cal=4     kl=8     windows cal/kl=1/2 differing=1
+POLYres_EX_2               not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+POLYres_R_1                agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+POLYres_R_3                agree      cal=30    kl=30    windows cal/kl=10/10 differing=0
+POLYres_S_1:ESD            not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+POLYres_S_1:HRP            not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+POLYres_S_1:NPR            not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+POLYres_S_1a:PP            not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+POLYres_S_1b:NP            not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+POLYres_S_2                not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+POLYres_W_1                agree      cal=3     kl=3     windows cal/kl=1/1 differing=0
+PO_A_1                     agree      cal=101   kl=101   windows cal/kl=87/87 differing=0  critical-tiles
+PO_A_2                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+PO_D_1_max                 not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+PO_D_1_min                 agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+PO_D_2_max                 not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+PO_D_2_min                 agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+PO_D_3                     agree      cal=3     kl=3     windows cal/kl=3/3 differing=0
+PO_EX_1                    count-only cal=92    kl=90    windows cal/kl=66/66 differing=3
+PO_EX_2                    count-only cal=102   kl=98    windows cal/kl=70/70 differing=5
+PO_L_1                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+PO_R_1                     agree      cal=16    kl=16    windows cal/kl=4/4 differing=0
+PO_R_2                     agree      cal=24    kl=24    windows cal/kl=23/23 differing=0
+PO_S_1                     count-only cal=33    kl=34    windows cal/kl=31/31 differing=1
+PO_S_11                    differs    cal=35    kl=32    windows cal/kl=26/27 differing=4
+PO_S_12                    count-only cal=5     kl=4     windows cal/kl=4/4 differing=1  critical-tiles
+PO_S_14                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+PO_S_15                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+PO_S_16                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+PO_S_2                     agree      cal=32    kl=32    windows cal/kl=7/7 differing=0
+PO_S_3                     agree      cal=2     kl=2     windows cal/kl=2/2 differing=0
+PO_S_5                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+PO_S_6                     count-only cal=16    kl=17    windows cal/kl=14/14 differing=1
+PO_S_7                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+PO_S_9                     agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+PO_W_1                     agree      cal=37    kl=37    windows cal/kl=29/29 differing=0  critical-tiles
+PO_W_2a                    differs    cal=3     kl=2     windows cal/kl=3/2 differing=1
+PO_W_2b                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+PO_W_2d                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+PO_W_3                     agree      cal=16    kl=16    windows cal/kl=14/14 differing=0
+PP_A_1                     agree      cal=180   kl=180   windows cal/kl=153/153 differing=0  critical-tiles
+PP_A_2                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+PP_A_3                     agree      cal=7     kl=7     windows cal/kl=7/7 differing=0  critical-tiles
+PP_EN_1                    count-only cal=102   kl=82    windows cal/kl=57/57 differing=11
+PP_EN_2                    agree      cal=17    kl=17    windows cal/kl=12/12 differing=0
+PP_EN_3                    agree      cal=21    kl=21    windows cal/kl=17/17 differing=0  critical-tiles
+PP_EX_1_EX_1a              count-only cal=26    kl=25    windows cal/kl=10/10 differing=1
+PP_O_1                     differs    cal=30    kl=40    windows cal/kl=25/34 differing=10
+PP_R_1                     agree      cal=238   kl=238   windows cal/kl=192/192 differing=0
+PP_R_3                     agree      cal=6     kl=6     windows cal/kl=6/6 differing=0
+PP_S_1                     count-only cal=31    kl=35    windows cal/kl=26/26 differing=3  critical-tiles
+PP_S_2                     count-only cal=16    kl=15    windows cal/kl=13/13 differing=1
+PP_S_3                     count-only cal=1     kl=2     windows cal/kl=1/1 differing=1
+PP_S_4                     agree      cal=49    kl=49    windows cal/kl=48/48 differing=0
+PP_S_5                     agree      cal=3     kl=3     windows cal/kl=2/2 differing=0
+PP_S_6                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+PP_W_1                     agree      cal=230   kl=230   windows cal/kl=193/193 differing=0  critical-tiles
+PSUB_A_1                   agree      cal=114   kl=114   windows cal/kl=84/84 differing=0  critical-tiles
+PSUB_A_2                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+PSUB_EN_1                  agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+PSUB_EX_1                  agree      cal=2     kl=2     windows cal/kl=2/2 differing=0  critical-tiles
+PSUB_R_1                   agree      cal=15    kl=15    windows cal/kl=13/13 differing=0
+PSUB_R_2                   agree      cal=2     kl=2     windows cal/kl=1/1 differing=0
+PSUB_R_3                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+PSUB_S_1                   agree      cal=32    kl=32    windows cal/kl=26/26 differing=0  critical-tiles
+PSUB_S_2                   agree      cal=2     kl=2     windows cal/kl=2/2 differing=0  critical-tiles
+PSUB_S_3                   agree      cal=21    kl=21    windows cal/kl=20/20 differing=0  critical-tiles
+PSUB_W_1                   agree      cal=122   kl=122   windows cal/kl=91/91 differing=0  critical-tiles
+PSUB_W_2                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+PSUB_W_3a                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+PSUB_W_3b                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+PSUB_W_3d                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+PVT1_A_1                   agree      cal=51    kl=51    windows cal/kl=36/36 differing=0  critical-tiles
+PVT1_A_2                   agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+PVT1_EX_1                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+PVT1_EX_2                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+PVT1_R_1                   agree      cal=7     kl=7     windows cal/kl=6/6 differing=0
+PVT1_S_1                   count-only cal=27    kl=29    windows cal/kl=17/17 differing=2  critical-tiles
+PVT1_S_2                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+PVT1_S_3                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+PVT1_W_1                   agree      cal=34    kl=34    windows cal/kl=23/23 differing=0  critical-tiles
+PVT3_A_1                   agree      cal=43    kl=43    windows cal/kl=31/31 differing=0  critical-tiles
+PVT3_A_2                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+PVT3_EX_1                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+PVT3_EX_2                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+PVT3_R_1                   agree      cal=6     kl=6     windows cal/kl=6/6 differing=0
+PVT3_S_1                   agree      cal=8     kl=8     windows cal/kl=7/7 differing=0  critical-tiles
+PVT3_S_2                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+PVT3_S_3                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+PVT3_S_4                   agree      cal=3     kl=3     windows cal/kl=2/2 differing=0  critical-tiles
+PVT3_W_1                   agree      cal=31    kl=31    windows cal/kl=20/20 differing=0  critical-tiles
+RDL_EN_1                   agree      cal=58    kl=58    windows cal/kl=49/49 differing=0
+RDL_EN_2                   agree      cal=115   kl=115   windows cal/kl=92/92 differing=0
+RDL_S_1                    agree      cal=33    kl=33    windows cal/kl=22/22 differing=0  critical-tiles
+RDL_S_2                    agree      cal=5     kl=5     windows cal/kl=5/5 differing=0
+RDL_S_3                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+RDL_W_1                    agree      cal=67    kl=67    windows cal/kl=45/45 differing=0  critical-tiles
+RV_EN_1_2                  count-only cal=92    kl=70    windows cal/kl=42/42 differing=7
+RV_EN_3_4                  differs    cal=157   kl=131   windows cal/kl=44/43 differing=11
+RV_R_1                     agree      cal=2     kl=2     windows cal/kl=2/2 differing=0
+RV_S_1                     agree      cal=8     kl=8     windows cal/kl=6/6 differing=0  critical-tiles
+RV_S_2                     agree      cal=2     kl=2     windows cal/kl=1/1 differing=0  critical-tiles
+RV_W_1                     agree      cal=63    kl=63    windows cal/kl=42/42 differing=0
+SAB_A_1                    agree      cal=346   kl=346   windows cal/kl=265/265 differing=0  critical-tiles
+SAB_A_2                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+SAB_EX_1                   differs    cal=99    kl=84    windows cal/kl=60/61 differing=10  critical-tiles
+SAB_EX_2                   count-only cal=105   kl=95    windows cal/kl=63/63 differing=8  critical-tiles
+SAB_EX_3                   count-only cal=42    kl=39    windows cal/kl=30/30 differing=2  critical-tiles
+SAB_R_1                    agree      cal=98    kl=98    windows cal/kl=69/69 differing=0
+SAB_R_2                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+SAB_S_1                    count-only cal=77    kl=76    windows cal/kl=61/61 differing=1  critical-tiles
+SAB_S_2                    count-only cal=9     kl=8     windows cal/kl=8/8 differing=1
+SAB_S_3                    differs    cal=65    kl=61    windows cal/kl=51/52 differing=5  critical-tiles
+SAB_S_4                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+SAB_S_5                    differs    cal=38    kl=38    windows cal/kl=31/32 differing=5  critical-tiles
+SAB_S_6                    agree      cal=18    kl=18    windows cal/kl=16/16 differing=0  critical-tiles
+SAB_W_1                    count-only cal=331   kl=330   windows cal/kl=247/247 differing=1  critical-tiles
+SL_R_1                     agree      cal=15    kl=15    windows cal/kl=9/9 differing=0
+SL_S_1                     count-only cal=286   kl=282   windows cal/kl=262/262 differing=4  critical-tiles
+SL_W_1_L_1                 agree      cal=1232  kl=1232  windows cal/kl=885/885 differing=0
+SRCK_10_RV                 agree      cal=5     kl=5     windows cal/kl=3/3 differing=0  critical-tiles
+SRCK_11a                   agree      cal=7     kl=7     windows cal/kl=5/5 differing=0  critical-tiles
+SRCK_11b                   differs    cal=7     kl=6     windows cal/kl=5/4 differing=1  critical-tiles
+SRCK_11d_12e               agree      cal=1     kl=1     windows cal/kl=1/1 differing=0  critical-tiles
+SRCK_13a                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+SRCK_13b_13c               count-only cal=2     kl=3     windows cal/kl=2/2 differing=1
+SRCK_13e_13f               not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+SRCK_14a_CT                not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+SRCK_14b_14c               not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+SRCK_14d_14e_14f           not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+SRCK_15a_CT                not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+SRCK_15b_15c               not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+SRCK_15b_v1                not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+SRCK_15d_15e_15f           not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+SRCK_16a                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+SRCK_16b_16c               not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+SRCK_16d_16e_16f           not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+SRCK_3_M1                  agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+SRCK_3_M2                  agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+SRCK_3_M3                  agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+SRCK_3_M4                  agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+SRCK_3_M5                  agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+SRCK_3_T4M2                agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+SRCK_4_M1                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+SRCK_4_M2                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+SRCK_4_M3                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+SRCK_4_M4                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+SRCK_4_M5                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+SRCK_4_T4M2                not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+SRCK_5_M1                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+SRCK_5_M2                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+SRCK_5_M3                  agree      cal=2     kl=2     windows cal/kl=1/1 differing=0
+SRCK_5_M4                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+SRCK_5_M5                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+SRCK_5_T4M2                not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+SRCK_6_M1                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+SRCK_6_M2                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+SRCK_6_M3                  agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+SRCK_6_M4                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+SRCK_6_M5                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+SRCK_6_T4M2                not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+SRCK_7_RDL                 agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+SRCK_8_RDL                 agree      cal=5     kl=5     windows cal/kl=3/3 differing=0  critical-tiles
+SRCK_9_RV                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+T4M2DUM_S_1                not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+T4M2DUM_S_10               count-only cal=7     kl=6     windows cal/kl=2/2 differing=1  critical-tiles
+T4M2DUM_S_11               agree      cal=8     kl=8     windows cal/kl=3/3 differing=0  critical-tiles
+T4M2DUM_S_12               count-only cal=74    kl=74    windows cal/kl=40/40 differing=4  critical-tiles
+T4M2DUM_S_13               not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+T4M2DUM_S_14               agree      cal=3     kl=3     windows cal/kl=3/3 differing=0  critical-tiles
+T4M2DUM_S_15               agree      cal=2     kl=2     windows cal/kl=1/1 differing=0  critical-tiles
+T4M2DUM_S_2                not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+T4M2DUM_S_3                not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+T4M2DUM_S_4                not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+T4M2DUM_S_5                not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+T4M2DUM_S_6                not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+T4M2DUM_S_7                agree      cal=4     kl=4     windows cal/kl=4/4 differing=0
+T4M2DUM_S_8                agree      cal=3     kl=3     windows cal/kl=2/2 differing=0
+T4M2DUM_S_9                count-only cal=11    kl=5     windows cal/kl=3/3 differing=2  critical-tiles
+T4M2DUM_W_1                agree      cal=193   kl=193   windows cal/kl=131/131 differing=0
+T4M2_A_1                   agree      cal=45    kl=45    windows cal/kl=40/40 differing=0  critical-tiles
+T4M2_A_2                   agree      cal=2     kl=2     windows cal/kl=2/2 differing=0
+T4M2_D_1_max               not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+T4M2_D_1_min               agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+T4M2_D_2                   differs    cal=12    kl=13    windows cal/kl=10/11 differing=1
+T4M2_D_3                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+T4M2_S_1                   differs    cal=11    kl=12    windows cal/kl=8/9 differing=1  critical-tiles
+T4M2_S_2                   agree      cal=2     kl=2     windows cal/kl=1/1 differing=0
+T4M2_W_1                   differs    cal=63    kl=64    windows cal/kl=48/49 differing=1  critical-tiles
+T4V2_EN_2_EN_3             count-only cal=427   kl=279   windows cal/kl=102/102 differing=49
+T4V2_EN_5_EN_6             count-only cal=259   kl=171   windows cal/kl=102/102 differing=34  critical-tiles
+T4V2_R_3                   agree      cal=29    kl=29    windows cal/kl=27/27 differing=0
+T4V2_S_1                   agree      cal=26    kl=26    windows cal/kl=23/23 differing=0  critical-tiles
+T4V2_S_2                   agree      cal=2     kl=2     windows cal/kl=2/2 differing=0  critical-tiles
+T4V2_W_1                   agree      cal=167   kl=167   windows cal/kl=102/102 differing=0
+T4V2_W_2                   count-only cal=124   kl=126   windows cal/kl=85/85 differing=2
+TG_EN_1                    agree      cal=1     kl=1     windows cal/kl=1/1 differing=0  critical-tiles
+TG_EN_2                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+TG_EN_3                    not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+TG_EX_1                    differs    cal=21    kl=16    windows cal/kl=14/12 differing=2  critical-tiles
+TG_EX_2                    differs    cal=19    kl=19    windows cal/kl=15/16 differing=2  critical-tiles
+TG_EX_3                    differs    cal=16    kl=11    windows cal/kl=12/10 differing=3  critical-tiles
+TG_O_1                     count-only cal=12    kl=11    windows cal/kl=8/8 differing=1  critical-tiles
+TG_O_2                     agree      cal=4     kl=4     windows cal/kl=4/4 differing=0  critical-tiles
+TG_S_1                     count-only cal=24    kl=22    windows cal/kl=20/20 differing=2  critical-tiles
+TG_S_2                     agree      cal=1     kl=1     windows cal/kl=1/1 differing=0  critical-tiles
+TG_S_3                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+TG_S_4                     differs    cal=20    kl=16    windows cal/kl=17/15 differing=3  critical-tiles
+TG_S_5                     count-only cal=12    kl=9     windows cal/kl=9/9 differing=2  critical-tiles
+TG_S_6                     count-only cal=60    kl=49    windows cal/kl=33/33 differing=6  critical-tiles
+TG_W_1                     agree      cal=114   kl=114   windows cal/kl=91/91 differing=0  critical-tiles
+ULLD_A_1                   agree      cal=68    kl=68    windows cal/kl=47/47 differing=0  critical-tiles
+ULLD_A_2                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+ULLD_EX_1                  count-only cal=13    kl=11    windows cal/kl=10/10 differing=1  critical-tiles
+ULLD_EX_2                  not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+ULLD_EX_3a                 count-only cal=3     kl=2     windows cal/kl=1/1 differing=1
+ULLD_EX_3b                 not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+ULLD_R_1                   agree      cal=7     kl=7     windows cal/kl=4/4 differing=0
+ULLD_R_2                   agree      cal=244   kl=244   windows cal/kl=79/79 differing=0
+ULLD_S_1                   agree      cal=20    kl=20    windows cal/kl=16/16 differing=0  critical-tiles
+ULLD_S_2                   differs    cal=1     kl=2     windows cal/kl=1/2 differing=1  critical-tiles
+ULLD_S_4                   differs    cal=4     kl=5     windows cal/kl=3/4 differing=1  critical-tiles
+ULLD_S_5                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+ULLD_S_6                   not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+ULLD_W_1                   agree      cal=58    kl=58    windows cal/kl=40/40 differing=0  critical-tiles
+V1_EN_2a_2b_2c             count-only cal=289   kl=261   windows cal/kl=93/93 differing=26
+V1_EN_5a_5b                count-only cal=319   kl=263   windows cal/kl=93/93 differing=28
+V1_R_3                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+V1_R_5                     agree      cal=13    kl=13    windows cal/kl=12/12 differing=0
+V1_S_1                     agree      cal=13    kl=13    windows cal/kl=12/12 differing=0  critical-tiles
+V1_S_2                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+V1_S_3                     agree      cal=11    kl=11    windows cal/kl=10/10 differing=0  critical-tiles
+V1_W_1                     agree      cal=134   kl=134   windows cal/kl=89/89 differing=0
+V1_W_2                     agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+V2_EN_2a_2b_2c             count-only cal=260   kl=224   windows cal/kl=85/85 differing=31
+V2_EN_5a_5b                count-only cal=309   kl=229   windows cal/kl=85/85 differing=32
+V2_R_3                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+V2_R_5                     agree      cal=21    kl=21    windows cal/kl=18/18 differing=0
+V2_S_1                     agree      cal=19    kl=19    windows cal/kl=15/15 differing=0  critical-tiles
+V2_S_2                     agree      cal=4     kl=4     windows cal/kl=2/2 differing=0  critical-tiles
+V2_S_3                     agree      cal=19    kl=19    windows cal/kl=15/15 differing=0  critical-tiles
+V2_W_1                     agree      cal=122   kl=122   windows cal/kl=81/81 differing=0
+V2_W_2                     agree      cal=1     kl=1     windows cal/kl=1/1 differing=0
+V3_EN_2a_2b_2c             count-only cal=255   kl=224   windows cal/kl=88/88 differing=30
+V3_EN_5a_5b                count-only cal=313   kl=225   windows cal/kl=88/88 differing=30
+V3_R_3                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+V3_R_5                     agree      cal=17    kl=17    windows cal/kl=17/17 differing=0
+V3_S_1                     agree      cal=16    kl=16    windows cal/kl=11/11 differing=0  critical-tiles
+V3_S_2                     agree      cal=1     kl=1     windows cal/kl=1/1 differing=0  critical-tiles
+V3_S_3                     count-only cal=10    kl=11    windows cal/kl=10/10 differing=1  critical-tiles
+V3_W_1                     agree      cal=116   kl=116   windows cal/kl=83/83 differing=0
+V3_W_2                     agree      cal=2     kl=2     windows cal/kl=2/2 differing=0
+V4_EN_2a_2b_2c             count-only cal=267   kl=233   windows cal/kl=92/92 differing=32
+V4_EN_5a_5b                count-only cal=315   kl=235   windows cal/kl=91/91 differing=32
+V4_R_3                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+V4_R_5                     agree      cal=17    kl=17    windows cal/kl=16/16 differing=0
+V4_S_1                     differs    cal=18    kl=17    windows cal/kl=15/14 differing=1  critical-tiles
+V4_S_2                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0  critical-tiles
+V4_S_3                     differs    cal=16    kl=16    windows cal/kl=13/11 differing=3  critical-tiles
+V4_W_1                     agree      cal=124   kl=124   windows cal/kl=84/84 differing=0
+V4_W_2                     not fired  cal=0     kl=0     windows cal/kl=0/0 differing=0
+skew_edge_check            differs    cal=0     kl=2     windows cal/kl=0/2 differing=2

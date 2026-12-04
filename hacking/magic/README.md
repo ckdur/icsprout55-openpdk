@@ -22,17 +22,19 @@ Nothing in them is typed in by hand:
 
 Device layers are Magic types on the `active` plane, derived from ACT / POLY / CT and the
 implant, oxide and Vt markers exactly as the Calibre deck derives its seeds (IO option
-`TGOX_33`: 3.3 V devices are TGOX):
+`TGOX_25`, since 2026-12-04: the TGOX devices without OD carry the 2.5 V names of the PDK models
+and of the v2 libraries; the deck default `TGOX_33` calls the same gates `nm3p3_lp` ..., only
+the deprecated former IO used that, and the netgen setup still knows both names):
 
 | Magic type | model | Magic type | model |
 |---|---|---|---|
 | nfet / pfet | nm1p2_svt_lp / pm1p2_svt_lp | ndiode / pdiode | dio_1p2_np_pw_lp / dio_1p2_pp_nw_lp |
 | nfetlvt / pfetlvt (NVT1/PVT1) | nm1p2_lvt_lp / pm1p2_lvt_lp | ndiodelvt / pdiodelvt | dio_1p2_*_lvt_lp |
 | nfethvt / pfethvt (NVT3/PVT3) | nm1p2_hvt_lp / pm1p2_hvt_lp | ndiodehvt / pdiodehvt | dio_1p2_*_hvt_lp |
-| nfetnat (PSUB) | nnat1p2_lp | mvndiode / mvpdiode | dio_3p3_np_pw_lp / dio_3p3_pp_nw_lp |
-| mvnfet / mvpfet (TGOX) | nm3p3_lp / pm3p3_lp | rnpo, rppo, rnposab, rpposab, rhrpo | re_{n,p}po[_sab]_2t, re_hrpo_2t |
-| mvnfetnat | nnat3p3_lp | mvnfetod / mvpfetod (TGOX + OD) | nmod3p3_lp / pmod3p3_lp |
-| | | mvnfetodnat | nnatod3p3_lp |
+| nfetnat (PSUB) | nnat1p2_lp | mvndiode / mvpdiode | dio_2p5_np_pw_lp / dio_2p5_pp_nw_lp |
+| mvnfet / mvpfet (TGOX) | nm2p5_lp / pm2p5_lp | rnpo, rppo, rnposab, rpposab, rhrpo | re_{n,p}po[_sab]_2t, re_hrpo_2t |
+| mvnfetnat | nnat2p5_lp | mvnfetod / mvpfetod (TGOX + OD) | nmod3p3_lp / pmod3p3_lp |
+| rm1 .. rm5, rm6 (METnres) | re_m1_2t .. re_m5_2t, re_tm2_2t | mvnfetodnat | nnatod3p3_lp |
 
 The OD types are the IO devices of the generated IO library `ics55io` (KLayout deck option
 `IO=1825` / `TGOX_25`); the plain TGOX types exclude OD, so both options extract with one tech
@@ -45,15 +47,19 @@ literally as a type on a plane of its own (`nimp`, `pimp`, `nvt1`, `tgox`, `sab`
 GDS output reproduces it and DRC rules can refer to it. Contacts and vias are read as the exact
 cuts.
 
-Not covered (WP7): BJTs, varactors, MOM / MIM capacitors, well / diffusion / metal resistors,
-SRAM and 2.5 V DGOX devices, LDMOS, ESD-specific devices.
+Not covered (WP7): BJTs, varactors, MOM / MIM capacitors, well / diffusion resistors (`rnwell`
+is connected to the well; the diffusion resistors need their own active types), the 3-terminal
+resistors (RESCKTLVS), SRAM and DGOX devices, LDMOS, ESD-specific devices.
+
+Device generators (`ics55.tcl`, parameters and pin order in [devices.md](devices.md)) draw the
+covered devices; `testing/devices_test.py` checks them.
 
 Approximations:
 - Calibre's resistor poly is `POLYres NOT INTERACT SAB` (silicided) or `POLYres AND SAB`.
   Magic's GDS input has no INTERACT, so POLYres within 5 um of SAB counts as touching it
   (`SAB_HALO` in the generator).
-- DGOX (2.5 V oxide) has no devices in the vendor deck with `IO = TGOX_33`; gates there are
-  extracted as core devices.
+- DGOX (1.8 V oxide) has no devices in the vendor deck; gates there are extracted as core
+  devices.
 
 ### GDS layers above 255
 
@@ -70,7 +76,9 @@ calls it); without the conversion those layers are simply not seen. What depends
 - `WELTXT` / `SUBTXT` carry the VNW / VPW pin labels of the 9-track cells.
 - `PSUB` marks native devices, `HRPBLK` the high resistance poly, `NODRC` the DRC exemptions.
 
-Magic never writes these layers. LibreLane's Magic.DRC / StreamOut read the unconverted GDS (or
+Magic writes only `PSUB` and `HRPBLK` (drawn by the device generators) in the same Magic
+numbering; `magic_gds.py --to-vendor <in.gds> <out.gds>` moves every datatype >= 100 back (no
+PDK layer has one). The others are never written. LibreLane's Magic.DRC / StreamOut read the unconverted GDS (or
 the LEF abstracts) and do not depend on them. A GDS extraction does (well labels, and Magic
 reports the unknown layers as errors, which `MAGIC_CAPTURE_ERRORS` makes fatal): the plugin step
 `ICS55.SpiceExtraction` converts the GDS first (see Netgen).

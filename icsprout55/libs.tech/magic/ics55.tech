@@ -12,7 +12,9 @@
 # 357/12 as 101/112. Vendor GDS has to be converted with hacking/magic/magic_gds.py
 # for Magic to see them (SUBCKTLVS substrate cuts, NODRC, PSUB native devices, HRPBLK,
 # CHIPBLK boundary, WELTXT / SUBTXT well labels); in an unconverted GDS they are
-# ignored. They are never written (GDS output from Magic does not contain them).
+# ignored. PSUB and HRPBLK (drawn by the device generators of ics55.tcl) are written
+# in the same numbering, `magic_gds.py --to-vendor` converts such a GDS back; the
+# others are never written.
 #   CAP CHIPBLK DEUPAD DMYBLK EFUSEALL FUSEALL FUSEDRC FUTR GRBLK HRPBLK INDALL INDDMY
 #   INDVIA LATCHUP LDMOSSTI LOGO METBLK MOMCAP MOMLVS1 MOMLVS2 MOMLVS3 MOMLVS4 MOMLVS5
 #   MOMLVS6 MOMTER MOSCKTLVS MOSMF NODRC NOEBBLK NOLVS NOSHRINK NPR OPCBLKALL POEFUSEBLK
@@ -618,11 +620,17 @@ style gdsii
  layer HRP hrp
   calma 54 1
 
+ layer HRPBLK hrpblk
+ calma 129 112
+
  layer ESD esd
   calma 55 1
 
  layer NPD npd
   calma 43 1
+
+ layer PSUB psubmk
+ calma 5 112
 
  layer DIODE diodemk
   calma 191 12
@@ -3849,7 +3857,7 @@ style import
   and-not PSUB
   and-not PVT1
 
- # dio_3p3_np_pw_lp (Calibre ndioio2_diode)
+ # dio_2p5_np_pw_lp (Calibre ndioio2_diode)
  layer mvndiode ACT
   and NP
   and TGOX
@@ -3858,7 +3866,7 @@ style import
   and-not NW
   and-not PSUB
 
- # dio_3p3_pp_nw_lp (Calibre pdioio2_diode)
+ # dio_2p5_pp_nw_lp (Calibre pdioio2_diode)
  layer mvpdiode ACT
   and PP
   and NW
@@ -3944,7 +3952,7 @@ style import
   and-not TGOX
   and-not PVT1
 
- # nm3p3_lp (Calibre nio2_gate)
+ # nm2p5_lp (Calibre nio2_gate)
  layer mvnfet ACT
   and POLY
   and NP
@@ -3955,7 +3963,7 @@ style import
   and-not PSUB
   and-not OD
 
- # nnat3p3_lp (Calibre nio2_nt_gate)
+ # nnat2p5_lp (Calibre nio2_nt_gate)
  layer mvnfetnat ACT
   and POLY
   and NP
@@ -3966,7 +3974,7 @@ style import
   and-not NW
   and-not OD
 
- # pm3p3_lp (Calibre pio2_gate)
+ # pm2p5_lp (Calibre pio2_gate)
  layer mvpfet ACT
   and POLY
   and PP
@@ -4423,6 +4431,28 @@ style import
 end
 
 mzrouter
+ style irouter
+ layer m1 32 64 256 1
+ layer m2 64 32 256 1
+ layer m3 32 64 256 1
+ layer m4 64 32 256 1
+ layer m5 32 64 256 1
+ contact via1 m1 m2 1024
+ contact via2 m2 m3 1024
+ contact via3 m3 m4 1024
+ contact via4 m4 m5 1024
+ notactive poly pc
+ style garouter
+ layer m1 32 64 256 1
+ layer m2 64 32 256 1
+ layer m3 32 64 256 1
+ layer m4 64 32 256 1
+ layer m5 32 64 256 1
+ contact via1 m1 m2 1024
+ contact via2 m2 m3 1024
+ contact via3 m3 m4 1024
+ contact via4 m4 m5 1024
+ notactive poly pc
 end
 
 drc
@@ -5321,9 +5351,9 @@ extract
  device msubcircuit pm1p2_svt_lp pfet pdiff,pdc pdiff,pdc allnwell error l=l w=w
  device msubcircuit pm1p2_lvt_lp pfetlvt pdiff,pdc pdiff,pdc allnwell error l=l w=w
  device msubcircuit pm1p2_hvt_lp pfethvt pdiff,pdc pdiff,pdc allnwell error l=l w=w
- device msubcircuit nm3p3_lp mvnfet mvndiff,mvndc mvndiff,mvndc allpsub error l=l w=w
- device msubcircuit nnat3p3_lp mvnfetnat mvndiff,mvndc mvndiff,mvndc allpsub error l=l w=w
- device msubcircuit pm3p3_lp mvpfet mvpdiff,mvpdc mvpdiff,mvpdc allnwell error l=l w=w
+ device msubcircuit nm2p5_lp mvnfet mvndiff,mvndc mvndiff,mvndc allpsub error l=l w=w
+ device msubcircuit nnat2p5_lp mvnfetnat mvndiff,mvndc mvndiff,mvndc allpsub error l=l w=w
+ device msubcircuit pm2p5_lp mvpfet mvpdiff,mvpdc mvpdiff,mvpdc allnwell error l=l w=w
  device msubcircuit nmod3p3_lp mvnfetod mvndiff,mvndc mvndiff,mvndc allpsub error l=l w=w
  device msubcircuit nnatod3p3_lp mvnfetodnat mvndiff,mvndc mvndiff,mvndc allpsub error l=l w=w
  device msubcircuit pmod3p3_lp mvpfetod mvpdiff,mvpdc mvpdiff,mvpdc allnwell error l=l w=w
@@ -5333,22 +5363,56 @@ extract
  device pdiode dio_1p2_pp_nw_lp *pdiode allnwell error a=area p=pj
  device pdiode dio_1p2_pp_nw_lvt_lp *pdiodelvt allnwell error a=area p=pj
  device pdiode dio_1p2_pp_nw_hvt_lp *pdiodehvt allnwell error a=area p=pj
- device ndiode dio_3p3_np_pw_lp *mvndiode allpsub error a=area p=pj
- device pdiode dio_3p3_pp_nw_lp *mvpdiode allnwell error a=area p=pj
+ device ndiode dio_2p5_np_pw_lp *mvndiode allpsub error a=area p=pj
+ device pdiode dio_2p5_pp_nw_lp *mvpdiode allnwell error a=area p=pj
  device rsubcircuit re_npo_2t rnpo *poly l=l w=w
  device rsubcircuit re_ppo_2t rppo *poly l=l w=w
  device rsubcircuit re_npo_sab_2t rnposab *poly l=l w=w
  device rsubcircuit re_ppo_sab_2t rpposab *poly l=l w=w
  device rsubcircuit re_hrpo_2t rhrpo *poly l=l w=w
+ device rsubcircuit re_m1_2t rm1 *m1 l=l w=w
+ device rsubcircuit re_m2_2t rm2 *m2 l=l w=w
+ device rsubcircuit re_m3_2t rm3 *m3 l=l w=w
+ device rsubcircuit re_m4_2t rm4 *m4 l=l w=w
+ device rsubcircuit re_m5_2t rm5 *m5 l=l w=w
+ device rsubcircuit re_tm2_2t rm6 *m6 l=l w=w
 end
 
 wiring
+ scalefactor 10
+
+ contact pc 90 poly 10 40 m1 0 40
+ contact ndc 90 ndiff 15 30 m1 0 40
+ contact pdc 90 pdiff 15 30 m1 0 40
+ contact mvndc 90 mvndiff 15 30 m1 0 40
+ contact mvpdc 90 mvpdiff 15 30 m1 0 40
+ contact nsc 90 nsd 15 30 m1 0 40
+ contact psc 90 psd 15 30 m1 0 40
+ contact mvnsc 90 mvnsd 15 30 m1 0 40
+ contact mvpsc 90 mvpsd 15 30 m1 0 40
+ contact ndic 90 ndiode 15 30 m1 0 40
+ contact ndiclvt 90 ndiodelvt 15 30 m1 0 40
+ contact ndichvt 90 ndiodehvt 15 30 m1 0 40
+ contact pdic 90 pdiode 15 30 m1 0 40
+ contact pdiclvt 90 pdiodelvt 15 30 m1 0 40
+ contact pdichvt 90 pdiodehvt 15 30 m1 0 40
+ contact mvndic 90 mvndiode 15 30 m1 0 40
+ contact mvpdic 90 mvpdiode 15 30 m1 0 40
+ contact via1 90 m1 0 40 m2 5 20
+ contact via2 90 m2 0 40 m3 5 20
+ contact via3 90 m3 0 40 m4 5 20
+ contact via4 90 m4 0 40 m5 5 20
+ contact via5 360 m5 10 50 m6 20 20
+ contact via6 3000 m6 1500 m7 1500
 end
 
 router
 end
 
 plowing
+ fixed nfet,nfetlvt,nfethvt,nfetnat,pfet,pfetlvt,pfethvt,mvnfet,mvnfetnat,mvpfet,mvnfetod,mvnfetodnat,mvpfetod,allcont,via1,via2,via3,via4,via5,via6,glass
+ covered nfet,nfetlvt,nfethvt,nfetnat,pfet,pfetlvt,pfethvt,mvnfet,mvnfetnat,mvpfet,mvnfetod,mvnfetodnat,mvpfetod
+ drag nfet,nfetlvt,nfethvt,nfetnat,pfet,pfetlvt,pfethvt,mvnfet,mvnfetnat,mvpfet,mvnfetod,mvnfetodnat,mvpfetod
 end
 
 plot

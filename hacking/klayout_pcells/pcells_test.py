@@ -1,0 +1,348 @@
+#!/usr/bin/env python3
+"""Regression of the KLayout PCell library (libs.tech/klayout/python/ics55_pycell_lib).
+
+Every case is instantiated through the registered library "ICS55" (pya PCell, technology
+ics55, pin labels on) and flattened into a top cell <case>, then
+  - XOR against the Magic generator (libs.tech/magic/ics55.tcl) for the same parameters,
+    drawn by hacking/magic/testing/devices_test.py into DIR/magic (every GDS layer and the
+    port labels; devices without a Magic generator: n/a);
+  - all cases placed in one cell ALL, checked with the full KLayout DRC deck (ics55.drc,
+    IO=1825, flat, no density rules); markers are attributed to the cases;
+  - KLayout LVS (ics55.lvs, IO=TGOX_25) of each case against the CDL written by the library
+    (ics55_pycell_lib.netlist), so the netlist the PCell emits is checked too.
+--calibre (host with Calibre, after a container run into the same DIR) adds Calibre DRC of
+ALL and Calibre LVS of each case (hacking/io_gen/calibre_drc.py / calibre_lvs.sh).
+
+Usage (asic-all container, repo root):
+  python3 hacking/klayout_pcells/pcells_test.py --out DIR [--sweep N] [--seed S] [--cases RE]
+          [--no-magic] [--no-klayout]
+  . 616cad; python3 hacking/klayout_pcells/pcells_test.py --out DIR --calibre [--calibre-all]
+(Calibre LVS runs on the fixed cases only, the sweep cases with --calibre-all.)
+KLayout LVS 'topo' (MOM): devices and nets match, the capacitor value is not compared by the
+KLayout deck (MOM_PRO_2T not translated); Calibre compares LF / NF / BM / TM.
+Output: DIR/results.json and a table; exit 1 if a case fails a check.
+"""
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.abspath(os.path.join(HERE, '..', '..'))
+TECH = os.path.join(REPO, 'icsprout55', 'libs.tech')
+DRC = os.path.join(TECH, 'klayout', 'tech', 'ics55.drc')
+LVS = os.path.join(TECH, 'klayout', 'tech', 'ics55.lvs')
+sys.path.insert(0, os.path.join(TECH, 'klayout', 'python'))
+sys.path.insert(0, os.path.join(REPO, 'hacking', 'magic', 'testing'))
+
+import devices_test as DT  # noqa: E402  (Magic case list, sweep, Calibre helpers)
+
+# KLayout DRC findings Calibre does not report (deck translation, see devices_test.py)
+KNOWN_KLAYOUT = dict(DT.KNOWN_KLAYOUT)
+# recommended rule NW1_R_1 (N-well without a tap): P+ diffusion resistors drawn without their
+# N+ ring (guard 0) leave the well to the user
+KNOWN_PARAM = {('re_pdif_2t', 'guard', 0): {'NW1_R_1'}, ('re_pdif_sab_2t', 'guard', 0): {'NW1_R_1'}}
+
+
+def known_param(dev, p):
+    k = set()
+    for (d, key, v), rules in KNOWN_PARAM.items():
+        if d == dev and int(p.get(key, 0)) == v:
+            k |= rules
+    return k
+
+
+def known(dev, p):
+    return set(KNOWN_KLAYOUT.get(dev, set())) | known_param(dev, p)
+
+
+def topology_match(lvsdb):
+    """KLayout LVS of a capacitor without its value: the deck sets the MOM C to the seed area
+    and its CDL reader ignores lf / nf, so compare devices and nets only"""
+    import klayout.db as db
+    l = db.LayoutVsSchematic()
+    l.read(lvsdb)
+    a, b = l.netlist(), l.reference
+    for nl in (a, b):
+        nl.case_sensitive = False
+        for c in nl.each_device_class():
+            if isinstance(c, db.DeviceClassCapacitor):
+                e = None
+                for q in ('C', 'A', 'P'):
+                    x = db.EqualDeviceParameters.ignore(c.parameter_id(q))
+                    e = x if e is None else e + x
+                c.equal_parameters = e
+    return db.NetlistComparer().compare(a, b)
+
+
+def run(cmd, log, cwd=None):
+    with open(log, 'w') as lf:
+        return subprocess.run(cmd, stdout=lf, stderr=subprocess.STDOUT, cwd=cwd).returncode
+
+
+def all_cases(a):
+    import ics55_pycell_lib.extra as E
+    cs = DT.cases() + DT.sweep(a.sweep, a.seed)
+    cs += E.test_cases() + E.test_sweep(a.sweep, a.seed)
+    return [c for c in cs if not a.cases or re.search(a.cases, c[0])]
+
+
+def draw(out, cs):
+    """instantiate every case through the library; returns {case: bbox nm} of ALL"""
+    import klayout.db as db
+    import ics55_pycell_lib as I
+    I.register()
+    bbs = {}
+    full = db.Layout()
+    full.dbu = 0.001
+    full.technology_name = I.TECHNOLOGY
+    alltop = full.create_cell('ALL')
+    x = y = rowh = 0
+    for name, dev, p in cs:
+        ly = db.Layout()
+        ly.dbu = 0.001
+        ly.technology_name = I.TECHNOLOGY
+        top = ly.create_cell(name)
+        pc = ly.create_cell(dev, I.LIBNAME, dict(p, doports=1))
+        if pc is None:
+            raise SystemExit('%s: PCell %s not found in library %s' % (name, dev, I.LIBNAME))
+        top.insert(db.CellInstArray(pc.cell_index(), db.Trans()))
+        top.flatten(True)
+        ly.write(os.path.join(out, name + '.gds'))
+        # the same flat cell into ALL
+        c = full.create_cell(name)
+        c.copy_tree(top)
+        b = c.bbox()
+        t = db.Trans(x * 1000 - b.left, y * 1000 - b.bottom)
+        alltop.insert(db.CellInstArray(c.cell_index(), t))
+        bb = b.transformed(t)
+        bbs[name] = [bb.left, bb.bottom, bb.right, bb.top]
+        w, h = b.width() / 1000.0, b.height() / 1000.0
+        x += w + 10
+        rowh = max(rowh, h)
+        if x > 300:
+            x, y, rowh = 0, y + rowh + 10, 0
+    full.write(os.path.join(out, 'ALL.gds'))
+    with open(os.path.join(out, 'bboxes.txt'), 'w') as f:
+        for n, b in bbs.items():
+            f.write('%s %d %d %d %d\n' % (n, *b))
+    return bbs
+
+
+def xor(out, name):
+    """'identical' or a list of differences against the Magic GDS; None if no reference"""
+    import klayout.db as db
+    ref = os.path.join(out, 'magic', name + '.gds')
+    if not os.path.exists(ref):
+        return None
+    a, b = db.Layout(), db.Layout()
+    a.read(os.path.join(out, name + '.gds'))
+    b.read(ref)
+    ta, tb = a.top_cell(), b.top_cell()
+    infos = set()
+    for ly in (a, b):
+        for li in ly.layer_indexes():
+            infos.add((ly.get_info(li).layer, ly.get_info(li).datatype))
+    diff = []
+    for L, d in sorted(infos):
+        ra = db.Region(ta.begin_shapes_rec(a.layer(L, d)))
+        rb = db.Region(tb.begin_shapes_rec(b.layer(L, d)))
+        x = ra ^ rb
+        if not x.is_empty():
+            diff.append('%d/%d:%d' % (L, d, x.area()))
+
+    def texts(ly, t):
+        return sorted((s.text.string, ly.get_info(li).layer, ly.get_info(li).datatype, s.text.x, s.text.y)
+                      for li in ly.layer_indexes() for s in t.shapes(li).each() if s.is_text())
+    la, lb = texts(a, ta), texts(b, tb)
+    if la != lb:
+        diff.append('labels %s != %s' % (la, lb))
+    return diff or 'identical'
+
+
+def write_cdl(out, name, dev, p):
+    import ics55_pycell_lib as I
+    from ics55_pycell_lib import netlist as N
+    from ics55_pycell_lib.pcells import all_devices
+    kind, dflt, check, _ = all_devices()[dev]
+    q = check(dev, dict(dflt(dev), **dict(p, doports=1)))
+    line = N.instance(dev, q, '0', None, 'cdl')
+    if line is None:
+        return None
+    ports = N.pins(dev, q)
+    with open(os.path.join(out, name + '.cdl'), 'w') as f:
+        if line.startswith('X'):  # device of the LVS decks, empty stub for the CDL readers
+            sub = line.split()[3]
+            f.write('.SUBCKT %s %s\n.ENDS\n' % (sub, 'PLUS MINUS' if sub.startswith('mom') else 'POS NEG'))
+        f.write(N.subckt(dev, q, name, 'cdl'))
+    return line
+
+
+def attribute(markers, bbs, res, key):
+    for name in res:
+        res[name][key] = {}
+    other = {}
+    for rule, cx, cy in markers:
+        for name, (bx1, by1, bx2, by2) in bbs.items():
+            if name in res and bx1 - 500 <= cx <= bx2 + 500 and by1 - 500 <= cy <= by2 + 500:
+                d = res[name][key]
+                d[rule] = d.get(rule, 0) + 1
+                break
+        else:
+            other[rule] = other.get(rule, 0) + 1
+    return other
+
+
+def calibre(out, lvs_all=False):
+    res = json.load(open(os.path.join(out, 'results.json')))
+    io = os.path.join(REPO, 'hacking', 'io_gen')
+    sys.path.insert(0, os.path.join(REPO, 'hacking', 'svrf2klayout'))
+    import calibre_run as C
+    bbs = {}
+    for line in open(os.path.join(out, 'bboxes.txt')):
+        n, x1, y1, x2, y2 = line.split()
+        bbs[n] = [int(x1), int(y1), int(x2), int(y2)]
+    run([sys.executable, os.path.join(io, 'calibre_drc.py'), os.path.join(out, 'ALL.gds'), 'ALL',
+         os.path.join(out, 'caldrc')], os.path.join(out, 'caldrc.log'))
+    _, cal = C.parse_ascii_db(os.path.join(out, 'caldrc', 'cal', 'out.db'))
+    markers = []
+    for rule, geos in cal.items():
+        if re.search(r'_D_\d|_DEN', rule):  # density: no fill around single devices
+            continue
+        for g in geos:
+            xs = [p[0] for p in g[1]] if g[0] == 'p' else [e[0] for e in g[1]]
+            ys = [p[1] for p in g[1]] if g[0] == 'p' else [e[1] for e in g[1]]
+            markers.append((rule, sum(xs) / len(xs), sum(ys) / len(ys)))
+    other = attribute(markers, bbs, res, 'calibre_drc')
+    for name, r in res.items():
+        if r.get('klayout_lvs') in (None, 'n/a') or (not lvs_all and re.search(r'_s\d+$', name)):
+            r['calibre_lvs'] = 'n/a'
+            continue
+        d = os.path.join(out, 'callvs', name)
+        run(['bash', os.path.join(io, 'calibre_lvs.sh'), os.path.join(out, name + '.gds'), name,
+             os.path.join(out, name + '.cdl'), d], os.path.join(out, name + '.cal_lvs.log'))
+        rep = os.path.join(d, 'lvs.rep')
+        txt = open(rep, errors='replace').read() if os.path.exists(rep) else ''
+        m = re.search(r'OVERALL COMPARISON RESULTS(.{0,600})', txt, re.S)
+        r['calibre_lvs'] = 'match' if m and ' CORRECT ' in m.group(1) else 'FAIL'
+        subprocess.run(['rm', '-rf', os.path.join(d, 'svdb')])
+    json.dump(res, open(os.path.join(out, 'results.json'), 'w'), indent=1)
+    bad = 0
+    print('%-32s %-7s %s' % ('case', 'cal_lvs', 'calibre_drc'))
+    for name, r in res.items():
+        kn = known_param(r['dev'], r['params'])
+        cd = {k: v for k, v in r['calibre_drc'].items() if k not in kn}
+        r['calibre_drc_known'] = {k: v for k, v in r['calibre_drc'].items() if k in kn}
+        fail = bool(cd) or r['calibre_lvs'] == 'FAIL'
+        bad += fail
+        print('%-32s %-7s %s' % (name, r['calibre_lvs'], (','.join('%s:%d' % x for x in cd.items()) or '0') +
+                                 ''.join(' (known %s:%d)' % x for x in r['calibre_drc_known'].items())))
+    json.dump(res, open(os.path.join(out, 'results.json'), 'w'), indent=1)
+    if other:
+        print('Calibre markers outside the cases: %s' % other)
+    print('%d of %d cases with Calibre findings' % (bad, len(res)))
+    sys.exit(1 if bad else 0)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--out', required=True)
+    ap.add_argument('--cases')
+    ap.add_argument('--sweep', type=int, default=0, help='add N random cases per device')
+    ap.add_argument('--seed', type=int, default=1)
+    ap.add_argument('--no-magic', action='store_true', help='skip the Magic reference (no XOR)')
+    ap.add_argument('--no-klayout', action='store_true', help='skip KLayout DRC / LVS')
+    ap.add_argument('--calibre', action='store_true')
+    ap.add_argument('--calibre-all', action='store_true', help='Calibre LVS of the sweep cases too')
+    a = ap.parse_args()
+    out = os.path.abspath(a.out)
+    if a.calibre:
+        return calibre(out, a.calibre_all)
+    os.makedirs(out, exist_ok=True)
+    cs = all_cases(a)
+
+    # 1. Magic reference drawings (only devices the Magic generators have)
+    if not a.no_magic:
+        cmd = [sys.executable, os.path.join(REPO, 'hacking', 'magic', 'testing', 'devices_test.py'),
+               '--out', os.path.join(out, 'magic'), '--no-klayout', '--no-magic-drc',
+               '--sweep', str(a.sweep), '--seed', str(a.seed)]
+        if a.cases:
+            cmd += ['--cases', a.cases]
+        run(cmd, os.path.join(out, 'magic.log'))
+
+    # 2. PCells through the library
+    bbs = draw(out, cs)
+    res = {name: {'dev': dev, 'params': p} for name, dev, p in cs}
+    for name, dev, p in cs:
+        res[name]['xor_magic'] = xor(out, name)
+        res[name]['cdl'] = write_cdl(out, name, dev, p)
+
+    if not a.no_klayout:
+        # 3. KLayout DRC of ALL
+        rep = os.path.join(out, 'kl_drc.lyrdb')
+        run(['klayout', '-b', '-r', DRC, '-rd', 'input=' + os.path.join(out, 'ALL.gds'), '-rd',
+             'report=' + rep, '-rd', 'topcell=ALL', '-rd', 'flat=1', '-rd', 'IO=1825',
+             '-rd', 'densityRules=False'], os.path.join(out, 'kl_drc.log'))
+        import klayout.db  # noqa: F401
+        import klayout.rdb as rdb
+        db = rdb.ReportDatabase('')
+        db.load(rep)
+        markers = []
+        for item in db.each_item():
+            cat = db.category_by_id(item.category_id()).name()
+            for v in item.each_value():
+                bb = None
+                for kind in ('polygon', 'edge_pair', 'edge', 'box'):
+                    if getattr(v, 'is_' + kind)():
+                        bb = getattr(v, kind)().bbox()
+                        break
+                if bb is not None:
+                    markers.append((cat, bb.center().x * 1000, bb.center().y * 1000))
+                break
+        other = attribute(markers, bbs, res, 'klayout_drc')
+        if other:
+            print('KLayout markers outside the cases: %s' % other)
+        # 4. KLayout LVS per case
+        for name, dev, p in cs:
+            if res[name]['cdl'] is None:
+                res[name]['klayout_lvs'] = 'n/a'
+                continue
+            lvsdb = os.path.join(out, name + '.lvsdb')
+            log = os.path.join(out, name + '.kl_lvs.log')
+            run(['klayout', '-b', '-r', LVS, '-rd', 'input=' + os.path.join(out, name + '.gds'), '-rd',
+                 'schematic=' + os.path.join(out, name + '.cdl'), '-rd', 'topcell=' + name, '-rd',
+                 'report=' + lvsdb, '-rd', 'IO=TGOX_25'], log)
+            txt = open(log).read()
+            ok = re.search(r'(?i)netlists match|LVS[^\n]*(passed|clean|match)', txt) and \
+                not re.search(r"(?i)don't match|do not match|mismatch", txt)
+            res[name]['klayout_lvs'] = 'match' if ok else 'FAIL'
+            if not ok and dev.startswith('mom') and os.path.exists(lvsdb) and topology_match(lvsdb):
+                res[name]['klayout_lvs'] = 'topo'  # devices / nets match, value not compared
+
+    json.dump(res, open(os.path.join(out, 'results.json'), 'w'), indent=1)
+    bad = 0
+    print('%-32s %-9s %-6s %s' % ('case', 'xor', 'kl_lvs', 'klayout_drc'))
+    for name, r in res.items():
+        kd = r.get('klayout_drc', {})
+        known = globals()['known'](r['dev'], r['params'])
+        r['klayout_drc_known'] = {k: v for k, v in kd.items() if k in known}
+        kd = {k: v for k, v in kd.items() if k not in known}
+        x = r['xor_magic']
+        xs = 'n/a' if x is None else ('same' if x == 'identical' else 'DIFF')
+        fail = xs == 'DIFF' or r.get('klayout_lvs') == 'FAIL' or kd
+        bad += bool(fail)
+        print('%-32s %-9s %-6s %s' % (name, xs, r.get('klayout_lvs', '-'),
+                                      (','.join('%s:%d' % y for y in kd.items()) or '0') +
+                                      ''.join(' (known %s:%d)' % y for y in r['klayout_drc_known'].items())))
+        if xs == 'DIFF':
+            print('    %s' % '; '.join(x)[:400])
+    json.dump(res, open(os.path.join(out, 'results.json'), 'w'), indent=1)
+    print('%d of %d cases with findings' % (bad, len(res)))
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == '__main__':
+    main()
