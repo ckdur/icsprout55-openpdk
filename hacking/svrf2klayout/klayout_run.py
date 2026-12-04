@@ -15,9 +15,11 @@ def klayout_cmd(args, cwd):
     uid = os.getuid()
     home = os.path.expanduser('~')
     vols = ['-v', '%s:%s' % (home, home), '-v', '/etc/passwd:/etc/passwd:ro']
-    if os.path.isdir('/tmp/claude-1000'):
-        vols += ['-v', '/tmp/claude-1000:/tmp/claude-1000']
-    return ['docker', 'run', '--rm', '-u', str(uid)] + vols + ['-w', cwd, IMAGE, 'klayout'] + args
+    for d in ('/tmp/claude-1000', '/opt/ext'):
+        if os.path.isdir(d):
+            vols += ['-v', '%s:%s' % (d, d)]
+    mem = ['--memory', os.environ.get('KLAYOUT_MEMORY', '40g')]
+    return ['docker', 'run', '--rm', '-u', str(uid)] + mem + vols + ['-w', cwd, IMAGE, 'klayout'] + args
 
 
 def run_klayout(script, rd=None, cwd=None, timeout=7200):

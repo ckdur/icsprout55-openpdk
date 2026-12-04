@@ -18,8 +18,10 @@ Usage (asic-all container, repo root):
           [--no-magic] [--no-klayout]
   . 616cad; python3 hacking/klayout_pcells/pcells_test.py --out DIR --calibre [--calibre-all]
 (Calibre LVS runs on the fixed cases only, the sweep cases with --calibre-all.)
-KLayout LVS 'topo' (MOM): devices and nets match, the capacitor value is not compared by the
-KLayout deck (MOM_PRO_2T not translated); Calibre compares LF / NF / BM / TM.
+--negative adds negative / tolerance tests: the CDL of the first fixed case of each device with
+one value changed (MOS W / L, diode AREA / PJ, resistor W / L, MOM lf / nf / bm / tm / mr, pins
+swapped), each run through KLayout LVS (and Calibre LVS with --calibre); a 5 % change must fail, a
+0.05 % change is within the 0.1 % TRACE PROPERTY tolerance and must match, 0.2 % must fail.
 Output: DIR/results.json and a table; exit 1 if a case fails a check.
 """
 
@@ -59,23 +61,74 @@ def known(dev, p):
     return set(KNOWN_KLAYOUT.get(dev, set())) | known_param(dev, p)
 
 
-def topology_match(lvsdb):
-    """KLayout LVS of a capacitor without its value: the deck sets the MOM C to the seed area
-    and its CDL reader ignores lf / nf, so compare devices and nets only"""
-    import klayout.db as db
-    l = db.LayoutVsSchematic()
-    l.read(lvsdb)
-    a, b = l.netlist(), l.reference
-    for nl in (a, b):
-        nl.case_sensitive = False
-        for c in nl.each_device_class():
-            if isinstance(c, db.DeviceClassCapacitor):
-                e = None
-                for q in ('C', 'A', 'P'):
-                    x = db.EqualDeviceParameters.ignore(c.parameter_id(q))
-                    e = x if e is None else e + x
-                c.equal_parameters = e
-    return db.NetlistComparer().compare(a, b)
+NUM = r'([0-9.]+(?:[eE][-+]?[0-9]+)?)([a-zA-Z]*)'
+
+
+def _scale(line, key, f):
+    """multiply the value of parameter key (keeps the unit suffix)"""
+    def rep(m):
+        return '%s=%.6g%s' % (m.group(1), float(m.group(2)) * f, m.group(3))
+    return re.sub(r'(?i)\b(%s)=%s' % (key, NUM), rep, line)
+
+
+def _set(line, key, v):
+    if re.search(r'(?i)\b%s=' % key, line):
+        return re.sub(r'(?i)\b(%s)=\S+' % key, lambda m: '%s=%s' % (m.group(1), v), line)
+    return line + ' %s=%s' % (key, v)
+
+
+def _swap(line):
+    t = line.split()
+    t[1], t[2] = t[2], t[1]
+    return ' '.join(t)
+
+
+def negative_variants(dev, line, p):
+    """[(suffix, new instance line, expected 'match' / 'FAIL')] for one device"""
+    from ics55_pycell_lib.tech import MOSDEV, DIODEV
+    v = []
+    if dev in MOSDEV:
+        v += [('w5', _scale(line, 'W', 1.05), 'FAIL'), ('l5', _scale(line, 'L', 1.05), 'FAIL'),
+              ('w005', _scale(line, 'W', 1.0005), 'match'), ('w02', _scale(line, 'W', 1.002), 'FAIL')]
+    elif dev in DIODEV:
+        v += [('a5', _scale(line, 'AREA', 1.05), 'FAIL'), ('p5', _scale(line, 'PJ', 1.05), 'FAIL'),
+              ('a005', _scale(line, 'AREA', 1.0005), 'match'), ('a02', _scale(line, 'AREA', 1.002), 'FAIL')]
+    elif dev.startswith('mom'):
+        bm, tm = int(p['bm']), int(p['tm'])
+        v += [('lf5', _scale(line, 'lf', 1.05), 'FAIL'), ('lf005', _scale(line, 'lf', 1.0005), 'match'),
+              ('lf02', _scale(line, 'lf', 1.002), 'FAIL'), ('nf1', _set(line, 'nf', int(p['nf']) + 1), 'FAIL'),
+              ('bm', _set(line, 'bm', bm + 1 if bm + 1 < tm else bm - 1), 'FAIL'),
+              ('tm', _set(line, 'tm', tm + 1 if tm < 5 else tm - 1), 'FAIL'),
+              ('mr2', _set(line, 'mr', 2), 'FAIL'), ('swap', _swap(line), '?')]
+    elif re.match(r're_', dev):
+        v += [('w5', _scale(line, 'W', 1.05), 'FAIL'), ('l5', _scale(line, 'L', 1.05), 'FAIL'),
+              ('l005', _scale(line, 'L', 1.0005), 'match'), ('l02', _scale(line, 'L', 1.002), 'FAIL'),
+              ('swap', _swap(line), 'match')]
+    return v
+
+
+def write_negatives(out, cs, res):
+    """CDLs of the negative variants; returns {variant: (case, expect)}"""
+    neg = {}
+    seen = set()
+    for name, dev, p in cs:
+        cdl = os.path.join(out, name + '.cdl')
+        if dev in seen or re.search(r'_s\d+$', name) or res[name].get('cdl') is None or not os.path.exists(cdl):
+            continue
+        seen.add(dev)
+        txt = open(cdl).read()
+        line = res[name]['cdl']
+        for suf, nl, exp in negative_variants(dev, line, p):
+            vn = '%s__neg_%s' % (name, suf)
+            open(os.path.join(out, vn + '.cdl'), 'w').write(txt.replace(line, nl))
+            neg[vn] = {'case': name, 'expect': exp, 'line': nl}
+    return neg
+
+
+def lvs_ok(log):
+    txt = open(log).read()
+    return bool(re.search(r'(?i)netlists match|LVS[^\n]*(passed|clean|match)', txt) and
+                not re.search(r"(?i)don't match|do not match|mismatch", txt))
 
 
 def run(cmd, log, cwd=None):
@@ -196,7 +249,29 @@ def attribute(markers, bbs, res, key):
     return other
 
 
-def calibre(out, lvs_all=False):
+def calibre_negative(out):
+    """Calibre LVS of the negative variants written by the container run"""
+    io = os.path.join(REPO, 'hacking', 'io_gen')
+    neg = json.load(open(os.path.join(out, 'negative.json')))
+    print('%-44s %-6s %-6s %-6s %s' % ('negative variant', 'expect', 'kl', 'cal', 'instance'))
+    bad = 0
+    for vn, d in neg.items():
+        dd = os.path.join(out, 'callvs', vn)
+        run(['bash', os.path.join(io, 'calibre_lvs.sh'), os.path.join(out, d['case'] + '.gds'), d['case'],
+             os.path.join(out, vn + '.cdl'), dd], os.path.join(out, vn + '.cal_lvs.log'))
+        rep = os.path.join(dd, 'lvs.rep')
+        txt = open(rep, errors='replace').read() if os.path.exists(rep) else ''
+        m = re.search(r'OVERALL COMPARISON RESULTS(.{0,600})', txt, re.S)
+        d['calibre'] = 'match' if m and ' CORRECT ' in m.group(1) else 'FAIL'
+        subprocess.run(['rm', '-rf', os.path.join(dd, 'svdb')])
+        bad += d.get('klayout') != d['calibre']
+        print('%-44s %-6s %-6s %-6s %s' % (vn, d['expect'], d.get('klayout', '-'), d['calibre'], d['line']))
+    json.dump(neg, open(os.path.join(out, 'negative.json'), 'w'), indent=1)
+    print('%d of %d negative variants where KLayout and Calibre differ' % (bad, len(neg)))
+    return bad
+
+
+def calibre(out, lvs_all=False, negative=False):
     res = json.load(open(os.path.join(out, 'results.json')))
     io = os.path.join(REPO, 'hacking', 'io_gen')
     sys.path.insert(0, os.path.join(REPO, 'hacking', 'svrf2klayout'))
@@ -244,6 +319,8 @@ def calibre(out, lvs_all=False):
     if other:
         print('Calibre markers outside the cases: %s' % other)
     print('%d of %d cases with Calibre findings' % (bad, len(res)))
+    if negative:
+        bad += calibre_negative(out)
     sys.exit(1 if bad else 0)
 
 
@@ -257,10 +334,12 @@ def main():
     ap.add_argument('--no-klayout', action='store_true', help='skip KLayout DRC / LVS')
     ap.add_argument('--calibre', action='store_true')
     ap.add_argument('--calibre-all', action='store_true', help='Calibre LVS of the sweep cases too')
+    ap.add_argument('--negative', action='store_true', help='negative / tolerance LVS tests (see above)')
+    ap.add_argument('--lvs', default=LVS, help='KLayout LVS deck (default: the installed ics55.lvs)')
     a = ap.parse_args()
     out = os.path.abspath(a.out)
     if a.calibre:
-        return calibre(out, a.calibre_all)
+        return calibre(out, a.calibre_all, a.negative)
     os.makedirs(out, exist_ok=True)
     cs = all_cases(a)
 
@@ -312,15 +391,22 @@ def main():
                 continue
             lvsdb = os.path.join(out, name + '.lvsdb')
             log = os.path.join(out, name + '.kl_lvs.log')
-            run(['klayout', '-b', '-r', LVS, '-rd', 'input=' + os.path.join(out, name + '.gds'), '-rd',
+            run(['klayout', '-b', '-r', a.lvs, '-rd', 'input=' + os.path.join(out, name + '.gds'), '-rd',
                  'schematic=' + os.path.join(out, name + '.cdl'), '-rd', 'topcell=' + name, '-rd',
                  'report=' + lvsdb, '-rd', 'IO=TGOX_25'], log)
-            txt = open(log).read()
-            ok = re.search(r'(?i)netlists match|LVS[^\n]*(passed|clean|match)', txt) and \
-                not re.search(r"(?i)don't match|do not match|mismatch", txt)
-            res[name]['klayout_lvs'] = 'match' if ok else 'FAIL'
-            if not ok and dev.startswith('mom') and os.path.exists(lvsdb) and topology_match(lvsdb):
-                res[name]['klayout_lvs'] = 'topo'  # devices / nets match, value not compared
+            res[name]['klayout_lvs'] = 'match' if lvs_ok(log) else 'FAIL'
+        if a.negative:
+            neg = write_negatives(out, cs, res)
+            for vn, d in neg.items():
+                log = os.path.join(out, vn + '.kl_lvs.log')
+                run(['klayout', '-b', '-r', a.lvs, '-rd', 'input=' + os.path.join(out, d['case'] + '.gds'), '-rd',
+                     'schematic=' + os.path.join(out, vn + '.cdl'), '-rd', 'topcell=' + d['case'], '-rd',
+                     'report=' + os.path.join(out, vn + '.lvsdb'), '-rd', 'IO=TGOX_25'], log)
+                d['klayout'] = 'match' if lvs_ok(log) else 'FAIL'
+            json.dump(neg, open(os.path.join(out, 'negative.json'), 'w'), indent=1)
+            print('%-44s %-6s %-6s %s' % ('negative variant', 'expect', 'kl', 'instance'))
+            for vn, d in neg.items():
+                print('%-44s %-6s %-6s %s' % (vn, d['expect'], d['klayout'], d['line']))
 
     json.dump(res, open(os.path.join(out, 'results.json'), 'w'), indent=1)
     bad = 0

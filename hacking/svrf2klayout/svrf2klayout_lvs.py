@@ -27,6 +27,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import svrf_parse as P  # noqa: E402
+import svrf_props as SP  # noqa: E402
 from svrf2klayout import Gen, rb_str  # noqa: E402
 
 
@@ -38,11 +39,32 @@ class LvsGen(Gen):
                 continue  # ERC checks are not translated
             if k == 'text_layer' or k == 'port_text':
                 continue
+            if k == 'variable':
+                try:
+                    self.emit('$sv_vars[%s] = %r' % (rb_str(s[1].upper()), float(s[2])), ind)
+                except ValueError:
+                    pass
+                continue
             if k == 'directive':
                 m = re.match(r'LVS FILTER (\w+) \( (\w+) \) (OPEN|SHORT)', s[1], re.I)
                 if m:
                     self.emit('sv_filter(%s, %s, %s)' % (rb_str(m.group(1)), rb_str(m.group(2)),
                                                          rb_str(m.group(3).upper())), ind)
+                # TRACE PROPERTY element[(model)] source_prop layout_prop tolerance(%)
+                m = re.match(r'TRACE PROPERTY (\w+)(?: \( (\w+) \))? (\w+) (\w+) (\S+)\s*$', s[1], re.I)
+                if m:
+                    tol = m.group(5)
+                    try:
+                        tol = float(tol)
+                    except ValueError:
+                        tol = float(self.deck.variables[tol])
+                    self.emit('sv_trace(%s, %s, %s, %s, %r)' % (
+                        rb_str(m.group(1)), rb_str(m.group(2)) if m.group(2) else 'nil', rb_str(m.group(3)),
+                        rb_str(m.group(4)), tol), ind)
+                # LVS DEVICE TYPE <builtin type> <name> [pin map] [SOURCE] [LAYOUT]
+                m = re.match(r'LVS DEVICE TYPE (\w+) (\w+)', s[1], re.I)
+                if m:
+                    self.emit('sv_device_type(%s, %s)' % (rb_str(m.group(2)), rb_str(m.group(1).upper())), ind)
                 continue
             if k == 'attach':
                 specs = self.layer_specs(s[1], text=True) + self.layer_specs(s[1])
@@ -52,9 +74,11 @@ class LvsGen(Gen):
             if k == 'device':
                 _, dtype, model, seed, pins, aux, macro, extra, ln = s
                 pl = '[' + ', '.join('[%s, %s]' % (rb_str(l), rb_str(p or '')) for l, p in pins) + ']'
-                self.emit('sv_device(%s, %s, %s, %s, %s)' % (rb_str(dtype), rb_str(model) if model else 'nil',
-                                                             rb_str(seed), pl,
-                                                             rb_str(macro[0]) if macro else 'nil'), ind)
+                margs = '[' + ', '.join(rb_str(a) for a in macro[1]) + ']' if macro else '[]'
+                al = '[' + ', '.join(rb_str(a) for a in aux) + ']'
+                self.emit('sv_device(%s, %s, %s, %s, %s, %s, %s)' % (
+                    rb_str(dtype), rb_str(model) if model else 'nil', rb_str(seed), pl,
+                    rb_str(macro[0]) if macro else 'nil', margs, al), ind)
                 continue
             if k == 'ifdef':
                 _, name, val, neg, body, other = s
@@ -222,25 +246,11 @@ if $schematic && $no_compare.to_s != "1"
   schematic.combine_devices if sv_reduce_split_gates(schematic) > 0
   schematic.purge
   align
-  # only W and L (MOS, resistors) are traced, as in the Calibre deck
-  netlist.each_device_class do |c|
-    next unless c.has_parameter?("W") && c.has_parameter?("L")
-    # TRACE PROPERTY tolerance of the Calibre deck (percent)
-    tol = (c.is_a?(RBA::DeviceClassMOS4Transistor) ? {mos_err} : {res_err}) / 100.0
-    eq = RBA::EqualDeviceParameters::new(c.parameter_id("W"), 1e-9, tol) +
-         RBA::EqualDeviceParameters::new(c.parameter_id("L"), 1e-9, tol)
-    c.equal_parameters = eq
-    sc = schematic.device_class_by_name(c.name)
-    sc.equal_parameters = eq if sc
-  end
-  [netlist, schematic].each do |nl|
-    nl.each_device_class do |c|
-      if c.is_a?(RBA::DeviceClassDiode) || c.is_a?(RBA::DeviceClassBJT3Transistor) ||
-         c.is_a?(RBA::DeviceClassCapacitor)
-        c.equal_parameters = RBA::EqualDeviceParameters::ignore(c.parameter_id("A")) rescue nil
-      end
-    end
-  end
+  # TRACE PROPERTY of the Calibre deck: the traced properties with their tolerance (percent),
+  # every other parameter is ignored
+  ntr = sv_apply_traces(netlist)
+  sv_apply_traces(schematic)
+  log("SVRF LVS: #{ntr} traced device properties (TRACE PROPERTY) in the layout device classes")
   # LVS CHECK PORT NAMES YES: named top level ports must pair by name
   tcn = $sv_top_name
   ltc = netlist.circuit_by_name(tcn)
@@ -294,9 +304,19 @@ def generate(svrf, out, name='ICS55'):
     text += open(os.path.join(HERE, 'svrf_runtime.rb')).read() + '\n'
     text += open(os.path.join(HERE, 'svrf_lvs_runtime.rb')).read() + '\n'
     text += '$sv_G = SvScope.new(self, nil, "GLOBAL")\n'
+    # device property programs (DMACRO ... [PROPERTY ...] and inline blocks of DEVICE statements)
+    text += '\n# ---- device property programs (Calibre DMACRO [PROPERTY ...]) ----\n'
+    for pname in sorted(deck.prop_macro_src):
+        args, body = deck.prop_macro_src[pname]
+        if not SP.is_property_program(body):
+            continue
+        try:
+            text += SP.translate(pname, args, body) + '\n'
+        except SP.PropError as ex:
+            g.unsupported.append('property program %s: %s' % (pname, ex))
+            text += '# property program %s not translated: %s\n' % (pname, ex)
     text += '\n'.join(g.out) + '\n'
-    text += POSTLUDE.replace('{mos_err}', repr(float(deck.variables.get('mos_err', 0.1)))) \
-                    .replace('{res_err}', repr(float(deck.variables.get('res_err', 0.1))))
+    text += POSTLUDE
     open(out, 'w').write(text)
     return g, deck
 

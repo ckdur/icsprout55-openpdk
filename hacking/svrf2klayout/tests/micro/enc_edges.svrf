@@ -1,0 +1,17 @@
+// ENC with an edge layer1 against polygons (fuzz NP_EN_1 window 1542): AA edges outside NP that end on
+// its boundary are no enclosure; AA abutting / crossing / sharing an edge with NP. 2026-12-04
+LAYER AA 1
+LAYER NP 2
+LAYER MAP 1 DATATYPE 0 1
+LAYER MAP 2 DATATYPE 0 2
+E1 { ENC AA NP < 0.02 ABUT<90 REGION }
+E2 { ENC AA NP < 0.02 REGION }
+E3 { ENC AA NP < 0.02 ABUT<90 }
+X = AA NOT COIN EDGE NP
+E4 { ENC X NP < 0.02 ABUT<90 REGION }
+E5 { ENC X NP < 0.02 ABUT<90 }
+LAYER DUM 9
+Y = AA NOT COIN EDGE DUM
+E6 { ENC Y NP < 0.02 ABUT<90 REGION }
+E7 { ENC Y NP < 0.02 ABUT<90 }
+E8 { ENC Y NP < 0.02 }

@@ -98,17 +98,19 @@ python3 hacking/klayout_pcells/pcells_test.py --out /opt/ext/<dir> [--sweep 4] [
 . 616cad; python3 hacking/klayout_pcells/pcells_test.py --out /opt/ext/<dir> --calibre
 ```
 
+HRP_O_1 on re_hrpo_2t was a KLayout deck bug (negative edge-directed output), fixed the same day.
+
 Results 2026-12-04 (`--sweep 4 --seed 1`: 258 cases = the 83 fixed cases of devices_test.py,
 23 fixed cases of the new devices, 128 + 24 seeded random cases over the parameter ranges):
 
 | check | result |
 |---|---|
 | XOR against the Magic generator (234 cases, every layer + labels) | identical |
-| KLayout DRC (all 258) | 0, except HRP_O_1 on re_hrpo_2t (KLayout deck only, as for Magic) and NW1_R_1 on P+ diffusion resistors drawn with `guard 0` (recommended rule, well left to the user; Calibre reports it too) |
-| KLayout LVS | match on all; MOM `topo`: devices and nets match, the value is not compared by the KLayout deck (it sets C to the seed area, its CDL reader ignores lf / nf: MOM_PRO_2T is not translated) |
+| KLayout DRC (all 258) | 0, except NW1_R_1 on P+ diffusion resistors drawn with `guard 0` (recommended rule, well left to the user; Calibre reports it too) |
+| KLayout LVS | match on all (since the deck fix of the same day with the Calibre property programs: MOM LF / NF / BM / TM, diode A / P, resistor W / L compared with Calibre's tolerances) |
 | Calibre DRC (all 258) | 0 (density rules ignored), same NW1_R_1 note |
 | Calibre LVS (98 fixed cases with devices) | all CORRECT, MOM with LF / NF / BM / TM traced |
-| negative tests | wrong W (MOS, m 2), wrong L (diffusion R) fail in KLayout; wrong lf / nf / tm of the MOM fail in Calibre |
+| negative tests (`--negative`, rerun with the fixed deck, `--sweep 2`: 182 cases, 172 variants) | KLayout and Calibre give the same verdict on all 172: W / L / A / P / LF +5 % and +0.2 % fail, +0.05 % match, MOM NF - 1 / BM / TM / MR = 2 fail, swapped resistor and MOM pins match |
 
 `hacking/io_gen/tools/cdl_drop_empty.py` keeps the `mom_*` device stubs (it dropped the MOM
 instance from the Calibre source).

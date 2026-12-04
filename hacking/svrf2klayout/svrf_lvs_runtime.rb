@@ -4,17 +4,25 @@
 # Implements Calibre "DEVICE" statements with a generic device extractor:
 # every polygon of the seed layer becomes a device; pins are found from the
 # pin layer shapes touching the seed shape (or covering it for well pins).
+# The device properties come from the Calibre property program of the device
+# (DMACRO ... [PROPERTY ...], translated by svrf_props.py, run by SvPropCtx);
+# the TRACE PROPERTY statements select the compared properties and tolerances.
 # ============================================================================
 
 $sv_devices = {}      # key -> spec
 $sv_dev_order = []
 $sv_attach = []
 $sv_filters = []
+$sv_vars = {}         # VARIABLE name (upcase) -> value
+$sv_prop_macros = {}  # property program name (upcase) -> [args, layer refs, properties, block]
+$sv_traces = []       # TRACE PROPERTY [element, model, source property, layout property, tolerance %]
+$sv_dev_types = {}    # LVS DEVICE TYPE: element name (upcase) -> built-in type (RESISTOR ...)
+$sv_class_info = {}   # device class name (upcase) -> [kind, terminal names, parameter names]
 
 def sv_filter(type, model, mode)
   $sv_filters << [type, model, mode]
 end
-$sv_custom_classes = {}   # name -> [kind, nterm]  (for the SPICE reader)
+$sv_custom_classes = {}   # name -> [kind, terminals, params]  (X elements turned into devices by the CDL reader)
 
 WELL_PIN_RE = /well|^dnw$|pnp_col|bulk|mom_nw|mom_pw|psub/i
 
@@ -22,37 +30,59 @@ def sv_attach(text_specs, target)
   $sv_attach << [text_specs, target]
 end
 
-# kind of device class from the Calibre element type
+def sv_prop_macro(name, args, lays, props, &blk)
+  $sv_prop_macros[name.upcase] = [args, lays, props, blk]
+end
+
+def sv_trace(elem, model, sprop, lprop, tol)
+  $sv_traces << [elem, model, sprop, lprop, tol]
+end
+
+def sv_device_type(name, type)
+  $sv_dev_types[name.upcase] = type.upcase
+end
+
+# kind of device class from the Calibre element type: the built-in elements (M*, D, Q, R, C),
+# the names mapped to one by LVS DEVICE TYPE, and generic devices (any other element name:
+# pins in their order, not swappable, no reduction, the properties of the property program)
 def sv_dev_kind(type, pins)
   t = type.upcase
   names = pins.collect { |l, p| p.to_s.upcase }
-  return :mos if t =~ /^M[NPD]?$/
-  return :diode if t == "D"
-  return :bjt if t == "Q"
-  return :res3 if names.include?("SUB") && t =~ /^RE_/
-  return :res if t =~ /^RE_/
-  return :cap3 if names.size >= 3
-  :cap
+  bt = $sv_dev_types[t] || t
+  return :mos if bt =~ /^(M[NPDE]?|MOS|NMOS|PMOS)$/
+  return :diode if bt == "D" || bt == "DIODE"
+  return :bjt if bt == "Q" || bt =~ /^(BJT|NPN|PNP)$/
+  return (names.include?("SUB") || names.size >= 3 ? :res3 : :res) if bt == "R" || bt == "RESISTOR"
+  return (names.size >= 3 ? :cap3 : :cap) if bt == "C" || bt == "CAPACITOR"
+  :generic
 end
 
-def sv_device(type, model, seed, pins, macro)
-  kind = sv_dev_kind(type, pins)
+def sv_device(type, model, seed, pins, macro, margs = [], aux = [])
   cname = model || type
   sig = pins.collect { |l, p| (l.upcase == seed.upcase ? "@SEED" : l.upcase) + ":" + p.to_s.upcase }.join(",")
-  key = [type.upcase, cname, sig].join("|")
+  key = [type.upcase, cname, sig, macro.to_s.upcase, margs.join(" ").upcase, aux.join(" ").upcase].join("|")
   if $sv_devices[key]
     $sv_devices[key][:seeds] << seed unless $sv_devices[key][:seeds].include?(seed)
   else
-    $sv_devices[key] = { :type => type, :name => cname, :kind => kind, :seeds => [seed], :pins => pins,
-                         :macro => macro, :seed0 => seed }
+    $sv_devices[key] = { :type => type, :name => cname, :seeds => [seed], :pins => pins,
+                         :macro => macro, :margs => margs, :aux => aux, :seed0 => seed }
     $sv_dev_order << key
-  end
-  if kind == :res || kind == :res3 || kind == :cap || kind == :cap3
-    $sv_custom_classes[cname.upcase] = [kind, pins.size]
   end
 end
 
-def sv_make_class(kind, name)
+# terminal names of a generic device: the Calibre pin names in order (unnamed pins T<i>)
+def sv_generic_terminals(pins)
+  t = []
+  pins.each_with_index do |(l, p), i|
+    n = p.to_s.empty? ? "T#{i}" : p.to_s.upcase
+    t << n unless t.include?(n)
+  end
+  t
+end
+
+# (a module: the top level methods of the deck are not visible inside the extractor / reader classes)
+module SvLvsLib
+def self.make_class(kind, name, terms = nil, params = nil)
   c = case kind
       when :mos then RBA::DeviceClassMOS4Transistor::new
       when :diode then RBA::DeviceClassDiode::new
@@ -61,44 +91,190 @@ def sv_make_class(kind, name)
       when :res3 then RBA::DeviceClassResistorWithBulk::new
       when :cap then RBA::DeviceClassCapacitor::new
       when :cap3 then RBA::DeviceClassCapacitorWithBulk::new
+      else
+        g = RBA::DeviceClass::new
+        (terms || []).each { |tn| g.add_terminal(RBA::DeviceTerminalDefinition::new(tn, "")) }
+        g
       end
+  if kind == :generic
+    # Calibre: no reduction of a device without LVS REDUCE (none is active for these)
+    c.supports_parallel_combination = false
+    c.supports_serial_combination = false
+  end
+  (params || []).each do |pn|
+    next if c.has_parameter?(pn)
+    c.add_parameter(RBA::DeviceParameterDefinition::new(pn, "Calibre property #{pn}", 0.0, false))
+  end
   c.name = name
   c
 end
+end
 
-# terminal name of the KLayout class for a Calibre pin name
-def sv_term_name(kind, pin, index)
-  p = pin.to_s.upcase
-  case kind
-  when :mos
-    return p if %w(S D G B).include?(p)
-    return %w(G S D B)[index]
-  when :diode
-    return "A" if p == "POS" || p == "P" || p == "A"
-    return "C"
-  when :bjt
-    return p if %w(C B E).include?(p)
-    return %w(C B E)[index]
-  when :res, :res3
-    return "A" if p == "POS"
-    return "B" if p == "NEG"
-    return "W"
-  when :cap, :cap3
-    return "A" if p == "POS" || index == 0
-    return "B" if p == "NEG" || index == 1
-    return "W"
+def sv_make_class(kind, name, terms = nil, params = nil)
+  SvLvsLib.make_class(kind, name, terms, params)
+end
+
+# KLayout parameter for a Calibre property name of a device class
+def sv_kl_param(c, prop)
+  p = prop.upcase
+  p = "AE" if c.is_a?(RBA::DeviceClassBJT3Transistor) && p == "A"
+  c.has_parameter?(p) ? p : nil
+end
+
+class SvPropNA < StandardError
+end
+
+# Run time of one property program on one device (Calibre property semantics: lengths in
+# meters, areas in square meters; identifiers: local value, macro argument, deck VARIABLE)
+class SvPropCtx
+  attr_reader :vals, :plist
+
+  def initialize(args, argv, geo)
+    @args = {}
+    args.each_with_index { |a, i| @args[a.upcase] = argv[i] }
+    @vals = {}
+    @plist = nil
+    @geo = geo
+  end
+
+  def props(list)
+    @plist = list
+  end
+
+  def let(name)
+    v = yield
+    raise SvPropNA unless v.is_a?(Numeric) && v.to_f.finite?
+    @vals[name.upcase] = v.to_f
+  rescue SvPropNA, ZeroDivisionError, TypeError, NoMethodError, FloatDomainError, Math::DomainError
+    @vals.delete(name.upcase)
+  end
+
+  def cond
+    yield ? true : false
+  rescue SvPropNA, ZeroDivisionError, TypeError, NoMethodError, FloatDomainError, Math::DomainError
+    :na
+  end
+
+  def num(a)
+    Float(a)
+  rescue ArgumentError, TypeError
+    nil
+  end
+
+  def v(name)
+    u = name.upcase
+    return @vals[u] if @vals.has_key?(u)
+    if @args.has_key?(u)
+      a = @args[u].to_s
+      x = num(a)
+      return x if x
+      return $sv_vars[a.upcase] if $sv_vars[a.upcase].is_a?(Numeric)
+      raise SvPropNA, name
+    end
+    return $sv_vars[u] if $sv_vars[u].is_a?(Numeric)
+    raise SvPropNA, name
+  end
+
+  # layer argument of a measurement function: a macro argument, a pin name or a layer name
+  def lay(name)
+    u = name.upcase
+    return [:layer, @args[u].to_s] if @args.has_key?(u)
+    raise SvPropNA, name if @vals.has_key?(u)   # a value (S = ENCLOSURE_VECTOR(..)), not a layer
+    [:layer, name]
+  end
+
+  def ar(op, a, b)
+    raise SvPropNA unless a.is_a?(Numeric) && b.is_a?(Numeric)
+    a = a.to_f
+    b = b.to_f
+    case op
+    when "+" then a + b
+    when "-" then a - b
+    when "*" then a * b
+    else
+      raise SvPropNA if b == 0.0
+      a / b
+    end
+  end
+
+  def lname(x)
+    raise SvPropNA unless x.is_a?(Array) && x[0] == :layer
+    x[1]
+  end
+
+  def fn(name, args)
+    case name
+    when "AREA" then @geo.area(lname(args[0]))
+    when "PERIMETER" then @geo.perimeter(lname(args[0]))
+    when "PERIM_CO", "PERIMETER_COINCIDE" then @geo.perim_co(lname(args[0]), lname(args[1]))
+    when "COUNT" then @geo.count(lname(args[0])).to_f
+    when "SQRT" then Math.sqrt(args[0])
+    when "ABS" then args[0].abs
+    when "MIN" then args.min
+    when "MAX" then args.max
+    else
+      # ENCLOSURE_VECTOR, DFM_VEC_VAL, TVF_NUM_FUN, perimeter_inside ...: not implemented
+      raise SvPropNA, name
+    end
+  end
+end
+
+# Polygons of one device for the measurement functions (dbu integers in, SI units out)
+class SvDevGeo
+  def initialize(dbu, seed, seed_names, pins, layers)
+    @dbu = dbu
+    @seed = seed
+    @seed_names = seed_names
+    @pins = pins       # pin name (upcase) -> [polygons]
+    @layers = layers   # layer name (upcase) -> [polygons] (pin and auxiliary layers)
+    @cache = {}
+  end
+
+  def polys(name)
+    u = name.upcase
+    return [@seed] if @seed_names.include?(u)
+    return @pins[u] if @pins.has_key?(u)
+    return @layers[u] if @layers.has_key?(u)
+    raise SvPropNA, name
+  end
+
+  def region(name)
+    @cache[name.upcase] ||= RBA::Region::new.tap { |r| polys(name).each { |p| r.insert(p) } }
+  end
+
+  def area(name)
+    polys(name).inject(0.0) { |s, p| s + p.area } * (@dbu * 1e-6) ** 2
+  end
+
+  def perimeter(name)
+    polys(name).inject(0.0) { |s, p| s + p.perimeter } * @dbu * 1e-6
+  end
+
+  def count(name)
+    polys(name).size
+  end
+
+  def perim_co(a, b)
+    (region(a).edges & region(b).edges).length * @dbu * 1e-6
   end
 end
 
 class SvDeviceExtractor < RBA::GenericDeviceExtractor
 
   # pins: array of [layer_key, pin_name, mode]  mode: :seed, :adjacent, :cover
-  def initialize(name, kind, pins, macro)
+  # aux: auxiliary layer keys (Calibre <layer>), measured by the property program
+  def initialize(name, kind, pins, spec, aux, cover_conn)
     @kind = kind
     @pins = pins
-    @macro = macro.to_s.upcase
+    @spec = spec
+    @macro = spec[:macro].to_s.upcase
+    @aux = aux
+    @cover_conn = cover_conn    # cover (well) layers the property program measures
     @lkeys = ["SEED"]
     pins.each { |lk, pn, mode| @lkeys << lk unless mode == :seed || @lkeys.include?(lk) }
+    aux.each { |lk| @lkeys << lk unless @lkeys.include?(lk) }
+    @seed_names = spec[:seeds].collect { |s| s.upcase }
+    @prog = $sv_prop_macros[@macro]
     create
     self.name = name
   end
@@ -109,27 +285,33 @@ class SvDeviceExtractor < RBA::GenericDeviceExtractor
 
   def setup
     @lkeys.each { |k| define_layer(k, k) }
-    c = case @kind
-        when :mos then RBA::DeviceClassMOS4Transistor::new
-        when :diode then RBA::DeviceClassDiode::new
-        when :bjt then RBA::DeviceClassBJT3Transistor::new
-        when :res then RBA::DeviceClassResistor::new
-        when :res3 then RBA::DeviceClassResistorWithBulk::new
-        when :cap then RBA::DeviceClassCapacitor::new
-        when :cap3 then RBA::DeviceClassCapacitorWithBulk::new
-        end
-    c.name = self.name
-    register_device_class(c)
+    info = $sv_class_info[self.name.upcase]
+    register_device_class(SvLvsLib.make_class(@kind, self.name, info[1], info[2]))
   end
 
   def get_connectivity(layout, layers)
     conn = RBA::Connectivity::new
     conn.connect(layers[0], layers[0])
     @pins.each do |lk, pn, mode|
-      next unless mode == :adjacent
+      next unless mode == :adjacent || (mode == :cover && @cover_conn.include?(lk))
       conn.connect(layers[0], layers[@lkeys.index(lk)])
     end
+    @aux.each { |lk| conn.connect(layers[0], layers[@lkeys.index(lk)]) }
     conn
+  end
+
+  # polygons of layer index li touching the seed (edge contact or overlap, not only a corner),
+  # with their coincident perimeter
+  def touching(lg, li, sr)
+    se = sr.edges
+    polys = []
+    lg[li].merged.interacting(sr).each do |p|
+      co = (RBA::Region::new(p).edges & se).length
+      ov = (RBA::Region::new(p) & sr).area
+      polys << [p, co] if co > 0 || ov > 0
+    end
+    polys.sort_by! { |p, co| [p.bbox.left, p.bbox.bottom] }
+    polys
   end
 
   def extract_devices(lg)
@@ -141,25 +323,16 @@ class SvDeviceExtractor < RBA::GenericDeviceExtractor
       cands = {}
       @pins.each do |lk, pn, mode|
         next unless mode == :adjacent
-        next if cands[lk]
-        r = lg[@lkeys.index(lk)].merged.interacting(sr)
-        # require edge contact (not only a corner)
-        polys = []
-        se = sr.edges
-        r.each do |p|
-          co = (RBA::Region::new(p).edges & se).length
-          ov = (RBA::Region::new(p) & sr).area
-          polys << [p, co] if co > 0 || ov > 0
-        end
-        polys.sort_by! { |p, co| [p.bbox.left, p.bbox.bottom] }
-        cands[lk] = polys
+        cands[lk] ||= touching(lg, @lkeys.index(lk), sr)
       end
       used = Hash.new(0)
       terms = []
       ok = true
+      pinpolys = {}
       @pins.each_with_index do |(lk, pn, mode), i|
         if mode == :seed
           terms << [i, 0, sp]
+          (pinpolys[pn.to_s.upcase] ||= []) << sp
         elsif mode == :cover
           terms << [i, @lkeys.index(lk), sp]
         else
@@ -171,6 +344,7 @@ class SvDeviceExtractor < RBA::GenericDeviceExtractor
           k = [used[lk], c.size - 1].min
           used[lk] += 1
           terms << [i, @lkeys.index(lk), c[k][0]]
+          (pinpolys[pn.to_s.upcase] ||= []) << c[k][0]
         end
       end
       next unless ok
@@ -183,39 +357,79 @@ class SvDeviceExtractor < RBA::GenericDeviceExtractor
       if first_adj
         pco = cands[first_adj[0]].inject(0) { |s, pc| s + pc[1] } * dbu
       end
+      vals = sv_properties(lg, sp, sr, cands, pinpolys)
+      cls = dev.device_class
+      setp = lambda do |pn, v|
+        next if v.nil? || !cls.has_parameter?(pn)
+        dev.set_parameter(pn, v)
+      end
+      # Calibre value (SI) -> KLayout parameter
+      klv = lambda do |pn, prop = pn|
+        v = vals[prop]
+        v.nil? ? nil : v / cls.parameter_definition(cls.parameter_id(pn)).si_scaling
+      end
       case @kind
       when :mos
-        w = (@macro == "MOS_ESD_LVS") ? pco : pco / 2.0
-        w = perim / 4.0 if w <= 0
-        dev.set_parameter("W", w)
-        dev.set_parameter("L", area / w)
+        w = klv.call("W")
+        l = klv.call("L")
+        if w.nil? || w <= 0
+          w = (@macro == "MOS_ESD_LVS") ? pco : pco / 2.0
+          w = perim / 4.0 if w <= 0
+          l = area / w
+        end
+        setp.call("W", w)
+        setp.call("L", l || area / w)
+        %w(AS AD PS PD).each { |x| setp.call(x, klv.call(x)) }
       when :diode
-        dev.set_parameter("A", area)
-        dev.set_parameter("P", perim)
+        setp.call("A", klv.call("A") || area)
+        setp.call("P", klv.call("P") || perim)
       when :bjt
-        dev.set_parameter("AE", area)
-        dev.set_parameter("PE", perim)
+        setp.call("AE", klv.call("AE", "A") || area)
+        setp.call("PE", klv.call("PE", "P") || perim)
       when :res, :res3
-        w = pco / 2.0
-        w = perim / 4.0 if w <= 0
-        l = area / w
-        dev.set_parameter("W", w)
-        dev.set_parameter("L", l)
-        dev.set_parameter("R", l / w)
-        dev.set_parameter("A", area)
-        dev.set_parameter("P", perim)
+        w = klv.call("W")
+        l = klv.call("L")
+        if w.nil? || w <= 0 || l.nil?
+          w = pco / 2.0
+          w = perim / 4.0 if w <= 0
+          l = area / w
+        end
+        setp.call("W", w)
+        setp.call("L", l)
+        setp.call("R", l / w)
+        setp.call("A", area)
+        setp.call("P", perim)
       when :cap, :cap3
-        dev.set_parameter("A", area)
-        dev.set_parameter("P", perim)
-        dev.set_parameter("C", area)
+        setp.call("A", klv.call("A") || area)
+        setp.call("P", klv.call("P") || perim)
+        setp.call("C", klv.call("C") || area)
+      else
+        vals.each { |k, v| setp.call(k, v) }
       end
-      cls = dev.device_class
       terms.each do |i, li, poly|
         tn = sv_term_name_local(@pins[i][1], i)
         tid = cls.terminal_id(tn)
         define_terminal(dev, tid, li, poly)
       end
     end
+  end
+
+  # the device properties (SI values) from the property program; {} without one
+  def sv_properties(lg, sp, sr, cands, pinpolys)
+    return {} unless @prog
+    args, lays, plist, blk = @prog
+    layers = {}
+    cands.each { |lk, pl| layers[lk] = pl.collect { |p, co| p } }
+    @aux.each { |lk| layers[lk] ||= touching(lg, @lkeys.index(lk), sr).collect { |p, co| p } }
+    @pins.each do |lk, pn, mode|
+      next unless mode == :cover && @cover_conn.include?(lk)
+      layers[lk] ||= [].tap { |a| lg[@lkeys.index(lk)].merged.interacting(sr).each { |p| a << p } }
+    end
+    geo = SvDevGeo::new(sdbu, sp, @seed_names, pinpolys, layers)
+    m = SvPropCtx::new(args, @spec[:margs], geo)
+    blk.call(m)
+    names = (m.plist || m.vals.keys).collect { |x| x.upcase }
+    m.vals.select { |k, v| names.include?(k) }
   end
 
   def sv_term_name_local(pin, index)
@@ -233,10 +447,12 @@ class SvDeviceExtractor < RBA::GenericDeviceExtractor
       return "A" if p == "POS"
       return "B" if p == "NEG"
       return "W"
-    else
+    when :cap, :cap3
       return "A" if p == "POS" || index == 0
       return "B" if p == "NEG" || index == 1
       return "W"
+    else
+      return p.empty? ? "T#{index}" : p
     end
   end
 end
@@ -268,43 +484,128 @@ class SvSpiceReader < RBA::NetlistSpiceReaderDelegate
 
   def element(circuit, el, name, model, value, nets, params)
     if el == "X" && @custom.has_key?(model.upcase)
-      kind, nterm = @custom[model.upcase]
+      kind, terms, pnames = @custom[model.upcase]
       cls = circuit.netlist.device_class_by_name(model) rescue nil
       if cls.nil?
-        cls = case kind
-              when :res then RBA::DeviceClassResistor::new
-              when :res3 then RBA::DeviceClassResistorWithBulk::new
-              when :cap then RBA::DeviceClassCapacitor::new
-              else RBA::DeviceClassCapacitorWithBulk::new
-              end
-        cls.name = model
+        cls = SvLvsLib.make_class(kind, model, terms, pnames)
         circuit.netlist.add(cls)
       end
-      dev = circuit.create_device(cls, name)
-      tn = (kind == :res || kind == :res3) ? %w(A B W) : %w(A B W)
-      nets.each_with_index do |n, i|
-        break if i >= tn.size
-        next unless cls.has_terminal?(tn[i])
-        dev.connect_terminal(tn[i], n)
+      pu = {}
+      params.each { |k, v| pu[k.to_s.upcase] = v }
+      # LVS SPICE MULTIPLIER NAME "M" "MR" with REPLICATE DEVICES YES: m devices
+      mult = (pu["M"] || pu["MR"] || 1).to_f.round
+      mult = 1 if mult < 1
+      tn = [:res, :res3, :cap, :cap3].include?(kind) ? %w(A B W) : terms
+      mult.times do |k|
+        dev = circuit.create_device(cls, mult > 1 ? "#{name}.#{k}" : name)
+        nets.each_with_index do |n, i|
+          break if i >= tn.size
+          next unless cls.has_terminal?(tn[i])
+          dev.connect_terminal(tn[i], n)
+        end
+        if kind == :res || kind == :res3
+          w = (pu["W"] || 0.0) * 1e6
+          l = (pu["L"] || 0.0) * 1e6
+          dev.set_parameter("W", w)
+          dev.set_parameter("L", l)
+          dev.set_parameter("R", w > 0 ? l / w : 0.0)
+        else
+          # generic devices: the instance parameters as given (SI), as Calibre reads them
+          pu.each do |k, v|
+            next if k == "M" || k == "MR" || !cls.has_parameter?(k) || !v.is_a?(Numeric)
+            dev.set_parameter(k, v.to_f)
+          end
+        end
       end
-      w = (params["W"] || 0.0) * 1e6
-      l = (params["L"] || 0.0) * 1e6
-      if kind == :res || kind == :res3
-        dev.set_parameter("W", w)
-        dev.set_parameter("L", l)
-        dev.set_parameter("R", w > 0 ? l / w : 0.0)
-      end
-      m = params["M"] || params["MR"]
       return true
     end
-    if el == "D"
-      # CDL diodes: AREA / PJ
-      ok = super(circuit, el, name, model, value, nets, params)
-      return ok
+    if (el == "D" && nets.size == 2) || (el == "Q" && nets.size == 3)
+      # Calibre diode / BJT properties: D a c model [area] AREA= PJ=, Q c b e model [area] AREA=
+      pu = {}
+      params.each { |k, v| pu[k.to_s.upcase] = v }
+      cls = circuit.netlist.device_class_by_name(model) rescue nil
+      if cls.nil?
+        cls = SvLvsLib.make_class(el == "D" ? :diode : :bjt, model)
+        circuit.netlist.add(cls)
+      end
+      mult = (pu["M"] || pu["MR"] || 1).to_f.round
+      mult = 1 if mult < 1
+      area = pu["AREA"] || pu["A"] || pu["AE"] || (value.is_a?(Numeric) && value > 0 ? value : nil)
+      if el == "D"
+        perim = pu["PJ"] || pu["P"] || pu["PERI"]
+        tn = %w(A C)
+        vals = { "A" => area ? area * 1e12 : 0.0, "P" => perim ? perim * 1e6 : 0.0 }
+      else
+        tn = %w(C B E)
+        vals = { "AE" => area ? area * 1e12 : 0.0 }
+        vals["PE"] = pu["PE"] * 1e6 if pu["PE"]
+        vals["NE"] = pu["NE"] if pu["NE"]
+      end
+      mult.times do |k|
+        dev = circuit.create_device(cls, mult > 1 ? "#{name}.#{k}" : name)
+        nets.each_with_index { |n, i| dev.connect_terminal(tn[i], n) }
+        vals.each { |pn, v| dev.set_parameter(pn, v) if cls.has_parameter?(pn) }
+      end
+      return true
     end
     super(circuit, el, name, model, value, nets, params)
   end
 end
+
+# the classes of the devices to extract (kind, terminals, parameters) by class name
+def sv_resolve_classes
+  $sv_class_info = {}
+  $sv_custom_classes = {}
+  $sv_dev_order.each do |key|
+    spec = $sv_devices[key]
+    kind = sv_dev_kind(spec[:type], spec[:pins])
+    spec[:kind] = kind
+    u = spec[:name].upcase
+    info = ($sv_class_info[u] ||= [kind, [], []])
+    if kind == :generic
+      sv_generic_terminals(spec[:pins]).each { |t| info[1] << t unless info[1].include?(t) }
+      prog = $sv_prop_macros[spec[:macro].to_s.upcase]
+      (prog ? prog[2] : []).each { |p| info[2] << p.upcase unless info[2].include?(p.upcase) }
+    end
+  end
+  # traced properties of generic devices are parameters even if no program computes them
+  $sv_traces.each do |elem, model, sp, lp, tol|
+    info = $sv_class_info[(model || elem).upcase]
+    info[2] << lp.upcase if info && info[0] == :generic && !info[2].include?(lp.upcase)
+  end
+  $sv_class_info.each do |u, (kind, terms, params)|
+    next unless [:res, :res3, :cap, :cap3, :generic].include?(kind)
+    $sv_custom_classes[u] = [kind, terms, params]
+  end
+end
+
+# TRACE PROPERTY: compare the traced properties with the Calibre tolerance (percent), nothing else
+def sv_apply_traces(nl)
+  tab = {}
+  $sv_traces.each { |elem, model, sp, lp, tol| (tab[(model || elem).upcase] ||= []) << [lp, tol] }
+  ntr = 0
+  nl.each_device_class do |c|
+    next if c.name == "SOFT" || c.name == "SOFTCHK_SEPARATE_NET"
+    eq = nil
+    used = {}
+    (tab[c.name.upcase] || []).each do |lp, tol|
+      pn = sv_kl_param(c, lp)
+      next if pn.nil? || used[pn]
+      used[pn] = true
+      e = RBA::EqualDeviceParameters::new(c.parameter_id(pn), 0.0, tol > 0 ? tol / 100.0 : 1e-9)
+      eq = eq ? eq + e : e
+      ntr += 1
+    end
+    c.parameter_definitions.each do |pd|
+      next if used[pd.name]
+      e = RBA::EqualDeviceParameters::ignore(pd.id)
+      eq = eq ? eq + e : e
+    end
+    c.equal_parameters = eq if eq
+  end
+  ntr
+end
+
 
 def sv_lvs_extract
   g = $sv_G
@@ -362,6 +663,7 @@ def sv_lvs_extract
     end
   end
   # devices
+  sv_resolve_classes
   $sv_dev_order.each do |key|
     spec = $sv_devices[key]
     begin
@@ -386,13 +688,34 @@ def sv_lvs_extract
           layers[lu] ||= sv_p(g[l])
         end
       end
-      ex = SvDeviceExtractor::new(spec[:name], spec[:kind], pins, spec[:macro])
+      aux = []
+      (spec[:aux] || []).each do |a|
+        au = a.upcase
+        next if layers.has_key?(au) || spec[:seeds].collect { |s| s.upcase }.include?(au)
+        layers[au] = sv_p(g[a])
+        aux << au
+      end
+      # well (cover) pin layers the property program measures are clustered with the seed
+      cover_conn = []
+      prog = $sv_prop_macros[spec[:macro].to_s.upcase]
+      if prog
+        pargs = prog[0].collect { |x| x.upcase }
+        prog[1].each do |ln|
+          i = pargs.index(ln.upcase)
+          n = (i ? spec[:margs][i].to_s : ln).upcase
+          cover_conn << n if pins.any? { |lk, pn, mode| mode == :cover && lk == n }
+        end
+      elsif spec[:macro]
+        log("SVRF LVS: DEVICE #{spec[:type]}(#{spec[:name]}): property program #{spec[:macro]} not translated, default properties")
+      end
+      ex = SvDeviceExtractor::new(spec[:name], spec[:kind], pins, spec, aux, cover_conn)
       extract_devices(ex, layers)
     rescue => e
       log("SVRF LVS: skipping DEVICE #{spec[:type]}(#{spec[:name]}): #{e}")
     end
   end
 end
+
 
 
 # ---------------------------------------------------------------------------

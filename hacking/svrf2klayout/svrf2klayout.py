@@ -110,7 +110,7 @@ class Gen:
             return self.net_base(d, depth + 1) if d is not None else None
         if n.op == 'stamp':
             return self.net_base(n.args[1], depth + 1)
-        if n.op in ('bool', 'nary', 'sel', 'copy', 'bracket', 'size', 'with_width', 'area', 'rectangle',
+        if n.op in ('bool', 'nary', 'sel', 'copy', 'bracket', 'negbracket', 'size', 'with_width', 'area', 'rectangle',
                     'holes', 'enclose_rect', 'net_area_ratio', 'net_area', 'esel'):
             return self.net_base(n.args[0], depth + 1) if n.args else None
         return None
@@ -174,6 +174,8 @@ class Gen:
     def x_bracket(self, n, sc):
         return self.expr(n.args[0], sc)
 
+    x_negbracket = x_bracket
+
     # Rough cost of proving a layer empty, used to order the operands of the
     # lazy operations (svrf_runtime.rb SvLazy): through a lazy operation it is
     # the cost of its cheapest short-circuiting operand, otherwise the sum of
@@ -184,7 +186,7 @@ class Gen:
 
     def cost(self, n, seen=None):
         seen = set() if seen is None else seen
-        while n.op == 'bracket':
+        while n.op in ('bracket', 'negbracket'):
             n = n.args[0]
         if n.op == 'name':
             k = n.kw['name'].upper()
@@ -219,7 +221,7 @@ class Gen:
     @staticmethod
     def _check_cuts(n):
         return n.kw['kind'] in ('ext', 'int', 'enc') and not n.kw.get('outside_also') \
-            and 'connected' not in n.kw
+            and 'connected' not in n.kw and not n.kw.get('negout')
 
     def lazy_order(self, a, b):
         """'true' if operand b is the cheaper one to probe first."""
@@ -228,7 +230,7 @@ class Gen:
     def lazy(self, n, sc):
         """Operand as an SvLazy (svrf_runtime.rb): plain layer names can tell whether
         they are computed already, anything else is wrapped in a block."""
-        while n.op == 'bracket':
+        while n.op in ('bracket', 'negbracket'):
             n = n.args[0]
         if n.op == 'name':
             return 'sv_lzn(%s, %s)' % (sc, rb_str(n.kw['name']))
@@ -306,12 +308,14 @@ class Gen:
         cons = kw.pop('cons')
         args = n.args
         out = None
-        if args[0].op == 'bracket':
+        if args[0].op in ('bracket', 'negbracket'):
             out = 1
-        if len(args) > 1 and args[1].op == 'bracket':
+        if len(args) > 1 and args[1].op in ('bracket', 'negbracket'):
             out = 2
         if out:
             kw['out'] = out
+            if args[out - 1].op == 'negbracket':
+                kw['negout'] = True
         if 'connected' in kw:
             ba = self.net_base(args[0])
             bb = self.net_base(args[1]) if len(args) > 1 else None
@@ -652,6 +656,8 @@ else
 end
 
 $sv_flat = ($flat.to_s == "1" || $flat.to_s.downcase == "true")
+# deep mode: join the collinear pieces of an edge marker (split at cell boundaries); -rd edge_merge=0 off
+$sv_deep_edge_merge = ($edge_merge.to_s != "0")
 if $sv_flat
   flat
 else

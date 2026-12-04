@@ -230,7 +230,7 @@ end
 # layer flags all of the first) and not for CONNECTED checks.
 def sv_check_lz(kind, a, b, cons, opts = {}, bfirst = false)
   return sv_check(kind, a.value, nil, cons, opts) if b.nil?
-  cuts = %w[ext int enc].include?(kind) && !opts[:outside_also] && opts[:connected].nil?
+  cuts = %w[ext int enc].include?(kind) && !opts[:outside_also] && opts[:connected].nil? && !opts[:negout]
   if cuts
     first, other = sv_lz_bfirst(a, b, bfirst) ? [b, a] : [a, b]
     if sv_is_empty(first.value)
@@ -706,9 +706,19 @@ SV_ACUTE_LIMIT = 1.0 / Math.sin(Math::PI / 8)
 # One Calibre sizing step of a flat region by s > 0 dbu, n = BEVEL or nil: raw offset loops (every
 # offset vertex rounded once, as Calibre does) merged with a positive wrap count, Calibre's corners.
 # Used for BEVEL only: without it KLayout mode 3 gives the same on 45 degree geometry and is faster.
+# a deep region as a plain flat region (all polygons in top cell coordinates)
+def sv_plain(r)
+  return r unless r.is_deep?
+  r = r.dup
+  r.flatten
+  f = RBA::Region::new
+  r.each { |p| f.insert(p) }
+  f
+end
+
 def sv_calibre_sized(r, s, n = nil)
   bevel = !n.nil? && n > 0
-  r = r.merged
+  r = sv_plain(r).merged
   edges = []
   pv = lambda { |x, y| RBA::Point::new(x.round, y.round) }
   r.each do |poly|
@@ -798,8 +808,9 @@ def sv_size(a, d, opts = {})
     inside = !opts[:inside_of].nil?
     r = a.data
     if bev
-      r = r.dup.tap { |x| x.flatten } if r.is_deep?
-      c = c.dup.tap { |x| x.flatten } if c.is_deep?
+      # computed on plain flat regions (see sv_calibre_sized)
+      r = sv_plain(r)
+      c = sv_plain(c).merged
       steps.each do |s|
         r = sv_calibre_sized(r, s, bev)
         r = inside ? (r & c) : (r - c)
@@ -1189,6 +1200,14 @@ def sv_angled(ep, cons)
 end
 
 def sv_check(kind, a, b, cons, opts = {})
+  if opts[:negout]
+    # negative edge-directed output, "( layer )": the edges of that layer that are not part of a
+    # violating pair (Calibre, tests/micro/negedge.*)
+    o = opts.dup
+    o.delete(:negout)
+    src = sv_e(opts[:out] == 2 ? b : a)
+    return src - sv_e(sv_check(kind, a, b, cons, o))
+  end
   # distance limits
   lo = nil
   hi = nil
@@ -1305,6 +1324,11 @@ def sv_check(kind, a, b, cons, opts = {})
         ain = sv_ein(ae, b) + ((ae & be) & (a & b).edges)
         ep = be.enclosing(ain, *eargs)
         ep = sv_enc_drop_across(ep, b, hi, opts[:metric]) unless ep.is_empty?
+      elsif edge_mode && bpoly && conn.nil?
+        # edges against polygons (NP_EN_1: X = AA NOT COIN EDGE ... ENC X SDN): as above, only
+        # the edge parts inside layer2 or on its boundary; an edge outside that ends on the
+        # boundary of layer2 is no enclosure (tests/micro/enc_edges.*)
+        ep = b.enclosing(sv_ein(a, bpoly) + (a & b), *args)
       else
         ep = b.enclosing(a, *args)
       end
@@ -2646,6 +2670,10 @@ def sv_run_rules
           d = o.data.dup
           d.flatten
           o = sv_w(d)
+        elsif $sv_deep_edge_merge && o.data.is_a?(RBA::Edges)
+          # deep mode: an edge output is split where it crosses a cell boundary (each piece
+          # in its own cell); merged, collinear pieces are joined like Calibre's markers
+          o = sv_w(o.data.merged)
         end
         o.output(name, desc)
       end

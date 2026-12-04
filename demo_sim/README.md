@@ -32,3 +32,11 @@ are written to `out/`.
   default to no local mismatch (`mismod`, `resmis_mod`, `mismod_mom`,
   `mismod_var` = 0). Pass `mismod=1` (etc.) on an instance for mismatch
   Monte Carlo.
+
+## xschem
+
+The same simulations from schematics: `icsprout55/libs.tech/xschem/ics55_tests`
+(`run_tests.sh` netlists them with xschem and runs ngspice in batch). Its
+`tb_mos_iv.sch` and `tb_inv_stdcell.sch` correspond to `mos_iv.sp` and the
+standard cell demos, with the corner as an attribute of the `corner.sym`
+instance instead of `models.inc`. See `icsprout55/libs.tech/xschem/README.md`.

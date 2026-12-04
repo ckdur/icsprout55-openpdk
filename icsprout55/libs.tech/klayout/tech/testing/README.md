@@ -77,8 +77,8 @@ complete rule set; nothing is relaxed or waived. Markers of the goldens (KLayout
 
 | Testcase | Markers | Rules | Largest contributors |
 |----------|---------|-------|----------------------|
-| `drc_stdcell_9T{S,H,L}VT` | 24158 / 24159 / 24159 | 13 / 14 / 14 | LU_S_2_NTAP 12611, LU_S_2_PTAP 10820, NW1_R_1 717, density minima |
-| `drc_abut_9T{S,H,L}VT` | 23167 each | 8 | LU_S_2_NTAP 11860, LU_S_2_PTAP 10483, NW1_R_1 819, density minima |
+| `drc_stdcell_9T{S,H,L}VT` | 24033 / 24034 / 24034 | 13 / 14 / 14 | LU_S_2_NTAP 12532, LU_S_2_PTAP 10774, NW1_R_1 717, density minima (identical to Calibre per marker, `golden/README.md`) |
+| `drc_abut_9T{S,H,L}VT` | 23024 (SVT); HVT / LVT goldens still 23167 (update run stopped, see `golden/README.md`) | 8 | LU_S_2_NTAP 11794, LU_S_2_PTAP 10406, NW1_R_1 819, density minima |
 | `drc_io` | 156426 | 29 | CT_EN_1 146121, CT_S_2 9793, NW1_R_1 249 |
 | `drc_ics55io` | 53 | 19 | NW1_R_1 18 (wells of the standalone Corner / fillers, tapped by the ring neighbours in a pad ring), density minima / gradients (`*_D_*`) |
 
@@ -92,7 +92,7 @@ Agreement with Calibre 2012.2 (2026-11-27, flat runs of both tools): on `drc_abu
 every one of the 712 rules matches in the sense that each marker of one tool overlaps a marker of the
 other (counts differ for `CT_EN_1`, `NW1_R_1` and `MET1_D_3` on the IO). On the `adpll_gen` layout
 (routed 9-track block) the markers are identical per rule (density, `CHIPEDGE_EN_1`). The goldens are
-deep mode runs; the three `drc_stdcell_9T*` testcases were not compared as such.
+deep mode runs; since 2026-12-04 the `drc_stdcell_9T*` and `drc_abut_9TSVT` goldens are verified per marker against Calibre (`golden/README.md`).
 
 2026-12-04 (`results/status_2026-12-04.md`, flat, Calibre vs KLayout vs Magic / Netgen): identical on
 `drc_abut_9TSVT`, `drc_ics55io`, `demo_counter`, `adpll_gen` and in LVS verdict on every 9TSVT cell. The

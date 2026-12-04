@@ -134,3 +134,14 @@ for view in gds lef liberty verilog cdl spice doc cell_list README.md; do
 done
 find "$dst/gds" "$dst/liberty" -name '*.gz' -exec gunzip -f {} +
 python3 hacking/magic/lvs_netlist.py "$dst/spice/ics55io.spice" "$dst/spice/ics55io_lvs.spice"
+
+# ----------------------------------------------------------------------------
+# xschem symbols of the cell libraries (libs.tech/xschem/README.md): <lib>/xschem/<cell>.sym,
+# pins from the LEF, pin order from spice/<lib>.spice (hacking/xschem/gen_xschem.py)
+# ----------------------------------------------------------------------------
+for lib in ICsprout55_9TSVT_basic ICsprout55_9THVT_basic ICsprout55_9TLVT_basic ics55io ics55t9 ics55t7; do
+  if [ -d "icsprout55/libs.ref/$lib/spice" ]; then
+    rm -rf "icsprout55/libs.ref/$lib/xschem"
+    python3 hacking/xschem/gen_xschem.py cells --lib "icsprout55/libs.ref/$lib"
+  fi
+done

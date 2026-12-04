@@ -587,10 +587,21 @@ class ExprParser:
         if u in ('EXT', 'EXTERNAL', 'INT', 'INTERNAL', 'ENC', 'ENCLOSURE'):
             self.i += 1
             kind = {'EXTERNAL': 'EXT', 'INTERNAL': 'INT', 'ENCLOSURE': 'ENC'}.get(u, u).lower()
-            a = operand()
+
+            def chk_operand(first):
+                # "( layer )" around a plain layer name: negative edge-directed output (the edges
+                # of that layer that are not part of a violating pair; Calibre, settled on
+                # tests/micro/negedge.*); "( expression )" is a grouping
+                t0, t1, t2 = self.peek(), self.peek(1), self.peek(2)
+                if t0 is not None and t0.v == '(' and t1 is not None and t1.t == 'word' and \
+                        t2 is not None and t2.v == ')':
+                    self.i += 3
+                    return Node('negbracket', [Name(t1.v)])
+                return operand() if first else self.parse_operand()
+            a = chk_operand(True)
             b = None
             if not self.is_constraint_start():
-                b = self.parse_operand()
+                b = chk_operand(False)
             cons = self.parse_constraint(optional=False)
             opts = self.parse_check_options()
             args = [a] if b is None else [a, b]
@@ -1473,27 +1484,64 @@ class Deck:
         self.errors = self.parser.errors
         self.macros = self.parser.macros
         self.variables = self.parser.variables
+        self.prop_macro_src = getattr(self.parser, 'prop_macro_src', {})
 
     def _parse_with_preproc(self, p):
         text = p.text
         # Blank out DMACRO blocks holding device property programs ("[ ... ]"):
         # they are not layer operations. Their names are kept in prop_macros.
         p.prop_macros = set()
+        p.prop_macro_src = {}     # name -> (args, body text): device property programs (LVS)
         lines = text.split('\n')
         i = 0
         while i < len(lines):
-            m = re.match(r'\s*DMACRO\s+(\w+)', lines[i])
+            m = re.match(r'\s*DMACRO\s+(\w+)(.*?)\{?\s*$', lines[i])
             if m:
                 j = i + 1
                 while j < len(lines) and lines[j].strip() != '}':
                     j += 1
                 body = '\n'.join(lines[i + 1:j])
                 if '[' in body:
+                    # a property program can hold IF { } blocks: its end is the brace that
+                    # closes the DMACRO (a lone '}' may close an IF / ELSE block)
+                    depth = lines[i].split('//')[0].count('{')
+                    j = i + 1
+                    while j < len(lines):
+                        code = lines[j].split('//')[0]
+                        depth += code.count('{') - code.count('}')
+                        if depth <= 0 and '}' in code:
+                            break
+                        j += 1
+                    body = '\n'.join(lines[i + 1:j])
+                    if body.lstrip().startswith('{'):
+                        body = body.lstrip()[1:]
                     p.prop_macros.add(m.group(1).upper())
+                    p.prop_macro_src[m.group(1).upper()] = (m.group(2).split(), body)
                     for k in range(i, min(j + 1, len(lines))):
                         lines[k] = ''
                 i = j + 1
                 continue
+            # DEVICE ... with its property program on the following lines ("[PROPERTY A, P ... ]"):
+            # an anonymous property macro, called from the DEVICE line
+            if re.match(r'\s*DEVICE\b', lines[i], re.I) and '[' not in lines[i] \
+                    and 'CMACRO' not in lines[i].upper():
+                j = i + 1
+                while j < len(lines) and not lines[j].split('//')[0].strip():
+                    j += 1
+                if j < len(lines) and lines[j].lstrip().startswith('['):
+                    k = j
+                    while k < len(lines) and ']' not in lines[k].split('//')[0]:
+                        k += 1
+                    body = '\n'.join(lines[j:k + 1])
+                    body = body[:body.rindex(']')] + '\n]'
+                    name = '__INLINE_PROP_%d' % len(p.prop_macro_src)
+                    p.prop_macros.add(name)
+                    p.prop_macro_src[name] = ([], body)
+                    lines[i] = lines[i].rstrip() + ' CMACRO ' + name
+                    for x in range(j, k + 1):
+                        lines[x] = ''
+                    i = k + 1
+                    continue
             i += 1
         text = '\n'.join(lines)
         # Replace preprocessor lines with sentinel words

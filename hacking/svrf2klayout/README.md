@@ -33,6 +33,8 @@ The same files are copied to `../icsprout55-pdk/klayout/tech/` (the PDK fork).
 | `svrf_parse.py` | SVRF parser (layers, derived layers, rule checks, `#IFDEF`, macros, CONNECT, DEVICE, ATTACH) |
 | `svrf2klayout.py` / `svrf_runtime.rb` | DRC code generator and the Ruby runtime implementing each SVRF operation |
 | `svrf2klayout_lvs.py` / `svrf_lvs_runtime.rb` | LVS generator, generic seed/pin device extractor, CDL reader, split-gate reduction |
+| `svrf_props.py` | Calibre property programs (`DMACRO ... [PROPERTY]`) -> Ruby, run per device by the LVS runtime |
+| `flat_markers.py` | KLayout report (deep or flat) vs Calibre ASCII db per marker in top cell coordinates (`--merge-edges`) |
 | `compare.py`, `microtest.py`, `unmatched.py`, `show_rule.py`, `dbgrun.sh` | run Calibre and KLayout on one layout and compare rule by rule |
 | `gen_critical.py`, `crit_report.py` | generate pass/fail critical shapes per rule and classify the result |
 | `mkrow.py`, `mkrows.py`, `lvs_percell.sh`, `calibre_lvs.sh`, `runlvs.sh`, `v2cdl.py`, `swapcells.py` | LVS test vehicles and runners |
@@ -210,6 +212,22 @@ DRC
     BEVEL (`sv_calibre_sized`) and KLayout sizing mode 3 otherwise (mode 2 cut 45 degree acute
     corners, which Calibre keeps up to the limit). LU_S_2_PTAP: luclip 832 -> 872 (Calibre 872),
     9TSVT container 10734 -> 10774 (Calibre 10774), every marker paired; LU_S_2_NTAP equal too.
+  - Negative edge-directed output `INT (layer) ...` (only HRP_O_1 uses it): the edges of `layer`
+    that are NOT part of a violating pair; it was taken as plain grouping (`[layer]`). HRP_O_1 on
+    `re_hrpo_2t` (PP over SAB overlap 0.29 / 0.30 / 0.31 / 0.40, rule: exactly 0.30) flagged 0.30
+    and missed 0.31: now identical to Calibre (6 / 6, before 6 / 10). `(NAME)` is parsed as
+    `negbracket`, `sv_check(..., :negout)` = source edges minus the check's edges
+    (`tests/micro/negedge.*`, `hrp_o_1.*`; Calibre rejects REGION with it and `(expression)`).
+  - `ENC edges polygons` (NP_EN_1 / NP_EN_2: `X = AA NOT COIN EDGE ...; ENC X SDN`): only the edge
+    parts inside layer2 or on its boundary are measured, as for polygons; an AA edge outside NP
+    that ends on the NP boundary gave a corner pair (fuzz window 1542, `tests/micro/enc_edges.*`).
+  - Deep mode `SIZE ... INSIDE OF ... BEVEL`: the constraint layer was used as the unmerged,
+    flattened deep pieces, which changed the bevelled growth along the cut lines (PW_MINUS_PTAP_0
+    4 um2 off, after 30 um 685 um2): LU_S_2_PTAP deep 10733 vs Calibre 10774. Both layers are now
+    plain flat merged regions (`sv_plain`). Deep mode edge outputs are merged (`-rd edge_merge=0`
+    off): an edge marker crossing a cell boundary was written in pieces (LU_S_2_NTAP 12611 vs 12532,
+    every extra one a split). 9TSVT container: deep = flat = Calibre per marker (12532 / 10774),
+    checked with `flat_markers.py` (expands deep markers to the top cell, pairs by box).
   - LVS `SCONNECT` (deck default `SOFT_CHECK TRUE`) is a soft connect now: KLayout soft connections
     with diodes, resolved after extraction (`sv_resolve_soft`, flat top circuit): the lower net joins
     the upper net; a lower net soft-connected to more than one upper net is a Calibre SOFTCHK
@@ -257,6 +275,17 @@ DRC
     258). Of the 258 not fired, 103 are covered by the critical-shape tiles above; 155 rules are
     verified by neither (special context: SRAM, ESD, BJT / MOM / varactor markers, recommended rules
     off, density windows that need larger layouts, rule combinations the random windows did not hit).
+  - Follow-up 2026-12-04 (evening): the one-tool windows of the 47 `differs` rules
+    (`/opt/ext/claude-mom/fzcls.py`): 45 rules, about 70 windows, nearly all with 45 degree
+    shapes, 5 nm touches or slots; two orthogonal ones were looked at: NP_EN_1 window 1542 was a deck
+    bug (ENC of an edge layer, fixed, `tests/micro/enc_edges.*`), PP_O_1 window 1602 (AA abutting PP
+    at a corner) is from the deck before the INT-inside fix and still to be re-run. The fuzz was not
+    re-run with the fixed deck (host memory). Of the 157 unverified rules, 10 fire and match on real
+    layouts (density on the chip, CHIPEDGE_EN_1 on adpll, LU_S_2_NTAP on the libraries) and the
+    SRCK_* fire on the seal ring test die; a targeted fuzz (`fzu`, 24 windows x 154 rules, seed 23)
+    makes 23 of them fire in Calibre (KLayout side not run yet). The rest need contexts the generator
+    does not build (SRAM / ESD / BJT / MOM / varactor markers, recommended switches, M6+ stack options,
+    pad / RDL, density windows of chip size).
 * Seal ring (`ics55_sealring.py`, 300 x 300 um test die): identical to Calibre on all 712 rules,
   SRCK_* included (a 2.1 um outer ring is caught by SRCK_4 / SRCK_5 in both tools).
 * Runtime fixes of 2026-11-17, each settled with Calibre on `tests/micro`:
@@ -304,8 +333,53 @@ LVS
 * 12 IO cells: same verdict on all; total extracted MOS width per model identical to Calibre.
 * Fault injection (short, swapped supplies, swapped pins, missing cell, wrong width, wrong cell):
   rejected by both tools.
-* Not exercised (no layouts available): BJT, MOM, varactor, diffusion/well/metal resistors,
-  native/2.5 V/SRAM MOS. ERC checks and WPE/LOD properties of the Calibre deck are not translated.
+* Device properties (2026-12-04): the Calibre property programs (`DMACRO ... [PROPERTY ...]`, also
+  the anonymous `[ ... ]` blocks after a DEVICE line) are translated into Ruby (`svrf_props.py` ->
+  `sv_prop_macro`, run per device by `SvDeviceExtractor` with the seed, pin and auxiliary layers;
+  AREA, PERIMETER, PERIM_CO, COUNT, SQRT, ABS, MIN, MAX, IF / ELSE, `#IFDEF`; values in SI like
+  Calibre). `TRACE PROPERTY` decides what is compared, with Calibre's tolerances (percent,
+  `mos_err` / `res_err` / `dio_err` / `bjt_err` / `mom_err` = 0.1; 0 = exact); every untraced
+  parameter is ignored (`sv_apply_traces`). `LVS DEVICE TYPE RESISTOR re_*` makes the resistors
+  built-in (R = L / W, W / L traced); a device without a DEVICE TYPE (mom_2t, var*) is a generic
+  device: pins in order, no parallel / series reduction (the MOM / VAR REDUCE statements of the
+  runset are commented out). Traced in the runset: MOS W, L; diodes A, P; BJT A (= KLayout AE);
+  re_* W, L; mom_2t LF (0.1 %), NF, BM, TM (exact); mom_3t also shielding; var LR, WR (0.1 %), NF.
+  The CDL reader takes D `AREA` / `PJ`, Q `AREA`, the X-element parameters of generic devices and
+  M / MR as multipliers (REPLICATE DEVICES). Before, only MOS W / L were compared: MOM / diode
+  values were not checked at all (mom_2t matched on topology only; a diode with 5x the area
+  matched).
+  - MOM (`MOM_PRO_2T`): NF = COUNT(fingers), LF = AREA(fingers) / NF / 1e-7 + 1e-7, TM / BM from the
+    metal range. KLayout extracts lf = 4u nf = 10 tm = 2 bm = 1 on the 12 um PCell like Calibre.
+    The MOMLVS1 text (layer 323 datatype 12 -> 2233) is not needed for the full-stack PCells
+    (recognised through the `mom*reg2` path in both tools).
+  - PCell harness (`hacking/klayout_pcells/pcells_test.py --negative`, 182 positive cases incl.
+    2 random per device, 172 negative variants): every positive matches in KLayout (Calibre LVS
+    CORRECT on the 110 named cases, 0 Calibre DRC findings); the negatives (W / L / A / P / LF
+    +5 % and +0.2 % fail, +0.05 % matches, NF - 1, BM, TM, MR = 2 fail, resistor / MOM pins
+    swapped match) give the same verdict in KLayout and Calibre in 172 of 172.
+  - Not exercised: BJT and varactor (no PCells; their programs are translated, BJT_PRO / VAR_PRO
+    use only implemented functions), mom_3t, SRAM. `MOS_PRO` / `SRAM_PRO` also compute AD / AS /
+    PD / PS / NRD / NRS / SA / SB / SC* with DFM functions (ENCLOSURE_VECTOR, PERIMETER_INSIDE,
+    DFM_VEC_VAL, UNIT_LENGTH, TVF_NUM_FUN) that are not implemented: the program stops there and
+    W / L come from the fallback (gate area / half the source-drain contact length). None of those
+    is traced, so the comparison is unaffected.
+* Parse errors of the LVS runset: 110 (128 before the property block parser), none affects the
+  extraction or the comparison:
+  - 80: the DFM WPE / LOD property layers after the `#ENCRYPT` block (`DFM SPACE`, `VPROPERTY`,
+    `NETPROPERTY`, `RANGE_XXY` ...), only used by MOS_PRO for SA / SB / SC*, not traced.
+  - 22: ERC checks (`ERC PATHCHK`, `NET ...` layer selections); 2: the `#ENCRYPT` / `#ENDCRYPT`
+    markers; 5: `HCELL var* var*` (cell correspondence for hierarchical Calibre LVS; the deck
+    compares flat like Calibre's default).
+  - 1: `Diff_r = (INT ... PARALLEL OPPOSITE REGION ...)` (NRD / NRS helper): the result
+    `Diff_r_PO` is not used anywhere in the runset.
+* ERC (decision 2026-12-04: not translated). With the default `ERC_CHECK TRUE` Calibre runs
+  PATHCHK (nodes without a path to power / ground / a label), tap-to-supply checks
+  (`erc_pTap_to_power`, `erc_nTap_to_ground`, `erc_ptap_outside_dnw_non_ground`), MOS gates /
+  source-drain tied to supply (`erc_mp2pg`, `erc_mn2pg`, `*hvt`), `erc_nWell_not_to_power`,
+  `erc_pWell_not_to_ground`; `DFM_ERC_CHECK` (off) adds 9 more. They are separate from the LVS
+  comparison (the Calibre verdict CORRECT / INCORRECT does not depend on them) and depend on the
+  supply net names (`LVS_POWER_NAME` / `LVS_GROUND_NAME`). Not needed for LVS equivalence; a
+  design that wants them must run Calibre or add them separately.
 
 ## Notes on the demo data
 
