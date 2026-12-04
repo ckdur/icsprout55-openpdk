@@ -198,4 +198,4 @@ Results (run `work/out/lib` = the library, `work/out/v3` = before the supply stu
   scratch clone installs a `libs.ref` identical (`diff -r`) to this tree's.
 - Regression testcases `drc_ics55io` (53 markers: NW1_R_1 18 on standalone corner / fillers,
   density) and `lvs_ics55io` (23 / 23 match) in `libs.tech/klayout/tech/testing`.
-- Chip (`demo_chip_ics55io`): see the chip section of `../../iocell_gen/ics55io/README.md`.
+- Chip (`demo_chip`): see the chip section of `../../iocell_gen/ics55io/README.md`.

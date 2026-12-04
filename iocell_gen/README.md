@@ -17,7 +17,7 @@ standard cell library is selected with `--scl`:
 librelane --pdk icsprout55 --pad ics55io --manual-pdk config.yaml   # or PAD_CELL_LIBRARY: ics55io
 ```
 
-`demo_chip_ics55io/` is a chip with these pads (Chip flow, 9-track core, `demo_counter` macro).
+`demo_chip/` is a chip with these pads (Chip flow, 9-track core, `demo_counter` macro).
 
 ## Contents and how the views are made
 

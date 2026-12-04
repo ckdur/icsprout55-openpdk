@@ -133,6 +133,30 @@ MARKERS = [
     ('lvsoff',  'NOLVS',    'check_paint'),
     ('ioarea',  'IO',       'comment'),
     ('corearea', 'CORE',    'comment'),
+    # DRC copies of the drawn front-end layers (4th field: not written to GDS, not
+    # extracted). The device types only hold ACT / POLY / CT where the type model puts
+    # them (ACT without NP / PP, a CT on neither ACT nor POLY are not read at all, a cut
+    # implies its metal); the translated Calibre rules see the drawn shapes through these.
+    ('drcact',  'ACT',      'cwell', 'drc'),
+    ('drcpoly', 'POLY',     'cwell', 'drc'),
+    ('drcct',   'CT',       'cwell', 'drc'),
+    # NW1res alone (the type rnwell is NW AND NW1res; ACT_R_1, NWresSTI_EX_1 need all of it)
+    ('drcnwres', 'NW1res',  'cwell', 'drc'),
+    # CT bars apart (CT_W_2 / CT_S_* name CTbar alone)
+    ('drcctbar', 'CTbar',   'cwell', 'drc'),
+    # a contact / via type carries its metals: the drawn metal is not known under a cut.
+    # 5th field: layers subtracted when reading (the deck's M1 = MET1o NOT MET1sloti)
+    # Only the GDS reader fills these copies. A design read from DEF / LEF has none: every
+    # "Vn NOT METn" rule then fired on every via cut (1.4 M V*_EN markers on demo_chip);
+    # the runner paints drcm1 .. drcm7 from the metal it would stream out
+    # (ics55_abstract_paint in librelane_plugin_ics55/scripts/ics55_drc_all.tcl).
+    ('drcm1',   'MET1',     'cwell', 'drc', 'M1slot'),
+    ('drcm2',   'MET2',     'cwell', 'drc', 'M2slot'),
+    ('drcm3',   'MET3',     'cwell', 'drc', 'M3slot'),
+    ('drcm4',   'MET4',     'cwell', 'drc', 'M4slot'),
+    ('drcm5',   'MET5',     'cwell', 'drc', 'MET5slot'),
+    ('drcm6',   'T4M2',     'cwell', 'drc', 'T4M2slot'),
+    ('drcm7',   'RDL',      'cwell', 'drc'),
 ]
 
 # Routing stack (Calibre default: 6 metals, 1 top metal).
@@ -368,7 +392,7 @@ def generate(drc=None):
     gds_all = read_layer_map(LVS_RUNSET)
     gds = {k: sorted(set(magic_gds(*p) for p in v)) for k, v in gds_all.items()}
     remapped = sorted(k for k, v in gds_all.items() if any(magic_gds(*p) != p for p in v))
-    MARKERS_ = [m for m in MARKERS if m[1] in gds]
+    MARKERS_ = [m for m in MARKERS if m[1].split(',')[0] in gds]
     o = Out()
 
     contact_of = {}
@@ -644,7 +668,7 @@ def generate(drc=None):
     outlayer('POLY', 'allpoly,pc')
     outlayer('CT', 'allcont', ops=['squares 0 90 110'])
     for m in MARKERS_:
-        if m[1] in gds:
+        if m[1] in gds and len(m) < 4:
             outlayer(m[1], m[0])
     for mt in METALS:
         t = mt[0]
@@ -802,10 +826,14 @@ def generate(drc=None):
 
     o(' # ---- literal marker / implant layers')
     for m in MARKERS_:
-        if m[1] in gds:
-            o(' layer %s %s' % (m[0], m[1]))
+        if m[1].split(',')[0] in gds:
+            o(' layer %s %s' % (m[0], ','.join(l for l in m[1].split(',') if l in gds)))
+            for sub in (m[4].split(',') if len(m) > 4 else []):
+                if sub in gds:
+                    o('  and-not %s' % sub)
+                    note(sub)
             o()
-            note(m[1])
+            note(*m[1].split(","))
 
     for name in sorted(used):
         if name not in gds:
@@ -823,9 +851,22 @@ def generate(drc=None):
 
     # ---------------------------------------------------------------- drc
     o('drc')
-    o(' style drc variants (fast),(full),(routing)')
+    o(' style drc variants (fast),(full),(routing)%s' % ''.join(
+        ',(%s)' % v for v in (drc.variants() if drc is not None else [])))
     o(' scalefactor 10')
     o()
+    if drc is not None:
+        o(' # Rules translated from the Calibre DRC deck by svrf2magic_drc.py; rule names and')
+        o(' # values are the Calibre ones. Coverage: hacking/magic/drc_coverage.txt')
+        for line in drc.summary().split('\n')[:2]:
+            o(' # ' + line)
+        o(' # Several CIF styles (at most 255 layers each): run every DRC variant listed in')
+        o(' # ics55_drc_waivers.json, e.g. with libs.tech/librelane/librelane_plugin_ics55/')
+        o(' # scripts/ics55_drc_all.tcl (LibreLane step ICS55.MagicDRC)')
+        o()
+        o(drc.drc_section().rstrip())
+        o(' # The LEF rules below come after the translated ones: Magic keeps one message for\n'
+          ' # identical rules, the first one')
     # Minimum width / spacing of every routing and cut layer from the technology LEF, in all
     # variants. Besides being checks, Magic's LEF / DEF reader takes the default wire width
     # of a layer from its width rule (without one, "def read" of a pin does not return).
@@ -851,13 +892,6 @@ def generate(drc=None):
         o(' width allcont %d "CT width < %%d (technology LEF)"' % round(w * 1000))
         o(' spacing allcont allcont %d touching_ok "CT spacing < %%d (technology LEF)"' % round(sp * 1000))
     o()
-    if drc is not None:
-        o(' # Rules translated from the Calibre DRC deck by svrf2magic_drc.py; rule names and')
-        o(' # values are the Calibre ones. Coverage: hacking/magic/drc_coverage.txt')
-        for line in drc.summary().split('\n')[:2]:
-            o(' # ' + line)
-        o()
-        o(drc.drc_section().rstrip())
     o('end')
     o()
 
@@ -869,6 +903,13 @@ def generate(drc=None):
         o('  obs obs%s %s' % (mt[0], mt[6]))
     for v in VIAS:
         o('  cut %s %s' % (v[0], v[4]))
+    # OBS geometry on a cut layer (the ics55io pads and some 9-track cells list the cuts
+    # inside their obstructed metal) is an obstruction too: without these lines Magic
+    # paints it as a real via, whose metals are only the cut while the metal around it is
+    # obsmN; the DRC then reports Vn enclosure, Mn width / area on every such cut
+    # (demo_chip, abstract views: ~1900 markers on the pad ring edge). PIN cuts stay vias.
+    for v in VIAS:
+        o('  obs obs%s %s' % (v[2], v[4]))
     o('end')
     o()
 
@@ -1002,11 +1043,15 @@ def gds_type_map():
         for l in v[1]:
             names[l] = v[0]
     for m in MARKERS:
-        names[m[1]] = m[0]
+        for l in m[1].split(','):
+            names[l] = m[0]
     out = {}
     for n, t in names.items():
         for ld in gds.get(n, []):
             out[ld] = t
+    # types read with layers subtracted: {type: GDS (layer, datatype) list}
+    minus = {m[0]: sorted(ld for sub in m[4].split(',') for ld in gds.get(sub, []))
+             for m in MARKERS if len(m) > 4}
     # planes of every type and alias, from the generated types / contact / aliases sections
     text = generate(None)
     sec = None
@@ -1049,7 +1094,7 @@ def gds_type_map():
             p = planes.get(t, set())
             common = set(p) if common is None else common & p
         planes[a] = common or set()
-    return out, planes
+    return out, planes, minus
 
 
 # ------------------------------------------------------------------------------------------
@@ -1189,6 +1234,8 @@ def main():
         drc = svrf2magic_drc.translate(*gds_type_map())
         with open(a.report, 'w') as f:
             f.write(drc.summary())
+        with open(os.path.join(os.path.dirname(a.out), 'ics55_drc_waivers.json'), 'w') as f:
+            f.write(drc.waiver_json())
         print('\n'.join(drc.summary().split('\n')[:2]))
     text = generate(drc)
     with open(a.out, 'w') as f:

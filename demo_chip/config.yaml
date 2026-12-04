@@ -1,3 +1,7 @@
+# demo_chip with the generated IO library ics55io (experimental, see iocell_gen/README.md):
+# same core and macros as demo_chip, pads C4MIO_* (IOPadIn, IOPadOut16mA, IOPadInOut4mA and the
+# four supply pads). Run demo_counter first (its final views are the macro).
+
 meta:
   version: 3
   flow: Chip
@@ -10,9 +14,13 @@ meta:
     # Magic reports some overlaps which can be ignored
     Checker.IllegalOverlap: null
 
-    # Disable KLayout DRC
-    #KLayout.DRC: null
-    #Checker.KLayoutDRC: null
+    # KLayout DRC, density and antenna of this 1.6 mm chip are SKIPPED (see the memory note in
+    # iocell_gen/ics55io/README.md): flat DRC with 4 jobs took about 54 GB and made the system
+    # close other programs, antenna did not finish in 4 h; density took 4 h with a PDK bug that ran the
+    # whole deck, fixed since but not measured again. Check the
+    # filled GDS with Calibre, or remove these lines on a machine with enough memory and time.
+    KLayout.DRC: null
+    Checker.KLayoutDRC: null
 
     # Magic DRC (translated subset of the Calibre deck, on the routing over the
     # cell abstracts, MAGIC_DRC_USE_GDS below) and Magic extraction + Netgen LVS
@@ -25,13 +33,11 @@ meta:
     # above 255. The GDS is the KLayout one (PRIMARY_GDSII_STREAMOUT_TOOL).
     Magic.StreamOut: null
 
-    # Disable KLayout antenna check
-    #KLayout.Antenna: null
-    #Checker.KLayoutAntenna: null
+    KLayout.Antenna: null
+    Checker.KLayoutAntenna: null
 
-    # Disable KLayout density check
-    #KLayout.Density: null
-    #Checker.KLayoutDensity: null
+    KLayout.Density: null
+    Checker.KLayoutDensity: null
 
     # Save time
     #OpenROAD.IRDropReport: null
@@ -45,6 +51,9 @@ meta:
     # This can help in some cases where the target
     # density cannot be met using KLayout.
     #KLayout.Filler: Magic.Filler
+
+# the IO library (also: librelane --pad ics55io)
+PAD_CELL_LIBRARY: ics55io
 
 DESIGN_NAME: chip_top
 VERILOG_FILES:
@@ -119,18 +128,22 @@ GND_NETS:
 
 # Clock
 CLOCK_PORT: clk_PAD
-CLOCK_NET: clk_pad/C
+CLOCK_NET: clk_pad/p2c
 
 CLOCK_PERIOD: 20
+# board load on the output pads (fF): the pad liberty is characterized for 2 .. 50 pF
+OUTPUT_CAP_LOAD: 10000
 
 # Floorplanning
 FP_SIZING: absolute
-# 1.6mmx1.6mm as an example
-# For core area, we reduce the IO size, and some for the ring
-# 12.45*2 + 10*2 + 5 + 130 ~= 180, plus the seal ring: the PDK sets PAD_EDGE_SPACING 20
-# (10 um ring + 10 um isolation, KLayout.SealRing draws it on the die edge) -> 200
+# 1.6 x 1.6 mm. The pad ring: seal ring + bond pads (PAD_EDGE_SPACING 85 of ics55io/config.tcl)
+# + 180 um IO cells = 265 um from the die edge; the core ring (offset 12.45 + 2 x (10 + 5) um)
+# needs ~43 um more -> core from 320 um
 DIE_AREA: [0, 0, 1600, 1600]
-CORE_AREA: [200, 200, 1400, 1400]
+CORE_AREA: [320, 320, 1280, 1280]
+# pad spacing in steps of 2 um: the remaining space at both ends of a side must be a multiple of
+# the 1 um pad site (ics55io_site), which holds when the space between pads is even
+PAD_SPACING_MULTIPLE: 2
 
 # Increase for more logic
 # on your die
@@ -168,18 +181,22 @@ MACROS:
         - dir::../demo_counter/runs/debug_ics/final/lib/nom_ss_125C_1v08/counter__nom_ss_125C_1v08.lib
       "*_tt_025C_1v20":
         - dir::../demo_counter/runs/debug_ics/final/lib/nom_tt_025C_1v20/counter__nom_tt_025C_1v20.lib
+      "*_ss_n40C_1v08":
+        - dir::../demo_counter/runs/debug_ics/final/lib/nom_ss_n40C_1v08/counter__nom_ss_n40C_1v08.lib
+      "*_ff_125C_1v32":
+        - dir::../demo_counter/runs/debug_ics/final/lib/nom_ff_125C_1v32/counter__nom_ff_125C_1v32.lib
     instances:
       # Make sure to specify the macros in pdn_cfg.tcl
       i_chip_core.counter_1:
-        location: [390, 390]
+        # same offset from the core origin as in demo_chip (190 / 660 um): the macro PDN
+        # connects only where its pins meet the core stripes (pitch 16 from the core origin)
+        location: [510, 510]
         orientation: N
       i_chip_core.counter_2:
-        location: [860, 390]
+        location: [980, 510]
         orientation: N
 
-# KLayout DRC still reports the known standard cell issues (MET1_A_1/M2_A_1 pin
-# areas, PO_A_1, NW1_W_1 at row ends without endcaps), see
-# icsprout55/libs.tech/klayout/tech/testing/README.md. Report, but do not fail.
+# KLayout DRC: report, but do not fail (see README.md of this demo for what it reports).
 ERROR_ON_KLAYOUT_DRC: false
 
 # Magic DRC: the translated subset of the Calibre deck (hacking/magic/README.md).
@@ -202,6 +219,6 @@ PDN_MACRO_CONNECTIONS:
 # Custom PDN config to connect macros
 PDN_CFG: dir::pdn_cfg.tcl
 
-# Pads with outputs the design leaves open
+# The bond pad cells have a pin (pad) that place_bondpad does not connect
 IGNORE_DISCONNECTED_MODULES:
-- PDBSDU
+- C4MIO_Bondpad

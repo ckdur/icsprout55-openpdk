@@ -37,9 +37,8 @@ test design, own OpenROAD flow: `cd adpll_gen && make PDK=ics55`).
   Timing derate, uncertainty and output load are not validated.
 - State: `demo_counter` passes (Netgen + KLayout LVS, KLayout DRC only `CHIPEDGE_EN_1`); `adpll_gen` routes with
   0 violations, both LVS match, KLayout DRC = Calibre (density, CHIPEDGE), setup timing not met in its 1 GHz
-  digital paths. `demo_antenna` (4 mm die) and `demo_sim` use 9-track cells. **Open:** `demo_chip` is rewritten
-  for the new IO but not run. The regression (`testing/`) has 9-track and new IO testcases only.
-- **Default IO is the generated `ics55io` since 2026-12-03** (vendor IO unusable, SYMBI-94; `--pad IC055L_GPIO3P3V_CDG` still selects it; `demo_chip` still lists vendor pad cell names and needs porting to `demo_chip_ics55io`). The 7-track tickets SYMBI-27..33 are cancelled.
+  digital paths. `demo_antenna` (4 mm die) and `demo_sim` use 9-track cells. **Open:** `demo_chip` is now the `ics55io` chip (vendor IO version removed), not re-run with the current flow. The regression (`testing/`) has 9-track and new IO testcases only.
+- **Default IO is the generated `ics55io` since 2026-12-03** (vendor IO unusable, SYMBI-94; `--pad IC055L_GPIO3P3V_CDG` still selects it). The 7-track tickets SYMBI-27..33 are cancelled.
 - **The ICS55 v2 IO GDS has no active (2/1) and no drawn gate poly (41/1) layers**: no IO transistor can be
   extracted (LVS: `no_layout_devices`, never a pass) and `CT_EN_1` etc. fire on it (Calibre too).
 
@@ -95,8 +94,6 @@ cd demo_antenna && bash run.sh
 # ngspice model demos
 cd demo_sim && ./run.sh
 
-# Chip with the generated IO cells (Chip flow, 9-track core, demo_counter macro)
-cd demo_chip_ics55io && bash run.sh
 ```
 
 `icsprout55/libs.ref` is gitignored and only exists after `install.sh`; the regression and demos need it.
@@ -159,7 +156,8 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
   demo `run.sh`). Provides step `ICS55.KLayoutLVS`, because upstream `KLayout.LVS` only runs for IHP PDKs. Either in
   place of Netgen (`"-Netgen.LVS": OpenROAD.WriteCDL` + `Netgen.LVS: ICS55.KLayoutLVS`) or next to it
   (`"+Netgen.LVS": ICS55.KLayoutLVS`, demo_counter): it then adds its error count to Netgen's, so one Checker.LVS
-  covers both, and keeps the Magic extracted SPICE view. Step `ICS55.TapEndcapInsertion` (substitutes
+  covers both, and keeps the Magic extracted SPICE view. Step `ICS55.MagicDRC` (substitutes `Magic.DRC`): every Magic
+  DRC style plus the rule exemptions (see the Magic DRC item below). Step `ICS55.TapEndcapInsertion` (substitutes
   `OpenROAD.TapEndcapInsertion`): `place_endcaps` with `ENDCAP_CELL` at the row ends and
   `ENDCAP_HORIZONTAL_CELLS` in the top / bottom row of every row block, then `place_tapcells`
   (`scripts/tapcell_boundary.tcl`); without `ENDCAP_HORIZONTAL_CELLS` it is the upstream step.
@@ -212,16 +210,33 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
   - Magic only reads GDS layers <= 255: markers above (NODRC, SUBCKTLVS, PSUB, CHIPBLK, WELTXT/SUBTXT, ...) are read
     as `(L-256, D+100)` from a GDS converted with `magic_gds.py` (in the LibreLane plugin, `hacking/magic/magic_gds.py`
     calls it), ignored otherwise, never written.
-  - DRC: 151 full + 13 partial of the 711 Calibre rules (native rules + CIF rules on derived layers, 255 CIF layers
-    max per style, 58 rules do not fit); coverage per rule in `hacking/magic/drc_coverage.txt`. KLayout stays
-    signoff. 9TSVT (plain / abutted), ics55io and demo_counter: 0 Magic markers, as KLayout on those rules.
+  - DRC (`svrf2magic_drc.py`, per rule status and reason in `hacking/magic/drc_coverage.txt`): of the 711
+    Calibre rules 125 ok, 113 partial, 376 not expressible (reason listed per rule), 97 never apply.
+    The drawn front-end / metal layers are read a second time into DRC types (`drcact` .. `drcm7`, metal without
+    its slots, `drcnwres`, `drcctbar`); the CIF rules are split into several styles (`drc(full)`,
+    `drc(full2)` ...; at most 255 CIF layers each). **Run them all** with
+    `librelane_plugin_ics55/scripts/ics55_drc_all.tcl` (flat, one DRC tile, 5 nm grid) or in LibreLane with
+    `Magic.DRC: ICS55.MagicDRC` (plugin; also applies the per rule exemptions from
+    `libs.tech/magic/ics55_drc_waivers.json`). Plain `Magic.DRC` checks the native rules and the first style only.
+    Only the GDS reader fills the `drc*` copies: on DEF / LEF abstracts (`MAGIC_DRC_USE_GDS: false`)
+    `ICS55.MagicDRC` flattens and paints `drcm1` .. `drcm7` from the stream-out metal (`ics55_abstract_paint`;
+    without it every via cut gave a V*_EN marker, 1.4 M on demo_chip), so there only metal / via rules apply.
+    LEF OBS on cut layers is read as an obstruction, not a via (false markers on the ics55io pad abstracts).
+    Magic 8.3.697: the cifoutput region operators (`interacting`, `overlapping` ...) output nothing and crash next
+    to `squares`; selections use `bloat-all`. Differential test against KLayout:
+    `hacking/magic/testing/drc_diff.py` (random windows per rule, `--replay` to re-test old windows);
+    `drc_gds.py` compares one GDS rule by rule. 2026-12-04: no Magic-only marker in 1904 test windows (a fresh
+    window set found one: M4_W_1a at a corner contact left by slot subtraction), on the
+    9TSVT / ics55io libraries (NW1_R_1 equal), demo_counter or demo_chip (abstracts: 0); Magic misses some violations (`partial`
+    approximations, and next to NODRC / SRAM edges: exemptions are applied to the markers with a halo). KLayout
+    stays signoff.
   - Netgen compares against `libs.ref/<lib>/spice/<lib>_lvs.spice` (`CELL_SPICE_MODELS`), made by
     `hacking/magic/lvs_netlist.py` in install.sh: parametrised helper subckts inlined, CDL device stubs dropped,
     split gates reduced (`reduce_split_gates.py`). For `MAGIC_EXT_USE_GDS: true` substitute
     `Magic.SpiceExtraction: ICS55.SpiceExtraction` (plugin): converts the GDS, flattens `ICS55_MAGIC_FLATGLOB`
     (ics55io subcells), ties `ICS55_EXT_TIE_PINS` (9-track `VNW=VDD VPW=VSS`) and reduces split gates.
   - Library regressions: `hacking/magic/testing/lvs_lib.py` (Magic extraction + netgen per cell) and `drc_lib.py`
-    (Magic DRC vs. the KLayout goldens).
+    (Magic DRC, all styles and exemptions, vs. the KLayout goldens).
 - `icsprout55/libs.tech/klayout/tech/` — KLayout DRC (`ics55.drc`) and LVS (`ics55.lvs`) decks. Both are GENERATED
   from the vendor Calibre runsets in `icsprout55-pdk/pv/{DRC,LVS}/` by `hacking/svrf2klayout/` (SVRF parser, code
   generators and the Ruby runtimes that get embedded in the decks). Don't hand-edit the decks: change the translator
@@ -334,8 +349,9 @@ Open work is tracked in the SymbioticEDA Plane tracker (bugs.ckdur.dev, workspac
   are excluded since 2026-11-17 (AOI22X4 already was).
 - Magic: GDS layers > 255 need `magic_gds.py`; `MAGIC_EXT_USE_GDS: true` needs the step `ICS55.SpiceExtraction`
   (split gates, well pins; upstream `Magic.SpiceExtraction` fails on split stacks); netgen does not check the 9-track
-  wells; Magic DRC covers 151 + 13 partial Calibre rules (via enclosure only partly), no antenna, no density;
-  `MAGIC_GDS_FLATGLOB` for Magic.DRC on an ics55io chip is not set / tested.
+  wells; Magic DRC: 125 + 113 partial Calibre rules, no antenna, no density, no edge operations, needs GDS
+  input for the front-end rules (abstracts: metal / via rules only) and `ICS55.MagicDRC` for all styles (flat: memory grows with the design; filled demo_chip GDS 2 h, 17.8 GB, 2 LEF RV width markers on the seal ring seam); `MAGIC_GDS_FLATGLOB` for
+  Magic.DRC on an ics55io chip is not set / tested.
 - The standard cell libraries have no endcap cells (7-track: fillers instead, see Architecture; a design that does
   not substitute `ICS55.TapEndcapInsertion` only gets the row end `FILLER1`, and the cells in its top / bottom
   rows report `NP_EN_3` / `PP_EN_3`; 9-track: not checked). OpenROAD `tapcell` inserts no taps in rows shorter

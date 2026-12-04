@@ -94,6 +94,13 @@ other (counts differ for `CT_EN_1`, `NW1_R_1` and `MET1_D_3` on the IO). On the 
 (routed 9-track block) the markers are identical per rule (density, `CHIPEDGE_EN_1`). The goldens are
 deep mode runs; the three `drc_stdcell_9T*` testcases were not compared as such.
 
+2026-12-04 (`results/status_2026-12-04.md`, flat, Calibre vs KLayout vs Magic / Netgen): identical on
+`drc_abut_9TSVT`, `drc_ics55io`, `demo_counter`, `adpll_gen` and in LVS verdict on every 9TSVT cell. The
+`drc_stdcell_9TSVT` container cell differs on `LU_S_2_PTAP`: Calibre has 10774 markers, KLayout 10734.
+The cause is `SIZE ... STEP ... BEVEL` (BEVEL is ignored). Calibre LVS of 4 ics55io pad cells is INCORRECT
+with the default `SOFT_CHECK TRUE`: their `iovss` is split and joined only through the substrate. The KLayout
+deck makes `SCONNECT` a hard connect, so it matches. The pad ring of `demo_chip` is CORRECT in Calibre.
+
 ### LVS
 
 9-track: all 711 cells with devices match in each of SVT / HVT / LVT (the 8 `FILL*` cells have none).

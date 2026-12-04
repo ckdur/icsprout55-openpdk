@@ -109,8 +109,22 @@ view (the Magic extraction) is not replaced by the KLayout netlist.
   meta:
     substituting_steps:
       Magic.SpiceExtraction: ICS55.SpiceExtraction
+
+  ICS55.MagicDRC    Magic.DRC with every DRC style of ics55.tech: the translated
+                    Calibre rules need more derived layers than one Magic CIF
+                    style holds (255), so they are split over drc(full),
+                    drc(full2), ... (scripts/ics55_drc_all.tcl runs them all and
+                    merges the markers). The GDS is read in the ics55.tech layer
+                    numbering (NODRC, PSUB, HRPBLK ... above 255) and the Calibre
+                    rule exemptions (NOT INSIDE NODRC ...) are applied from the
+                    GDS (magic_drc.py). Report and metric as Magic.DRC.
+
+  meta:
+    substituting_steps:
+      Magic.DRC: ICS55.MagicDRC
 """
 
+import json
 import os
 from decimal import Decimal
 from typing import List, Optional
@@ -120,7 +134,9 @@ from librelane.config import Variable
 from librelane.state import DesignFormat
 from librelane.steps import Step
 from librelane.steps.klayout import LVS as KLayoutLVS
-from librelane.steps.magic import SpiceExtraction
+from librelane.common.drc import DRC as DRCObject
+from librelane.steps.magic import DRC as MagicDRC
+from librelane.steps.magic import MagicStep, SpiceExtraction
 from librelane.steps.openroad import FillInsertion, OpenROADStep, TapEndcapInsertion
 
 
@@ -384,3 +400,78 @@ class ICS55SpiceExtraction(SpiceExtraction):
                 f"Extracted netlist: well pins tied in {ntie} subcircuits, {nred} split stacks merged"
             )
         return views, metrics
+
+
+@Step.factory.register()
+class ICS55MagicDRC(MagicDRC):
+    """
+    Magic DRC with every DRC style of ics55.tech. The translated Calibre rules need
+    more derived layers than one Magic CIF style holds, so they are split over the
+    DRC variants drc(full), drc(full2), ... (libs.tech/magic/ics55_drc_waivers.json,
+    "styles"); LibreLane's Magic.DRC only runs drc(full). The markers of all styles
+    are merged, the Calibre rule exemptions (NODRC, SRAMALL, ... regions, which Magic
+    cannot apply per rule) are applied from the GDS, and the report has the format of
+    Magic.DRC (drc.magic.rpt / .lyrdb, magic__drc_error__count).
+    With MAGIC_DRC_USE_GDS false (DEF / LEF abstracts) the design is flattened and the
+    metal DRC copies (drcm1 ..) are painted from the routing, vias and pins
+    (ics55_abstract_paint): only metal / via rules apply, no exemptions.
+
+    meta:
+      substituting_steps:
+        Magic.DRC: ICS55.MagicDRC
+    """
+
+    id = "ICS55.MagicDRC"
+    name = "DRC (ICS55, all Magic DRC styles)"
+
+    config_vars = MagicDRC.config_vars + [
+        Variable(
+            "ICS55_MAGIC_DRC_STYLES",
+            Optional[List[str]],
+            "Magic DRC styles to run; default: the 'styles' list of "
+            "libs.tech/magic/ics55_drc_waivers.json.",
+        ),
+    ]
+
+    def _waivers_json(self):
+        return os.path.join(
+            self.config["PDK_ROOT"], self.config["PDK"], "libs.tech", "magic", "ics55_drc_waivers.json"
+        )
+
+    def get_script_path(self):
+        return os.path.join(os.path.dirname(__file__), "scripts", "magic_drc.tcl")
+
+    def prepare_env(self, env, state):
+        env = super().prepare_env(env, state)
+        styles = self.config["ICS55_MAGIC_DRC_STYLES"]
+        if not styles:
+            with open(self._waivers_json()) as f:
+                styles = json.load(f)["styles"]
+        env["ICS55_MAGIC_DRC_STYLES"] = " ".join("{%s}" % s for s in styles)
+        if self.config["MAGIC_DRC_USE_GDS"] and env.get("CURRENT_GDS"):
+            # marker layers above 255 (NODRC, PSUB, HRPBLK, SUBCKTLVS ...) for Magic
+            from .magic_gds import convert
+
+            dst = os.path.join(self.step_dir, "magic_layers.gds")
+            convert(env["CURRENT_GDS"], dst)
+            env["CURRENT_GDS"] = dst
+        return env
+
+    def run(self, state_in, **kwargs):
+        from .magic_drc import apply_waivers, read_raw, write_librelane_report
+
+        views, metrics = MagicStep.run(self, state_in, **kwargs)
+        reports = os.path.join(self.step_dir, "reports")
+        markers = read_raw(os.path.join(reports, "drc.magic.raw"))
+        gds = str(state_in[DesignFormat.GDS]) if self.config["MAGIC_DRC_USE_GDS"] else None
+        kept, dropped = apply_waivers(markers, self._waivers_json(), gds, self.config["DESIGN_NAME"])
+        info(f"Magic DRC: {len(markers)} markers, {dropped} in rule exemption regions")
+        rpt = os.path.join(reports, "drc.magic.rpt")
+        write_librelane_report(kept, self.config["DESIGN_NAME"], rpt)
+        with open(rpt, encoding="utf8") as f:
+            drc, count = DRCObject.from_magic(f)
+        with open(os.path.join(reports, "drc.magic.lyrdb"), "wb") as f:
+            drc.to_klayout_xml(f)
+        metrics["magic__drc_error__count"] = count
+        return views, metrics
+

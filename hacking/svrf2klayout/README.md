@@ -201,6 +201,12 @@ DRC
   predates the runtime fixes of 2026-11-26 below; the current state is in the testing README.
 * Known approximations: DENSITY windows (BACKUP/GRADIENT), `DRAWN ACUTE/OFFGRID` (not supported),
   projection enclosure against diagonal edges, WITH WIDTH on non-orthogonal shapes.
+* Found 2026-12-04 (`testing/results/status_2026-12-04.md`), not fixed:
+  - `SIZE ... INSIDE OF ... STEP s BEVEL 4` (LU_S_1c/1d, LU_S_2_*): `sv_size` ignores BEVEL and uses
+    a step of `d / ceil(d / s)`. On the 9TSVT container cell KLayout misses 40 of 10774 `LU_S_2_PTAP` edges.
+  - LVS: `SCONNECT` is emitted as a hard connect. With the deck default `SOFT_CHECK TRUE`, Calibre does
+    not join two tap nets through `bulk_all` / the wells; KLayout does. Four standalone ics55io pads (split
+    `iovss`) match in KLayout but are INCORRECT in Calibre.
 * Seal ring (`ics55_sealring.py`, 300 x 300 um test die): identical to Calibre on all 712 rules,
   SRCK_* included (a 2.1 um outer ring is caught by SRCK_4 / SRCK_5 in both tools).
 * Runtime fixes of 2026-11-17, each settled with Calibre on `tests/micro`:

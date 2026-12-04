@@ -79,9 +79,9 @@ the vendor IO.
 Deck switches for these cells: KLayout / Calibre DRC `IO=1825`, LVS `IO=TGOX_25` (the PDK config
 sets them with `--pad ics55io`; the deck defaults 1833 / TGOX_33 are the former TG devices).
 
-## Chip level (demo_chip_ics55io, 2026-11-28)
+## Chip level (demo_chip, 2026-11-28)
 
-`demo_chip_ics55io/`: demo_chip's core (9-track ICsprout55_9TSVT_basic, two `demo_counter`
+`demo_chip/`: demo_chip's core (9-track ICsprout55_9TSVT_basic, two `demo_counter`
 macros) with 32 ics55io pads (10 + 2 IOPadIn, 8 IOPadOut16mA, 8 IOPadInOut4mA, one of each
 supply pad), 1.6 x 1.6 mm, LibreLane 3.0 Chip flow, run tag `ics55io`:
 - Pad ring, bond pads (`place_bondpad`, one T4M2 terminal per bond pad, supplies included),
@@ -134,4 +134,4 @@ measured on this chip.** Run big jobs one at a time, in a container with a memor
 
 See `hacking/io_gen/README.md` (Step 4) for the run: per cell KLayout DRC (density windows only)
 and Calibre with the same counts, KLayout LVS match with device check and negative control,
-antenna, a pad row / pad ring, and `demo_chip_ics55io` (chip level).
+antenna, a pad row / pad ring, and `demo_chip` (chip level).

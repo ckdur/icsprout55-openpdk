@@ -153,7 +153,7 @@ The vendor 7-track libraries (ICS55 v1) are deprecated and no longer installed.
 `ics55io` is not silicon proven and **not ESD or latch-up qualified** (the ESD MOS layout rules are not
 evaluated on it). It has **no power-on control: VDD must be up before IOVDD, and IOVDD down before VDD.** Its
 output drive differs from the cell names and its liberty has no power data. Read `iocell_gen/ics55io/README.md`
-before using it. `demo_chip_ics55io` is a chip with these pads.
+before using it. `demo_chip` is a chip with these pads.
 
 ## How to use this repository:
 

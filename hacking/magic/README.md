@@ -173,45 +173,173 @@ Magic. The antenna diode cells ANT2 / ANT4 get a liberty from `hacking/antenna_l
 
 ## DRC translation
 
-`svrf2magic_drc.py` (coverage per rule in `drc_coverage.txt`): of 711 Calibre rules 151 are
-translated fully and 13 partly (sound: no false markers, some violations missed), 446 skipped, 101
-never apply (other metal options, SRAM, ...); 107 native and 88 CIF rules, 250 of 255 CIF layers.
-(2026-11-13: 142 / 20, of which some were unsound, see the fixes below.)
+`svrf2magic_drc.py` translates the expanded Calibre deck rule by rule; `drc_coverage.txt` has
+the status and reason of every rule, `libs.tech/magic/ics55_drc_waivers.json` the DRC styles to
+run and the exemption regions per rule. Status:
 
-- native rules (variants `fast`, `full`): width / spacing / surround / area on layers that are
-  unions of drawn layers (also `X NOT <layer Magic does not have>`, e.g. `MET1o NOT MET1sloti`).
-  `EXT ... OPPOSITE` becomes `edge4way` with corner distance 0 (Magic's `spacing` always checks
-  corner to corner).
-- CIF rules (variant `full`): `cifwidth`, `cifspacing`, `cifarea`, and `cifmaxwidth ... 0
-  bend_illegal` (layer must be empty) on derived layers. Derived layers are templayers of the CIF
-  output style `drc`, built with and / and-not / or / grow / shrink / `bloat-all` (INTERACT,
-  INSIDE, OUTSIDE, ENCLOSE; seeded from inside the flooded layer, which is a CIF layer so that
-  stacked contact types are included) / `close` (HOLES) / `squares`.
-- `NOT RECTANGLE X == a BY == a` (fixed cut size, `V1_W_1` ...): `width a` plus "X minus the
-  a x a squares it holds is empty" (Magic's `maxwidth` only bounds the narrow side).
-- `RECTANGLE ENCLOSURE ... GOOD` (`V*_EN_2*`, `CT_EN_4*`): partial, `surround` with the smallest
-  enclosure of all GOOD sets on every side plus the largest needed on two opposite sides
-  (`directional`). Enclosures that pass only through a specific GOOD combination are missed.
-- `ENC` in CIF: the error region next to the parts of the inner layer outside the outer one is
-  dropped (where poly leaves SAB its edges are perpendicular to the SAB edge, Calibre does not
-  measure them). Two-layer `EXT` in CIF: shapes of the second layer that touch or cross the first
-  are left out (Calibre measures exterior edges only). Both partial near such crossings.
-- Lower bound `> 0` (zero allowed, `TG_EX_*`, `DG_*`): skipped for `ENC` and two-layer CIF `EXT`
-  (Magic flags coincident edges / touching shapes there).
-- Exemption wrappers (`... NOT INSIDE NODRC`, `NOT INTERACT SRAMALL`, `NOT <waiver marker>`, also
-  through named intermediate layers) are stripped: Magic cannot exempt regions per rule. Waiver
-  markers: NODRC, SRAMALL, SRINGBLK, INDALL, LATCHUP, SRBLK, GRID, EFUSEALL, ESDIOE, LDMOS.
-- CIF budget: whole rules only, greedily by the layers they still need after sharing; recommended
-  rules (`_R_`) and the special resistors (`NWres*`, `AAres*`, `HRP*`) last. 58 rules do not fit
-  (among them `NP_EN_3` / `PP_EN_3`, `DNW_S_5`, the resistor rules); a second style would be needed
-  for them, LibreLane runs `drc(full)` only.
-- skipped: edge operations, WITH WIDTH, LENGTH, ANGLE, DENSITY, NET AREA RATIO (antenna), WITH
-  TEXT, AREA as a selection, constrained INTERACT counts, CONNECTED spacing, PROJECTING / PARALLEL
-  / ANGLED filters.
-- Magic contact and via types always carry their metal, so "cut not enclosed by metal" cannot
-  be seen directly (the enclosure rules above check it through `surround`).
-- The translation uses the deck defaults (IO `TGOX_33`); with ics55io (`IO=1825`) KLayout
-  evaluates a few TGOX / OD edge rules differently.
-- `ALPAD` (aluminium pad of the bond pad cells) is a marker type, for `RDL_EN_2`.
+- `ok`: every output translated with operations believed exact (checked by the differential test
+  below, which is the authority: a rule is only "equal to KLayout" where the test says so);
+- `partial`: translated, with the named approximation (note in `drc_coverage.txt`) or with
+  outputs missing;
+- `no`: not expressible in Magic's DRC, or not exactly (reason given per rule, grouped in the
+  summary): a rule is never approximated silently. This includes rules on a drawn layer Magic does
+  not read and rules that need two drawn layers Magic reads into one type (CTi / CTbar etc.);
+- `never`: uses layers Magic does not read and that the deck defaults never draw (other metal
+  stacks, SRAM, ...).
+
+Status (`drc_coverage.txt`, 711 rules): **125 ok, 113 partial, 376 not expressible, 97 never apply**; 86 native Magic rules, 219 CIF rules on 1127 CIF layers in 5 styles.
+
+### How the rules are built
+
+Inspired by the SkyWater sky130A and IHP sg13g2 Magic tech files (native width / spacing /
+surround rules in `(fast),(full)`, derived-layer `cifmaxwidth ... bend_illegal` error layers in
+`(full)` only, density / antenna left to KLayout), but generated, and with several CIF styles:
+
+- Drawn-layer copies. Magic's device types hold ACT / POLY / CT only where the type model puts
+  them (ACT without NP / PP and a CT on neither ACT nor POLY are not read; a contact or via type
+  implies its metals). The DRC therefore reads ACT, POLY, CTi, CTbar, NW1res and MET1 .. MET5,
+  T4M2, RDL a second time into marker types (`drcact`, `drcpoly`, `drcct`, `drcctbar`,
+  `drcnwres`, `drcm1` .. `drcm7`, one plane each, not written to GDS, not extracted); the
+  translated rules use these. `drcm1` .. `drcm6` are the metal without its slot layer
+  (`cifinput ... and-not MnSlot`), so `METn NOT METnslot` is exact. Only the GDS reader fills
+  these copies. A design read from DEF / LEF (`MAGIC_DRC_USE_GDS: false`, abstract views) has
+  routing, vias and pins as `m1` / `via1` ... only: every `Vn NOT METn` rule then fired on every
+  via cut (V1_EN_* .. V4_EN_* in `drc(full2)`: 1404684 markers on demo_chip, 8596 on
+  demo_counter read from DEF). `ics55_drc_all.tcl` therefore has `ics55_abstract_paint` (used by
+  `ICS55.MagicDRC` in DEF / LEF mode): the design is flattened and `drcm1` .. `drcm7` are painted
+  from the CIF output layers of the `gdsii` style (`cif paint MET1 drcm1` ...), i.e. exactly the
+  metal a Magic stream-out would hold (LEF OBS are `obsm*` types and not written). On abstracts
+  only the metal / via rules see anything (the front-end copies stay empty, cell internals
+  behind OBS are not checked, no exemption regions without a GDS). Checked: demo_counter from
+  DEF 8596 -> 0, with one `drcm2` patch erased over a V1 cut V1_EN_5a_5b / V2_EN fire again;
+  demo_chip 1404684 -> 0 (4.5 min, 1 GB).
+- LEF OBS on a cut layer (the ics55io pads list cuts inside their obstructed metal) is read as
+  an obstruction (`obs obsmN VIAn` in the `lef` section), not as a via: as a via its metals
+  were only the cut, the metal around it `obsmN`, and V1 / V2 enclosure, M2 width and M1 / M2
+  area fired on every such cut (1158 markers on the 23 pad abstracts, 1868 on the demo_chip pad
+  ring edge). PIN cuts stay vias.
+- Native rules (variants `fast`, `full`): `width`, `spacing`, `surround`, `area`, `edge4way`
+  (`EXT ... OPPOSITE`: corner distance 0) on unions of drawn layers that share a plane. The DRC
+  runs with `drc euclidean on` (Calibre's default metric).
+- CIF rules: `cifwidth`, `cifspacing`, `cifarea` and `cifmaxwidth X 0 bend_illegal` (X must be
+  empty) on templayers built from `and` / `and-not` / `or` / `grow` / `shrink` /
+  `bloat-all` / `close` / `squares`:
+  - INTERACT / INSIDE / OUTSIDE / ENCLOSE / TOUCH (and their NOT forms): `bloat-all` from a
+    seed inside the selected layer, i.e. whole connected regions are kept or dropped. Touching
+    is a 1 nm grow of the other layer, outside it, with `not-square`: a corner-only contact
+    (one 1 x 1 nm square) does not count, as in Calibre / KLayout. Magic 8.3.697 has region operators (`interacting`, `overlapping`, ...)
+    but they never output anything (their copy loop pushes no tile; fixed upstream after
+    8.3.697, commit 2c6d97b2) and the flagged ones crash the style load next to `squares`
+    (CIFTechFinal takes their flag for a BloatData pointer); they are not used.
+  - `AREA X < a` as a selection: the regions of X are the enclosed space of a 1 nm frame around
+    X, `close` fills those below a. Magic scales the `close` argument linearly with the grid
+    rescale: the value is written for the 5 nm internal grid that `ics55_drc_all.tcl` always
+    sets (`scalegrid 1 2`).
+  - `WITH WIDTH`: opening by the width (`shrink s`, `grow s`, s = (w - 1) / 2, exact on the
+    5 nm grid), as the KLayout runtime defines it.
+  - `HOLES`: `close` without a limit (HOLES INNER taken as all holes; HOLES EMPTY / with an
+    area constraint is `no`); `XOR`: two `and-not` and an `or`; `NOT RECTANGLE X == a BY == a`: width a plus "X minus the a x a squares it
+    holds is empty" (the squares go through a templayer: `squares` straight on the stacked
+    contact types crashes 8.3.697).
+- Several CIF styles: a style holds at most 255 layers; the rules are packed in deck order into
+  styles of <= 250 layers (`drc`, `drc2`, ...), each checked by its own DRC variant (`drc(full)`,
+  `drc(full2)`, ...). Rules whose layers grow / shrink by more than 1 um come last, so that only
+  the last style carries the large halo Magic adds to every check area.
+- Exemptions (`<check> NOT INSIDE NODRC`, `NOT INTERACT SRAMALL`, `NOT <marker>`, `AND <marker>`)
+  cannot be applied per rule in Magic; they are stripped from the rule and applied to the
+  markers afterwards from the GDS (`magic_drc.py`: a marker is dropped when it lies inside /
+  touches the region). Exemptions that are not a union of drawn layers make the rule partial.
+  A rule whose outputs have different exemptions gets one message per output (`... {i}`, waiver
+  key `<rule>#<i>`). Magic boxes of edge rules (width, spacing, enclosure) reach past the
+  violating shape by up to the rule distance, so for those the region is grown by that distance
+  (`halo` in the JSON); area and region rules are not grown. The cost: a violation within the
+  rule distance of the exemption region is dropped too (Magic's marker does not say which
+  shape violates), so near NODRC / SRAM / marker edges Magic misses some violations KLayout
+  reports (the KLayout-only windows of the `ok` width / spacing rules in the test below).
+- `ENC` is a CIF rule (`cifspacing` of the inner part inside the outer layer against a ring
+  just outside the outer layer), not Magic's `surround`: `surround` checks only the strip inside
+  the outer edges and flags e.g. SAB crossing an ACT edge, which Calibre measures differently.
+- Magic keeps only the first message of identical checks, so the translated rules are written
+  before the LEF width / spacing rules.
+
+Running all styles: `librelane_plugin_ics55/scripts/ics55_drc_all.tcl` (`ics55_drc_all <cell>
+<styles> <out>`), in LibreLane the step `ICS55.MagicDRC` (substitute `Magic.DRC:
+ICS55.MagicDRC`): GDS converted to the Magic layer numbering, all styles, exemptions, report
+and metric as `Magic.DRC`. Plain `drc(full)` (LibreLane's `Magic.DRC`) checks the native rules
+and the first CIF style only.
+
+The script checks flat and in one DRC tile: Magic checks every cell definition on its own (a
+connectivity rule such as NW1_R_1, "NW without a tap", would flag every cell whose tap is in
+another cell), and it builds the derived layers per DRC tile (by default 16 x the largest rule
+distance), which cuts the `bloat-all` regions at the tile edges. The cell is flattened, moved to
+positive coordinates and the step size set to twice its size (Magic places the tiles at odd
+multiples of half the step). Magic resets the step size to its default when it loads the CIF
+style of a DRC style, at its first check, so a check of a small box comes first (without it
+the default tiles, 24 .. 40 um, cut the NTAP / NW rings of the IO cells: false NW1_R_1 / CT_R_5). Memory and run time therefore grow with the design: the 23 ics55io
+cells (940 x 750 um flat) take about 8 min and 4 GB, mostly the last style (openings of 6 um and
+17.5 um: `M*_W_1b`, `RDL_W_1`). The filled demo_chip GDS (1.6 x 1.6 mm) takes 2 h 0 min and 17.8 GB
+(drc(full2) alone 68 min); after the exemptions it has 2 markers, a LEF RV width rule at a keyhole
+seam of the 45-degree seal ring polygon (status_2026-12-04.md). Larger chips would need windowing. Magic's periodic crash backup (the whole database every 10 min)
+is switched off: with the flat design it wrote tens of GB during one check.
+
+Approximations that make a rule `partial` (the test results show where they matter):
+
+- two-layer `EXT` in CIF: shapes of the second layer touching the first are left out (Magic's
+  two-layer `cifspacing` flags touching / crossing shapes, Calibre measures exterior edges);
+- `ENC` in CIF: inner parts outside the outer layer are not measured near the crossing;
+- `RECTANGLE ENCLOSURE ... GOOD`: `surround` with the enclosure every GOOD set implies (all
+  sides >= the smallest, two opposite sides >= the largest needed), on Magic's cut types (cuts
+  that Magic does not read as a contact are not checked);
+- layers of the other metal stacks (MET6 .. MET8, T2M, T4M1, T8M and their vias; the deck
+  default is 1P6M) are dropped from ORs / NOTs (never drawn in this stack);
+- the deck defaults are translated (IO `TGOX_33`); with ics55io (`IO=1825`) KLayout evaluates a
+  few TGOX / OD rules differently.
+
+Not expressible in Magic (`no`, never approximated; KLayout signoff covers them): edge layer
+operations (COIN / INSIDE / TOUCH EDGE, LENGTH, ANGLE, EXPAND EDGE, CONVEX EDGE: Magic DRC has
+no edge layers), RECTANGLE / ENCLOSE RECTANGLE selections, selections with a polygon count,
+EXTENT, a check result used as a layer, check options without Magic equivalent (PROJECTING,
+PARALLEL, ANGLED, CORNER TO EDGE, INSIDE ALSO, CONNECTED), zero distance allowed (`> 0`) where
+Magic flags touching, two-layer INT, WITH TEXT, a drawn layer Magic does not read (FUSEALL,
+FUTR, DEUPAD, ...), two drawn layers Magic reads into one type (VIAn / VIAnbar) where the rule
+needs only one, HOLES EMPTY / with area, DENSITY and NET AREA RATIO (antenna; KLayout only).
+
+### Differential test against KLayout
+
+```bash
+# inside the asic-all container, from the repo root (about 1 min with 8 samples (1904 windows), Magic about 20 s of it)
+python3 hacking/magic/testing/drc_diff.py --out /opt/ext/drc_diff --samples 8
+python3 hacking/magic/testing/drc_gds.py <design.gds> --out DIR    # one GDS, rule by rule
+```
+
+`drc_diff.py` generates for every translated rule N random windows from the drawn layers of the
+rule (rectangle sizes, gaps and enclosures around the rule's own values: value - 5 nm, value,
+value + 5 nm, 2x, 3x; 5 nm grid; implant / well context), checks the whole field with KLayout
+(the translated rules selected) and with Magic (all styles, exemptions applied), and compares
+every window for every rule: fires in both, KLayout only, Magic only, neither.
+
+Result (1904 windows, every translated rule tested on every window):
+
+| status | rules | Magic == KLayout | differ | not hit by the windows |
+|---|---|---|---|---|
+| ok | 125 | 101 | 16 | 8 |
+| partial | 113 | 30 | 42 | 41 |
+
+No window where Magic flags and KLayout does not (no false markers). Same result when the
+windows are replayed with the current tech (`--replay`, 2026-12-04 08:10). A fresh run with
+the same options (other windows, 94 / 20 / 11 ok, 29 / 43 / 41 partial) found **one Magic-only
+window: M4_W_1a** where MET4 NOT MET4slot leaves two pieces touching only at a corner; Magic's
+width check flags the corner contact (0.1 x 0.1 box at the corner), KLayout / the deck do not.
+A Magic artefact on a slot pattern that a design would not draw; not fixed.
+
+Rules where Magic misses violations KLayout reports (windows): AADUM_S_4 partial (6), AADUM_S_6 partial (1), AAres_EX_1 partial (2), AAres_S_1_PVT3 partial (1), ACT_EN_1 partial (1), ACT_S_6 partial (1), ACT_S_8 partial (4), CHIPEDGE_EN_2 partial (1), CT_EN_2b partial (1), CT_S_1 ok (1), CT_S_3 partial (1), DG_EN_1 partial (1), DNW_EN_1 partial (35), DNW_W_1 ok (1), HRP_S_1 ok (1), HRP_W_1 ok (3), M1DUM_S_13 partial (1), M2DUM_S_13 partial (1), M3DUM_S_13 partial (2), M4DUM_S_13 partial (2), M5DUM_S_13 partial (1), NP_W_1 ok (3), NW1_W_1 ok (1), NWresSTI_EX_1 partial (2), NWresSTI_S_1 partial (1), PODUM_S_4 partial (4), PODUM_S_6 partial (1), PODUM_S_7 partial (2), POLYres_EX_2 partial (1), PP_EN_3 partial (1), PP_S_1 ok (1), PP_W_1 ok (2), PSUB_EX_1 partial (1), PSUB_S_1 ok (1), PSUB_S_3 partial (5), PSUB_W_1 ok (1), PVT3_S_4 partial (2), RV_S_2 partial (1), SAB_EX_1 partial (12), SAB_EX_2 partial (15), SAB_EX_3 partial (6), SAB_S_1 ok (2), SAB_S_3 partial (18), SAB_S_5 partial (11), SAB_S_6 partial (7), SAB_W_1 ok (4), T4M2DUM_S_13 partial (1), T4V2_EN_2_EN_3 partial (1), TG_S_1 ok (1), TG_S_2 partial (1), TG_S_5 partial (5), TG_W_1 ok (2), ULLD_EX_1 partial (4), ULLD_S_1 ok (1), ULLD_S_2 partial (2), ULLD_S_4 partial (1), ULLD_W_1 ok (1), V4_EN_5a_5b partial (1).
+
+Every KLayout-only window of an `ok` rule has a NODRC / SRAM exemption edge next to the
+violation (the halo of the exemption, see above); the `partial` ones are their named
+approximations. Library and design checks (2026-12-04, `drc_lib.py` / `drc_gds.py`): 9TSVT
+library grid NW1_R_1 717 == 717 (same cells), 9TSVT abutted rows: same cells apart from the
+fillers (the KLayout attribution skips filler cells), ics55io: NW1_R_1 16 == 16, no other rule
+in either tool, demo_counter (9TSVT): no translated rule fires in either tool. No Magic-only
+marker anywhere.
 
 KLayout stays the signoff DRC / LVS.
