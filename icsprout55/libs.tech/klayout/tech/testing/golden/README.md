@@ -16,7 +16,7 @@ within 2 nm). Calibre ran the expanded vendor deck (`ICsprout_CalDRC_expanded.sv
 | `drc_stdcell_9THVT` | as SVT + NVT3_A_1 1 | every rule identical |
 | `drc_stdcell_9TLVT` | as SVT + NVT1_A_1 1 | every rule identical |
 | `drc_abut_9TSVT` | LU_S_2_NTAP 11794, LU_S_2_PTAP 10406, NW1_R_1, 5 density minima | identical except NW1_R_1 (819 in the golden): deep mode writes the untapped wells of the outer filler rows per cell (924 pieces), Calibre one polygon per row (20); the flat run agrees with Calibre |
-| `drc_abut_9T{H,L}VT` | **not yet updated**: still LU_S_2_NTAP 11860 / PTAP 10483 (deep, before the fixes). The `--update` run was stopped (host out of memory, another job); expected as SVT (11794 / 10406). Rerun `run_regression.py --tests drc_abut_9THVT,drc_abut_9TLVT --update` | not compared with Calibre |
+| `drc_abut_9T{H,L}VT` | as SVT, the same count per cell (23024 markers; before 2026-12-05: LU_S_2_NTAP 11860 / PTAP 10483) | identical to Calibre on every rule (11794 / 10406, 5 density minima) except NW1_R_1 (924 deep pieces vs 20), as SVT (2026-12-05) |
 | `drc_ics55io`, `drc_io` | see `../README.md` | flat runs compared with Calibre (status report) |
 | `ant_*` | | `ant_vehicle`: what Calibre reports |
 

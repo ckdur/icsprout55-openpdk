@@ -545,7 +545,10 @@ def sv_sel(kind, a, b, cons, neg, opts = {})
     end
     neg ? a.not_outside(b) : a.outside(b)
   when "enclose"
-    r = sv_cnt(a, :covering, b, mn, mx)
+    # Calibre: the polygons of a that enclose a polygon of b (with a count: that many). KLayout's
+    # covering also drops a polygon of a that another polygon of b crosses (NWresAA_S_4 missed,
+    # fuzz window 3359; tests/micro/enclose_cross.*): only the polygons of b inside a count.
+    r = sv_cnt(a, :covering, b.inside(a), mn, mx)
     neg ? a - r : r
   when "touch"
     if bk == :edge
@@ -1294,6 +1297,12 @@ def sv_check(kind, a, b, cons, opts = {})
           ep = a.space(*args)
         end
         swap = false
+      elsif !edge_mode && conn.nil?
+        # Calibre measures only the edges of each layer outside the other one (an edge of a
+        # inside b is an overlap, not a spacing; PODUM_S_7 / M1DUM_S_14 false markers,
+        # tests/micro/ext_inside.*), as INT / ENC below
+        ep = sv_eout(a.edges, b).separation(sv_eout(b.edges, a), *eargs)
+        swap = false
       else
         ep = a.separation(b, *args)
         swap = false
@@ -1318,11 +1327,12 @@ def sv_check(kind, a, b, cons, opts = {})
       raise "SVRF: ENC needs two layers" if b.nil?
       if !edge_mode && conn.nil?
         # Calibre only measures layer1 edges inside (or coincident with the
-        # inside of) layer2
+        # inside of) layer2, and layer2 edges outside layer1 (a layer2 edge inside layer1 is
+        # no enclosure: SAB_EX_1 / TG_EX_2 false markers, tests/micro/enc_inside.*)
         ae = a.edges
         be = b.edges
         ain = sv_ein(ae, b) + ((ae & be) & (a & b).edges)
-        ep = be.enclosing(ain, *eargs)
+        ep = sv_eout(be, a).enclosing(ain, *eargs)
         ep = sv_enc_drop_across(ep, b, hi, opts[:metric]) unless ep.is_empty?
       elsif edge_mode && bpoly && conn.nil?
         # edges against polygons (NP_EN_1: X = AA NOT COIN EDGE ... ENC X SDN): as above, only
@@ -1495,15 +1505,16 @@ def sv_check(kind, a, b, cons, opts = {})
     ep = sv_w(ep.data.remove_properties) rescue ep
   end
 
+  # ENC a b ... OUTSIDE ALSO: Calibre reports every edge of a outside b as a zero distance
+  # result: edge output one edge each, REGION output a 4 dbu strip inside a along each such
+  # edge (holes of b inside a, e.g. metal slots, carry no edge of a and are not flagged;
+  # tests/micro/outside_also.*). `extra` holds those edges.
   extra = nil
   if opts[:outside_also] && kind == "enc"
-    # parts of a outside b count as violations
     ap = edge_mode ? nil : a
     if ap
-      # pieces of a outside b that carry edges of a (holes of b inside a,
-      # e.g. metal slots, are not flagged)
       oe = sv_eout(ap.edges, b)
-      extra = (ap - b).interacting(oe) unless oe.is_empty?
+      extra = oe unless oe.is_empty?
     end
   end
 
@@ -1581,15 +1592,20 @@ def sv_check(kind, a, b, cons, opts = {})
       # regions of different nets stay separate polygons in Calibre
       return sv_conn_region(ep, a, b)
     end
-    r = r | extra if extra
+    r = r | extra.extended_in(4.dbu) if extra
     # regions that touch in a single point stay separate polygons (Calibre: PO_S_2, H7CR, the
     # regions on two sides of a corner; merged, the polygon with a long edge took the other along)
     return sv_w(r.data.merged(true, 0))
   end
+  xe = nil
   if extra
-    return sv_ep_region(ep, swap) | extra
+    # an edge of a on the boundary of b (inside) is already a zero distance pair
+    xe = extra.data
+    zd = ep.data.with_distance(0, 1, false)
+    xe = xe - zd.edges unless zd.is_empty?
   end
-  [ins && ins[1], abz].compact.each do |ze|
+  [ins && ins[1], abz, xe].compact.each do |ze|
+    ze = ze.dup.tap { |x| x.flatten } if ze.is_deep?
     zp = RBA::EdgePairs::new
     ze.each { |e| zp.insert(RBA::EdgePair::new(e, e)) }
     ep = ep + sv_w(zp)
@@ -1887,7 +1903,10 @@ def sv_rect_enc(a, b, goods, opts = {})
     bad_all = bad_all ? (bad_all & bad) : bad
   end
   bad_all ||= rects - rects
-  bad_all
+  # Calibre outputs every layer1 polygon that is not a rectangle (CT_EN_3a_3b_3c missed two
+  # merged contact bars, fuzz window 525; tests/micro/renc_nonrect.*)
+  nr = a.non_rectangles
+  nr.is_empty? ? bad_all : bad_all + nr
 end
 
 # ---------------------------------------------------------------------------

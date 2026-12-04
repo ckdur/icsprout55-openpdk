@@ -110,6 +110,7 @@ def checked(lib, dev, kw):
     """PCell parameters of dev with kw applied, through the PCell check (um)"""
     devs = dict(lib.draw.DEVICES)
     devs.update(lib.extra.DEVICES)
+    devs.update(lib.extra2.DEVICES)
     kind, dflt, chk, _ = devs[dev]
     p = dflt(dev)
     p.update(kw)
@@ -123,9 +124,14 @@ def cases(lib, dev, kind):
         w8, l2 = round(8 * d['wmin'], 3), round(2 * d['lmin'], 3)
         return [{}, dict(w=w8, l=l2, nf=1, m=1), dict(w=w8, l=l2, nf=2, m=1), dict(w=w8, l=l2, nf=2, m=3)]
     if kind == 'diode':
-        return [{}, dict(w=1.0, l=2.0), dict(w=2.0, l=2.0)]
-    if kind in ('res', 'dres', 'nwres', 'mres'):
+        mn = {'dio_1p2_dnw_psub_lp': 3.0, 'dio_1p2_pw_dnw_lp': 1.5}.get(dev, 1.0)   # minimum w / l
+        return [{}, dict(w=mn, l=2 * mn), dict(w=2 * mn, l=2 * mn)]
+    if kind in ('res', 'dres', 'nwres', 'mres', 'res3', 'alpa'):
         return [{}, dict(w=3.0, l=12.0)]
+    if kind == 'var':
+        return [{}, dict(wr=4.0, lr=1.0, nf=3)]
+    if kind == 'mom3':
+        return [{}, dict(lf=8.0, nf=20, bm=2, tm=3, shielding=2), dict(lf=8.0, nf=20, bm=1, tm=3, shielding=0)]
     if kind == 'mom':
         return [{}, dict(lf=8.0, nf=20, bm=2, tm=4)]
     return [{}]
@@ -137,7 +143,7 @@ def sym_values(kind, p):
     for k, v in p.items():
         if k in G.LAYOUT_ONLY:
             continue
-        if k in ('nf', 'm', 'bm', 'tm'):
+        if k in ('nf', 'm', 'bm', 'tm', 'shielding'):
             out[k] = '%d' % int(v)
         else:
             out[k] = '%gu' % float(v)
@@ -283,7 +289,7 @@ def main():
         for col, kw in enumerate(cases(lib, dev, kind)):
             n += 1
             k, p = checked(lib, dev, kw)
-            pfx = {'mos': 'M', 'diode': 'D', 'mom': 'C', 'tap': 'T'}.get(kind, 'R')
+            pfx = {'mos': 'M', 'diode': 'D', 'mom': 'C', 'mom3': 'C', 'var': 'C', 'bjt': 'Q', 'tap': 'T'}.get(kind, 'R')
             iname = '%s%d' % (pfx, n)
             x, y = 220 * col, 160 * row
             attrs = ' '.join('%s=%s' % kv for kv in sym_values(kind, p).items())
@@ -337,15 +343,20 @@ def main():
             bias = {'D': sg * v, 'G': sg * v, 'S': 0.0, 'B': 0.0}
         elif kind == 'diode':
             bias = {'PLUS': 0.6, 'MINUS': 0.0}
-        elif kind == 'mom':
-            bias = {'PLUS': 0.0, 'MINUS': 0.0}
+        elif kind in ('mom', 'mom3', 'var'):
+            bias = {'PLUS': 0.0, 'MINUS': 0.0, 'B': 0.0}
+        elif kind == 'bjt':
+            npn = lib.extra2.BJT[dev]['pol'] == 'n'
+            bias = {'C': 1.0, 'B': 0.7, 'E': 0.0} if npn else {'C': 0.0, 'B': 0.0, 'E': 0.7}
+        elif kind == 'res3':
+            bias = {'PLUS': 0.01, 'MINUS': 0.0, 'SUB': 0.0}
         else:
             bias = {'PLUS': 0.01, 'MINUS': 0.0}
         src, rsrc = [], []
         for (pn, _, _), net, rnet in zip(syms[dev]['pins'], nets, rnets):
             for nn, lst in ((net, src), (rnet, rsrc)):
                 vn = 'v_' + nn
-                if kind == 'mom' and pn == 'PLUS':
+                if kind in ('mom', 'mom3', 'var') and pn == 'PLUS':
                     deck.append('%s %s 0 dc 0 ac 1' % (vn, nn))
                 else:
                     deck.append('%s %s 0 %g' % (vn, nn, bias[pn]))
@@ -355,7 +366,7 @@ def main():
     deck.append('set numdgt=12')
     deck.append('op')
     deck.append('print all')
-    moms = [pr for pr in probes if pr[2] == 'mom']
+    moms = [pr for pr in probes if pr[2] in ('mom', 'mom3', 'var')]
     if moms:
         deck.append('ac lin 1 1meg 1meg')
         for iname, dev, kind, p, src, rsrc in moms:
@@ -385,20 +396,23 @@ def main():
 
     res = {}
     for iname, dev, kind, p, src, rsrc in probes:
-        if kind == 'mom':
+        if kind in ('mom', 'mom3', 'var'):
             c = -vals.get('cap_' + iname.lower(), float('nan'))
             cr = -vals.get('cap_ref_' + iname.lower(), float('nan'))
-            cm = mom_cap(p['lf'], p['nf'], p['bm'], p['tm'])
             check(abs(c - cr) <= 1e-6 * abs(cr), '%s (%s): C = %.4g F, reference netlist %.4g F' % (iname, dev, c, cr))
-            check(abs(c / cm - 1) < 5e-3, '%s (%s): C = %.4g F, model formula %.4g F (lf=%g nf=%d bm=%d tm=%d)'
-                  % (iname, dev, c, cm, p['lf'], p['nf'], p['bm'], p['tm']))
+            if kind == 'mom':
+                cm = mom_cap(p['lf'], p['nf'], p['bm'], p['tm'])
+                check(abs(c / cm - 1) < 5e-3, '%s (%s): C = %.4g F, model formula %.4g F (lf=%g nf=%d bm=%d tm=%d)'
+                      % (iname, dev, c, cm, p['lf'], p['nf'], p['bm'], p['tm']))
+            else:
+                check(c > 0, '%s (%s): C = %.4g F > 0' % (iname, dev, c))
             continue
         i = {pn: cur(vn) for pn, vn in src}
         ir = {pn: cur(vn) for pn, vn in rsrc}
         if any(v is None for v in list(i.values()) + list(ir.values())):
             check(False, '%s (%s): currents missing in the ngspice output' % (iname, dev))
             continue
-        main_pin = 'D' if kind == 'mos' else 'PLUS'
+        main_pin = 'D' if kind == 'mos' else ('C' if kind == 'bjt' else 'PLUS')
         ok = all(abs(i[k] - ir[k]) <= 1e-6 * max(abs(ir[main_pin]), 1e-15) for k in i)
         check(ok, '%s (%s): I(%s) = %.6g A, reference netlist %.6g A' % (iname, dev, main_pin, i[main_pin],
                                                                           ir[main_pin]))
@@ -413,9 +427,12 @@ def main():
                   '%s (%s): currents sum to 0' % (iname, dev))
         elif kind == 'diode':
             check(i['PLUS'] > 0, '%s (%s): forward current %.4g A at V(PLUS, MINUS) = 0.6 V' % (iname, dev, i['PLUS']))
+        elif kind == 'bjt':
+            check(abs(i['C']) > 1e-9, '%s (%s): collector current %.4g A (forward biased)' % (iname, dev, i['C']))
+            check(abs(i['C'] + i['B'] + i['E']) < 1e-3 * abs(i['C']) + 1e-12, '%s (%s): currents sum to 0' % (iname, dev))
         else:
             r = 0.01 / i['PLUS']
-            rn = res_nominal(rmods[dev], p['w'], p['l'])
+            rn = res_nominal(rmods[dev.replace('_3t', '_2t')], p['w'], p['l'])
             check(abs(r / rn - 1) < 5e-3, '%s (%s): R = %.6g ohm, model rsh formula %.6g ohm (w=%g l=%g)'
                   % (iname, dev, r, rn, p['w'], p['l']))
     # scaling checks between the cases of a device

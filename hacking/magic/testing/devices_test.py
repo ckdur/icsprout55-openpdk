@@ -52,6 +52,14 @@ RES = {'re_npo_2t': (0.4, 0.4), 're_ppo_2t': (0.4, 0.4), 're_npo_sab_2t': (0.4, 
        're_m1_2t': (0.09, 0.09), 're_m2_2t': (0.1, 0.1), 're_m3_2t': (0.1, 0.1),
        're_m4_2t': (0.1, 0.1), 're_m5_2t': (0.1, 0.1), 're_tm2_2t': (0.4, 0.4)}
 
+# second set (no Magic extraction: layout only, polygon-compared with the KLayout PCells): deep N-well /
+# N-well / native diodes, vertical BJTs, varactors (min w = l of the area defining box)
+DIO2 = {'dio_1p2_np_psub_nt_lp': 0.5, 'dio_2p5_np_psub_nt_lp': 0.5, 'dio_1p2_nw_psub_lp': 1.0,
+        'dio_1p2_dnw_psub_lp': 3.0, 'dio_1p2_pw_dnw_lp': 1.5, 'dio_1p2_np_pw_dnw_lp': 0.5}
+BJTS = ['%s%s_%dx_lp' % (t, v, e) for t in ('vnpn', 'vpnp') for v in ('1p2', '2p5') for e in (2, 5, 10)]
+VARS = {'var1p2_npd_nw_lp': 0.15, 'var2p5_npd_nw_lp': 0.5}
+LAYOUT_ONLY = set(DIO2) | set(BJTS) | set(VARS)
+
 
 # KLayout DRC findings that Calibre does not report on the same layout (deck translation
 # differences, checked with hacking/io_gen/calibre_drc.py): listed, not counted as failures.
@@ -90,6 +98,14 @@ def cases():
         if d.startswith('re_m') or d.startswith('re_tm'):
             c.append(('%s_long' % d, d, dict(w=wmin, l=50.0)))
     c.append(('re_ppo_sab_2t_guard', 're_ppo_sab_2t', dict(w=1.0, l=4.0, guard=1)))
+    for d, mn in DIO2.items():
+        c.append(('%s_min' % d, d, dict(w=mn, l=mn)))
+        c.append(('%s_big' % d, d, dict(w=mn + 1.5, l=mn + 3.0)))
+    for d in BJTS:
+        c.append(('bjt_' + d, d, {}))
+    for d, lmin in VARS.items():
+        c.append(('%s_min' % d, d, dict(wr=1.0, lr=lmin, nf=1)))
+        c.append(('%s_nf4' % d, d, dict(wr=2.0, lr=0.5 if lmin < 0.5 else 1.0, nf=4)))
     for d in ['ptap', 'ntap', 'pguard', 'nguard']:
         c.append(('%s' % d, d, dict(w=1.0, l=1.0)))
         c.append(('%s_mv' % d, d, dict(w=1.0, l=1.0, mv=1)))
@@ -128,6 +144,8 @@ def snap(x):
 
 def reference(dev, p):
     """(ports, spice lines, cdl lines) or None (no device)."""
+    if dev in LAYOUT_ONLY:
+        return None
     if dev in MIN:
         lmin, wmin = MIN[dev]
         nf = int(p.get('nf', 1))

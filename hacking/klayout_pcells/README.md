@@ -58,6 +58,13 @@ text on 81/1 / 82/1 plus the pin shape on datatype 6, as Magic writes them).
 | **new** `re_ndif_sab_2t`, `re_pdif_sab_2t` (SAB over the body) | `w`, `l` (SAB length; SAB area >= 0.8), `guard`, `doports` |
 | **new** `re_nwsti_2t` (N-well under STI, NW1res 9/4) | `w` (NW width >= 1.8), `l` (marker length), `guard`, `doports` |
 | **new** `mom_2t` | `lf` (finger length), `nf` (fingers), `bm`, `tm` (bottom / top metal, 1..5), `doports` |
+| **new (extra2.py)** 3-terminal resistors `re_{npo,ppo,npo_sab,ppo_sab,hrpo,ndif,pdif,ndif_sab,pdif_sab,nwsti,nwaa,alpa}_3t`, `re_m1_3t` .. `re_m5_3t`, `re_tm2_3t` | as the 2-terminal one (`w`, `l`, `guard` default on, `doports`); the third terminal is `SUB` (pickup ring) |
+| **new** `re_nwaa_2t` (NW under AA, NW1res 9/4) | `w` (NW width >= 1.8), `l`, `guard`, `doports` |
+| **new** `re_alpa_2t` (Al RDL, ALPADres 122/4) | `w` (>= 3), `l` (>= 3), `doports` |
+| **new** `dio_1p2_np_psub_nt_lp`, `dio_2p5_np_psub_nt_lp` (native N+ / P-sub, PSUB 261/12), `dio_1p2_nw_psub_lp` (N-well / P-sub), `dio_1p2_dnw_psub_lp` (DNW / P-sub), `dio_1p2_pw_dnw_lp` (isolated P-well / DNW), `dio_1p2_np_pw_dnw_lp` (N+ / P-well in a DNW) | `w`, `l` = the area the LVS deck extracts (AA; NW; DNW >= 3 x 3; isolated PW >= 1.5 x 1.5), `guard`, `doports` |
+| **new** BJTs `vnpn{1p2,2p5}_{2,5,10}x_lp`, `vpnp{1p2,2p5}_{2,5,10}x_lp` | `guard`, `doports` (the emitter 2 x 2 / 5 x 5 / 10 x 10 um is the device name); pins C B E |
+| **new** varactors `var1p2_npd_nw_lp`, `var2p5_npd_nw_lp` | `wr` (gate width), `lr` (gate length >= 0.15 / 0.5), `nf`, `guard`, `doports` |
+| **new** `mom_3t` | as `mom_2t` plus `shielding` 0 (none, B = substrate ring) / 1 (poly plate) / 2 (M1 plate, bm 2 tm 3); pins PLUS MINUS B |
 
 New devices (`extra.py`, geometry from the LVS seeds and the AAres / NWresSTI / SAB / MOM rules
 of the Calibre decks; the rule names are in the code):
@@ -80,9 +87,34 @@ Netlist (`netlist.py`): MOS `X d g s b <model> w= l= nf= mr=` (ngspice) / `M ...
 (CDL), diodes `D a c <model> area= pj=`, resistors `X PLUS MINUS <model> w= l= mr=1`, MOM
 `X PLUS MINUS mom_2t lf= nf= bm= tm= mr=1`.
 
-Not generated: re_nwaa_2t (NW under AA with SAB holes: rules NWresAA_* need an AA 0.9 wider than
-the NW and an NP / SAB-hole construction), the 3-terminal resistors (RESCKTLVS), mom_3t
-(shielded), varactors, BJTs, the vendor's multi-segment resistors.
+Second set (`extra2.py`, 2026-12-05; geometry from the Calibre LVS recognition of the seeds, markers and
+TRACE PROPERTY lists plus the DRC rules, no Virtuoso code copied; no Magic generator for the
+3-terminal resistors, nwaa, alpa and mom_3t: their markers RESCKTLVS 314, RES3TPOLY 329, MOMLVS1 323 are
+above GDS layer 255, which Magic cannot write):
+- `re_<x>_3t`: the 2-terminal layout plus the marker over the resistor body that the LVS deck uses for the
+  third terminal (RESCKTLVS 314/12 for metal / diffusion / N-well / RDL, RES3TPOLY 329/12 for poly) and
+  the SUB pickup ring (the `SUB` pin is the substrate under the body, `pWell(SUB)` of the DEVICE statement). High-R `re_hrpo_3t` has the ring 0.25 from the body (PP_S_1).
+- `re_nwaa_2t` / `_3t`: NW strip, one N+ AA terminal block at each end (AA exactly 0.28 around the contacts in
+  a SAB hole 0.28 around, hole area >= 0.8: SAB_A_2), NP 0.38, NW 0.38 around the AA, NW1res 0.2 past the NW,
+  one big AA 0.9 around (NWresAA_*, ACT_L_2 / ACT_S_1 clean).
+- `re_alpa_2t` / `_3t`: RDL strip with 3 um heads, ALPADres on the body (the device is RDL AND ALPADres NOT
+  RESCKTLVS, terminals = RDL heads).
+- Diodes: `np_psub_nt` = the N+ / P-well diode with the PSUB marker (+0.285, TG 0.47 past it for 2.5 V);
+  `nw_psub` = N-well `w x l` with an N+ tap and a P+ ring (DIODE marker over the well);
+  DNW diodes = N-well ring (width 1.75: DNW 0.4 into it, NW 1.0 past the DNW: DNW_EN_1 / DNW_O_1 / DNW_S_3)
+  around the isolated P-well (a P+ tap inside it: DNW_R_3), DIODE marker covering the DNW (`dnw_psub`) or
+  inside it (`pw_dnw`: `DIODE INSIDE DNW`).
+- BJTs: pnp = the P+ diode in an N-well (emitter AA exactly 2 / 5 / 10 um square, BJT 195/12 marker; base = N+ ring
+  in the NW, collector = P+ ring of the substrate); npn = the N+ diode in an isolated P-well (base = P+ ring,
+  collector = the N-well ring N+ tap on the DNW). 2.5 V ones in TGOX.
+- Varactors: N+ AA in an N-well (accumulation MOS cap), `nf` poly fingers (gate = PLUS, poly bar with contacts on
+  top), N+ S/D contacts joined by an M1 bus below (= MINUS), NP over everything (0.16: NP_EN_3), VARAM 193/12 over
+  the gates; LVS reads WR = gate width, LR = gate length, NF.
+- `mom_3t`: `mom_2t` + RFTER 243/12 over the capacitor; shielding 1: poly plate + the text `mom_wips` on MOMLVS1
+  (B = the poly, label B), 2: M1 plate + `mom_wims`, 0: P+ ring 0.5 around (B = substrate).
+
+Still not generated: the vendor's multi-segment resistors, the 3.3 V (`3p3`) diodes / BJTs / varactors of the
+decks (IO option DGOX_33 / TGOX_33 only), the parasitic devices, SRAM / memory.
 
 ## Verification
 
@@ -113,4 +145,11 @@ Results 2026-12-04 (`--sweep 4 --seed 1`: 258 cases = the 83 fixed cases of devi
 | negative tests (`--negative`, rerun with the fixed deck, `--sweep 2`: 182 cases, 172 variants) | KLayout and Calibre give the same verdict on all 172: W / L / A / P / LF +5 % and +0.2 % fail, +0.05 % match, MOM NF - 1 / BM / TM / MR = 2 fail, swapped resistor and MOM pins match |
 
 `hacking/io_gen/tools/cdl_drop_empty.py` keeps the `mom_*` device stubs (it dropped the MOM
-instance from the Calibre source).
+instance from the Calibre source) and, since the second set, the `var*` / `dio_*` / `vnpn*` / `vpnp*` ones.
+
+Second set, 2026-12-05 (`--negative`, host Calibre): see the table in hacking/magic/devices.md; KLayout LVS
+limitations of the generated deck (Calibre matches): `mom_3t` with `shielding` 0 / 1 (the deck's
+`MOMLVS1 WITH TEXT "mom_wips"` becomes `sv_text([])`: no text layer, the shield is never found; marked
+`known` in the table), swapped C / B of a BJT and PLUS / MINUS of a varactor match in KLayout and fail in
+Calibre, the property `shielding` is not compared. `device_vectors.py` in `hacking/svrf2klayout/tests` runs
+seeded mutations of these layouts through both DRC decks (results/device_vectors.txt).

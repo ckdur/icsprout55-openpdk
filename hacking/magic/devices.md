@@ -76,6 +76,27 @@ resistors, the SAB length for the unsilicided / high-R ones, the marker length f
 `mr`; series / parallel segments (vendor `segments`, `connection`) are not generated: place
 several and wire them, netgen / Calibre merge them.
 
+### Second set (2026-12-05): well diodes, BJTs, varactors (layout only)
+
+| device | type | notes |
+|---|---|---|
+| dio_1p2_np_psub_nt_lp, dio_2p5_np_psub_nt_lp | native N+ / P-sub | the N+ / P-well diode with the PSUB marker |
+| dio_1p2_nw_psub_lp | N-well / P-sub | `w` x `l` = the N-well (>= 1.0), P+ ring = PLUS |
+| dio_1p2_dnw_psub_lp | deep N-well / P-sub | `w` x `l` = the DNW (>= 3.0), ring tap = MINUS |
+| dio_1p2_pw_dnw_lp | isolated P-well / DNW | `w` x `l` = the P-well (>= 1.5), its P+ tap = PLUS |
+| dio_1p2_np_pw_dnw_lp | N+ / P-well in a DNW | `w` x `l` = the diode AA |
+| vnpn{1p2,2p5}_{2,5,10}x_lp | vertical NPN (emitter N+ 2 / 5 / 10 um square, base P+ ring, collector N-well ring + DNW) | pins C B E |
+| vpnp{1p2,2p5}_{2,5,10}x_lp | vertical PNP (emitter P+, base N+ ring in the NW, collector P+ ring of the substrate) | pins C B E |
+| var1p2_npd_nw_lp, var2p5_npd_nw_lp | N-poly gate varactor in an N-well | `wr`, `lr` (>= 0.15 / 0.5), `nf`, `guard`; pins PLUS (gate) MINUS (S/D) |
+
+The Magic tech has no extraction for BJTs, varactors and deep N-well devices (only the layout is generated;
+`devices_test.py` compares no netlist for them, `LAYOUT_ONLY`): they are checked by the Magic DRC, the full
+KLayout DRC, the XOR against the PCells and the KLayout / Calibre LVS of the PCell library. Not generated in Magic
+(KLayout PCells only, `extra2.py`): the 3-terminal resistors (RESCKTLVS 314 / RES3TPOLY 329), `re_nwaa_*`, `re_alpa_*`
+and `mom_3t` (MOMLVS1 323): markers above GDS layer 255 cannot be written by Magic. Pin order and values:
+BJT `Q0 C B E <model> AREA=<e*e>p` (CDL; all ngspice models are subcircuits `c b e`, ngspice `X<name> c b e <model>`), varactor `X PLUS MINUS <model> wr= lr= nf= mr=1`, `mom_3t` `X PLUS MINUS B mom_3t lf= nf= bm= tm=
+shielding= mr=1`, 3-terminal resistors `X PLUS MINUS SUB <model> w= l= mr=1` (subcircuit pins n2 n1 sub).
+
 ### Taps and guard rings
 
 `ptap`, `ntap` (one pickup patch `w` x `l`, ntap with its NW), `pguard`, `nguard` (pickup ring
@@ -88,7 +109,10 @@ around an inner opening `w` x `l`), `mv 1` inside TGOX. Ports SUB / WELL.
 | MOS | D G S B | d g s b |
 | diodes | PLUS MINUS (anode, cathode) | `D` element: anode cathode |
 | resistors | PLUS MINUS | n2 n1 |
-| (MOM, not generated) | PLUS MINUS [B] | a b [p] |
+| MOM (KLayout PCell only) | PLUS MINUS [B] | a b [p] |
+| 3-terminal resistors (KLayout PCell only) | PLUS MINUS SUB | n2 n1 sub |
+| BJT (Magic layout, KLayout PCell) | C B E | c b e |
+| varactor (Magic layout, KLayout PCell) | PLUS MINUS | 1 2 / n1 n2 |
 
 The vendor Virtuoso symbols use the same orders (CDF `termOrder` D G S B, PLUS MINUS).
 

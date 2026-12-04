@@ -19,7 +19,7 @@ Rerun `gen_xschem.py devices` after a PCell parameter / device change and commit
 
 Taken from the generators (`hacking/magic/devices.md`, `ics55_pycell_lib/netlist.py`) so that a
 schematic netlist is accepted by LVS against a generator layout: device name = model name,
-pins in the generator order (MOS D G S B, diode / resistor / MOM PLUS MINUS), parameters
+pins in the generator order (MOS D G S B, diode / resistor / MOM / varactor PLUS MINUS, 3-terminal resistor PLUS MINUS SUB, MOM_3t PLUS MINUS B, BJT C B E), parameters
 `w l nf m` / `w l` / `lf nf bm tm`, minimum generator device as default. The SPICE `format`
 follows the model wrappers in `libs.tech/ngspice` (MOS / resistor / MOM are subcircuits:
 `X` prefix, `mr` multiplier; diodes are `.model`s); `lvs_format` writes the CDL the PCell
@@ -70,8 +70,12 @@ not evaluate quoted expressions on `D` lines (`AREA=' 1u * 2u '` reads as 0).
   permission prompt of the GUI not tried.
 - Cell symbols: graphics spot checked only; ics55t9 / t7 cells (TSMC style names) get boxes
   except the gates recognised by name.
-- No symbols for devices without a generator: varactors, BJTs, 3-terminal resistors,
-  `re_nwaa_2t`, `mom_3t`. Tap / guard symbols only write a comment.
+- Tap / guard symbols only write a comment. Symbols for the second device set (2026-12-05: 3-terminal
+  resistors, `re_nwaa_*`, `re_alpa_*`, the well diodes, BJTs, varactors, `mom_3t`) are generated and checked like the
+  others; models are the vendor `.subckt` / `.MODEL` names of `libs.tech/ngspice` as they are, no wrappers
+  needed (`re_*_3t n2 n1 sub`, `var1p2_npd_nw_lp 1 2`, `var2p5_npd_nw_lp n1 n2`, `vnpn1p2_2x_lp c b e` (also the 2.5 V ones: subcircuits), `mom_3t a b p ... shielding=`).
+  Two vendor ngspice model defects fixed in our copy: `re_ppo_sab_3t` had no `dw`, `var1p2_npd_nw_lp` used `C=... m=mr` (ngspice 47 cannot parse it), now `*mr` in the expression. `mom_3t` takes the model parameter `shielding`
+  (0 / 1 / 2) as symbol parameter (PCell `shielding`).
 - LVS loop: one inverter, KLayout only (no Netgen / Magic extraction of that layout).
 - Diode `area` / `pj` and `.option scale`: ngspice does not scale them; HSPICE behaviour not
   checked.

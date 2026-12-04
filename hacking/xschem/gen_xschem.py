@@ -54,7 +54,7 @@ def load_pcell_lib(pdk):
         pkg.__path__ = [path]
         sys.modules['ics55_pycell_lib'] = pkg
     mods = {}
-    for m in ('tech', 'draw', 'extra', 'netlist'):
+    for m in ('tech', 'draw', 'extra', 'extra2', 'netlist'):
         mods[m] = importlib.import_module('ics55_pycell_lib.' + m)
         setattr(sys.modules['ics55_pycell_lib'], m, mods[m])
     return types.SimpleNamespace(**mods)
@@ -63,7 +63,8 @@ def load_pcell_lib(pdk):
 def pcell_devices(lib):
     """{device: (kind, defaults)} of every PCell"""
     devs = {}
-    for d, v in list(lib.draw.DEVICES.items()) + list(lib.extra.DEVICES.items()):
+    for d, v in (list(lib.draw.DEVICES.items()) + list(lib.extra.DEVICES.items()) +
+                 list(lib.extra2.DEVICES.items())):
         devs[d] = (v[0], v[1](d))
     return devs
 
@@ -80,7 +81,9 @@ def pcell_specs(lib, kind):
     }
     if kind in base:
         return base[kind]
-    return [(s[0], s[1]) for s in lib.extra.SPECS[kind]]
+    specs = dict(lib.extra.SPECS)
+    specs.update(lib.extra2.SPECS)
+    return [(s[0], s[1]) for s in specs[kind]]
 
 
 def symbol_params(lib, dev, kind, dflt):
@@ -329,6 +332,130 @@ def tap_symbol(dev, params):
     return s
 
 
+def res3_symbol(dev, info, params, rmod):
+    """3-terminal resistor: the 2-terminal symbol + the substrate / well terminal SUB on the right"""
+    s = res_symbol(dev, info, params, rmod)
+    s.pin('SUB', 20, 0, 'in')
+    s.line(7.5, 0, 20, 0)
+    s.text('SUB', 22.5, -3.75, 0, 0, 0.15, 7)
+    return s
+
+
+DIO2INFO = {
+    'npsub': 'native N+ / P-sub diode (PSUB marker)', 'nwsub': 'N-well / P-sub diode',
+    'dnwsub': 'deep N-well / P-sub diode', 'pwdnw': 'isolated P-well / deep N-well diode',
+    'nppwdnw': 'N+ / P-well diode in a deep N-well',
+}
+
+
+def diode2_symbol(dev, k, params):
+    s = Sym()
+    s.prop('type', 'diode')
+    s.prop('format', "@name @pinlist @model area=' @w * @l ' pj=' 2 * ( @w + @l ) '", True)
+    s.prop('lvs_format', 'tcleval(@name @pinlist @model AREA=[ics55::area @w @l ] PJ=[ics55::perim @w @l ])', True)
+    s.prop('template', template([('name', 'D1'), ('model', dev)] + params))
+    s.prop('device_info', q('%s: %s, area = w*l, pj = 2*(w+l) (w x l: %s)' % (
+        dev, DIO2INFO[k], {'nwsub': 'N-well', 'dnwsub': 'deep N-well', 'pwdnw': 'isolated P-well'}.get(k, 'diode AA'))))
+    s.pin('PLUS', 0, -30)
+    s.pin('MINUS', 0, 30)
+    s.line(0, -30, 0, -5)
+    s.line(0, 5, 0, 30)
+    s.line(-10, 5, 10, 5)
+    s.poly([(-10, -5), (10, -5), (0, 5), (-10, -5)])
+    if '2p5' in dev:
+        s.line(-10, 8.75, 10, 8.75)
+    if k in ('dnwsub', 'pwdnw', 'nppwdnw'):
+        s.poly([(-15, -12.5), (15, -12.5), (15, 12.5), (-15, 12.5), (-15, -12.5)], fill=False, layer=8)
+    s.text('@name', 20, -27.5, 0, 0)
+    s.text('@model', 20, 17.5, 0, 0, 0.15)
+    s.text('w=@w l=@l', 20, -11.25, 0, 0, 0.2, 13)
+    s.text('+', -10, -27.5, 0, 0, 0.15, 7)
+    return s
+
+
+def bjt_symbol(dev, d, params):
+    """vertical BJT, terminals C (top) B (left) E (bottom); npn arrow out, pnp arrow in"""
+    s = Sym()
+    s.prop('type', 'npn' if d['pol'] == 'n' else 'pnp')
+    area = d['e'] ** 2
+    # the models (1.2 V and 2.5 V) are subcircuits c b e
+    s.prop('format', 'X@name @pinlist @model mismod_bjt=0', True)
+    s.prop('lvs_format', '@name @pinlist @model AREA=%gp' % area, True)
+    s.prop('template', template([('name', 'Q1'), ('model', dev)] + params))
+    s.prop('device_info', q('%s: vertical %s BJT, emitter %g x %g um (area %g um2), %s' % (
+        dev, 'NPN' if d['pol'] == 'n' else 'PNP', d['e'], d['e'], area, '2.5 V' if d['mv'] else '1.2 V')))
+    s.pin('C', 20, -30)
+    s.pin('B', -20, 0, 'in')
+    s.pin('E', 20, 30)
+    s.line(-20, 0, 0, 0)
+    s.line(0, -15, 0, 15, )
+    s.line(0, -7.5, 20, -17.5)
+    s.line(0, 7.5, 20, 17.5)
+    s.line(20, -30, 20, -17.5)
+    s.line(20, 17.5, 20, 30)
+    if d['pol'] == 'n':
+        s.poly([(14, 15), (20, 17.5), (13, 19), (14, 15)])
+    else:
+        s.poly([(6, 11), (0, 7.5), (8, 7), (6, 11)])
+    s.text('@name', 25, -5, 0, 0)
+    s.text('@model', 25, 5, 0, 0, 0.15)
+    s.text('C', 22.5, -22.5, 0, 0, 0.15, 7)
+    s.text('B', -17.5, -8, 0, 0, 0.15, 7)
+    s.text('E', 22.5, 17.5, 0, 0, 0.15, 7)
+    return s
+
+
+def var_symbol(dev, d, params):
+    s = Sym()
+    s.prop('type', 'capacitor')
+    s.prop('format', '@spiceprefix@name @pinlist @model wr=@wr lr=@lr nf=@nf mr=1', True)
+    s.prop('lvs_format', '@spiceprefix@name @pinlist @model wr=@wr lr=@lr nf=@nf', True)
+    s.prop('template', template([('name', 'C1'), ('model', dev)] + params + [('spiceprefix', 'X')]))
+    s.prop('device_info', q('%s: N-poly gate varactor in an N-well (%s), nf fingers, gate width wr, gate length lr'
+                            % (dev, '2.5 V' if d['mv'] else '1.2 V')))
+    s.pin('PLUS', 0, -30)
+    s.pin('MINUS', 0, 30)
+    s.line(0, -30, 0, -5)
+    s.line(0, 5, 0, 30)
+    s.line(-12.5, -5, 12.5, -5)
+    s.line(-12.5, 5, 12.5, 5)
+    s.line(-12.5, 11.25, 12.5, 18.75, layer=4)   # variable capacitor arrow
+    s.text('@name', 17.5, -32.5, 0, 0)
+    s.text('@model', 17.5, 22.5, 0, 0, 0.15)
+    s.text('wr=@wr lr=@lr nf=@nf', 17.5, -18.75, 0, 0, 0.2, 13)
+    s.text('+', -10, -27.5, 0, 0, 0.15, 7)
+    return s
+
+
+def mom3_symbol(dev, params):
+    s = mom_symbol(dev, params)
+    s.items = []
+    s.K = []
+    s.pins = []
+    s.prop('type', 'capacitor')
+    s.prop('format', '@spiceprefix@name @pinlist mom_3t lf=@lf nf=@nf bm=@bm tm=@tm mr=1 shielding=@shielding', True)
+    s.prop('lvs_format', '@spiceprefix@name @pinlist mom_3t lf=@lf nf=@nf bm=@bm tm=@tm shielding=@shielding', True)
+    s.prop('template', template([('name', 'C1'), ('model', 'mom_3t')] + params + [('spiceprefix', 'X')]))
+    s.prop('device_info', q('mom_3t: shielded MOM capacitor, B = shield / substrate; shielding 0 none, 1 poly, '
+                            '2 metal (M1)'))
+    s.pin('PLUS', 0, -30)
+    s.pin('MINUS', 0, 30)
+    s.pin('B', 20, 0, 'in')
+    s.line(0, -30, 0, -5)
+    s.line(0, 5, 0, 30)
+    s.line(-12.5, -5, 12.5, -5)
+    s.line(-12.5, 5, 12.5, 5)
+    s.line(12.5, 0, 20, 0)
+    s.line(-12.5, 0, 12.5, 0, layer=8)
+    s.text('@name', 25, -32.5, 0, 0)
+    s.text('@model', 25, 22.5, 0, 0, 0.15)
+    s.text('lf=@lf nf=@nf', 25, -18.75, 0, 0, 0.2, 13)
+    s.text('metal @bm .. @tm  shield @shielding', 25, -7.5, 0, 0, 0.2, 13)
+    s.text('+', -10, -27.5, 0, 0, 0.15, 7)
+    s.text('B', 22.5, -3.75, 0, 0, 0.15, 7)
+    return s
+
+
 def corner_symbol():
     """model library selection (netlist_commands), like sky130 corner.sym"""
     s = Sym()
@@ -371,7 +498,8 @@ RESINFO = {
     're_hrpo_2t': 'high-R poly resistor', 're_ndif_2t': 'silicided N+ diffusion resistor',
     're_pdif_2t': 'silicided P+ diffusion resistor (in N-well)',
     're_ndif_sab_2t': 'unsilicided N+ diffusion resistor', 're_pdif_sab_2t': 'unsilicided P+ diffusion resistor',
-    're_nwsti_2t': 'N-well resistor under STI',
+    're_nwsti_2t': 'N-well resistor under STI', 're_nwaa_2t': 'N-well resistor under AA',
+    're_alpa_2t': 'Al RDL resistor',
 }
 
 
@@ -386,14 +514,25 @@ def gen_devices(pdk, out):
         params = symbol_params(lib, dev, kind, dflt)
         if kind == 'mos':
             s = mos_symbol(dev, lib.tech.MOSDEV[dev], params)
+        elif kind == 'diode' and dev in lib.extra2.DIO2:
+            s = diode2_symbol(dev, lib.extra2.DIO2[dev], params)
         elif kind == 'diode':
             s = diode_symbol(dev, lib.tech.DIODEV[dev], params)
-        elif kind in ('res', 'dres', 'nwres'):
+        elif kind == 'res3':
+            base = dev.replace('_3t', '_2t')
+            s = res3_symbol(dev, RESINFO.get(base, base) + ', 3 terminals (SUB = body)', params, rmods.get(base))
+        elif kind in ('res', 'dres', 'nwres', 'alpa'):
             s = res_symbol(dev, RESINFO.get(dev, dev), params, rmods.get(dev))
         elif kind == 'mres':
             met = lib.tech.MRESDEV[dev]['met']
             s = res_symbol(dev, 'metal resistor (%s)' % ('T4M2' if met == 'm6' else met.upper()), params,
                            rmods.get(dev))
+        elif kind == 'bjt':
+            s = bjt_symbol(dev, lib.extra2.BJT[dev], params)
+        elif kind == 'var':
+            s = var_symbol(dev, lib.extra2.VARDEV[dev], params)
+        elif kind == 'mom3':
+            s = mom3_symbol(dev, params)
         elif kind == 'mom':
             s = mom_symbol(dev, params)
         elif kind == 'tap':
@@ -409,7 +548,7 @@ def gen_devices(pdk, out):
 
 def write_gallery(path, devs):
     """overview schematic of every device symbol (default parameters), one row per kind"""
-    order = ['mos', 'diode', 'res', 'dres', 'nwres', 'mres', 'mom', 'tap']
+    order = ['mos', 'diode', 'bjt', 'var', 'res', 'res3', 'dres', 'nwres', 'mres', 'mom', 'mom3', 'tap']
     rows = {}
     for kind, dev in devs:
         rows.setdefault(order.index(kind) if kind in order else len(order), []).append(dev)
@@ -426,7 +565,7 @@ def write_gallery(path, devs):
                 x = 0
                 y += 170
             n += 1
-            pfx = {'mos': 'M', 'diode': 'D', 'mom': 'C', 'tap': 'T'}.get(order[r] if r < len(order) else '', 'R')
+            pfx = {'mos': 'M', 'diode': 'D', 'mom': 'C', 'mom3': 'C', 'var': 'C', 'bjt': 'Q', 'tap': 'T'}.get(order[r] if r < len(order) else '', 'R')
             out.append('C {ics55_pr/%s.sym} %d %d 0 0 {name=%s%d}' % (dev, x, y, pfx, n))
             x += 180
         y += 170
