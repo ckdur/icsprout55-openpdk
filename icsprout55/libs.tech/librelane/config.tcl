@@ -29,10 +29,14 @@ set ::env(GND_PIN) "VSS"
 #   nom_*  TYP      at   25 C
 #   max_*  RCworst  at  125 C
 #   min_*  RCbest   at  -40 C
+#   cmax_* Cworst   at   25 C   (no STA corner uses cmax_* / cmin_*, they are for user defined corners)
+#   cmin_* Cbest    at   25 C
 set ::env(TECH_LEFS) [list \
     "nom_*" "$::env(PDK_ROOT)/$::env(PDK)/libs.tech/librelane/N551P6M_ecos.lef" \
     "max_*" "$::env(PDK_ROOT)/$::env(PDK)/libs.tech/librelane/N551P6M_ecos_max.lef" \
     "min_*" "$::env(PDK_ROOT)/$::env(PDK)/libs.tech/librelane/N551P6M_ecos_min.lef" \
+    "cmax_*" "$::env(PDK_ROOT)/$::env(PDK)/libs.tech/librelane/N551P6M_ecos_cmax.lef" \
+    "cmin_*" "$::env(PDK_ROOT)/$::env(PDK)/libs.tech/librelane/N551P6M_ecos_cmin.lef" \
 ]
 
 # Timing corners (IPVT): STA_CORNERS is set with the liberty files below, since the libraries
@@ -135,6 +139,8 @@ set ::env(RCX_RULESETS) [list \
     "nom_*" "$::env(PDK_ROOT)/$::env(PDK)/libs.tech/librelane/rcx/ics55_typ.rules" \
     "max_*" "$::env(PDK_ROOT)/$::env(PDK)/libs.tech/librelane/rcx/ics55_rcworst.rules" \
     "min_*" "$::env(PDK_ROOT)/$::env(PDK)/libs.tech/librelane/rcx/ics55_rcbest.rules" \
+    "cmax_*" "$::env(PDK_ROOT)/$::env(PDK)/libs.tech/librelane/rcx/ics55_cworst.rules" \
+    "cmin_*" "$::env(PDK_ROOT)/$::env(PDK)/libs.tech/librelane/rcx/ics55_cbest.rules" \
 ]
 
 set scl_dir "$::env(PDK_ROOT)/$::env(PDK)/libs.ref/$::env(STD_CELL_LIBRARY)"

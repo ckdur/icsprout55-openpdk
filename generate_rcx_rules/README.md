@@ -66,20 +66,29 @@ LT=../icsprout55/libs.tech/librelane
 python3 itf2rcx.py ${ITF}_TYP.itf     $LT/rcx/ics55_typ.rules     --csv solutions/TYP.csv     -j 4
 python3 itf2rcx.py ${ITF}_RCworst.itf $LT/rcx/ics55_rcworst.rules --csv solutions/RCworst.csv -j 4
 python3 itf2rcx.py ${ITF}_RCbest.itf  $LT/rcx/ics55_rcbest.rules  --csv solutions/RCbest.csv  -j 4
+# Cworst / Cbest (2026-12-05; no STA corner uses them: LibreLane corner patterns cmax_* / cmin_*, 25 C)
+python3 itf2rcx.py ${ITF}_Cworst.itf  $LT/rcx/ics55_cworst.rules  --csv solutions/Cworst.csv  -j 1   # -j 1: one FasterCap, 8 threads
+python3 itf2rcx.py ${ITF}_Cbest.itf   $LT/rcx/ics55_cbest.rules   --csv solutions/Cbest.csv   -j 1
 # LAYERS_RC / VIAS_R from the stored solutions
 for c in "TYP nom 25" "RCworst max 125" "RCbest min -40"; do set -- $c
   python3 itf2rcx.py ${ITF}_$1.itf /dev/null --from-csv solutions/$1.csv --tcl /tmp/$1.tcl --glob "$2_*" --temp $3
-done; cat /tmp/TYP.tcl /tmp/RCworst.tcl /tmp/RCbest.tcl > $LT/rcx/layers_rc.tcl
+done
+for c in "Cworst cmax" "Cbest cmin"; do set -- $c
+  python3 itf2rcx.py ${ITF}_$1.itf /dev/null --from-csv solutions/$1.csv --tcl /tmp/$1.tcl --glob "$2_*" --temp 25
+done; cat /tmp/TYP.tcl /tmp/RCworst.tcl /tmp/RCbest.tcl /tmp/Cworst.tcl /tmp/Cbest.tcl > $LT/rcx/layers_rc.tcl
 # tech LEFs
 B=../icsprout55-pdk/prtech/techLEF/N551P6M_ecos.lef
 python3 itf2lef.py $B ${ITF}_TYP.itf     25  $LT/N551P6M_ecos.lef
 python3 itf2lef.py $B ${ITF}_RCworst.itf 125 $LT/N551P6M_ecos_max.lef
 python3 itf2lef.py $B ${ITF}_RCbest.itf  -40 $LT/N551P6M_ecos_min.lef
+python3 itf2lef.py $B ${ITF}_Cworst.itf  25  $LT/N551P6M_ecos_cmax.lef
+python3 itf2lef.py $B ${ITF}_Cbest.itf   25  $LT/N551P6M_ecos_cmin.lef
 # then the rules added on top (each re-runnable, in place): antenna and via array spacing
-# (hacking/svrf2klayout/ant2lef.py, cutspacing2lef.py, see its README), and last (it replaces the
+# (hacking/svrf2klayout/ant2lef.py, cutspacing2lef.py, see its README; pass the _cmax / _cmin LEFs as well), and last (it replaces the
 # plain cut SPACING that cutspacing2lef.py looks for) the dense line-end spacing MET1_S_5 /
 # M2_S_5..M5_S_5 and the different-net via spacing V1_S_3..V4_S_3
-python3 ../hacking/spacing2lef.py $LT/N551P6M_ecos.lef $LT/N551P6M_ecos_max.lef $LT/N551P6M_ecos_min.lef
+python3 ../hacking/spacing2lef.py $LT/N551P6M_ecos.lef $LT/N551P6M_ecos_max.lef $LT/N551P6M_ecos_min.lef \
+    $LT/N551P6M_ecos_cmax.lef $LT/N551P6M_ecos_cmin.lef
 ```
 
 ## Method
@@ -129,3 +138,13 @@ python3 ../hacking/spacing2lef.py $LT/N551P6M_ecos.lef $LT/N551P6M_ecos_max.lef 
   RCworst 125 C, RCbest −40 C), so e.g. a `max_*` corner at another temperature still uses 125 C.
 - Calibre xRC was checked as a reference extractor: the vendor `XRC/rulefile/<corner>/rules.C` contains
   encrypted blocks that the local Calibre 2012.2 cannot decrypt, so it was not usable.
+
+## Cworst / Cbest (2026-12-05)
+
+Rules `rcx/ics55_cworst.rules` / `ics55_cbest.rules`, tech LEFs `N551P6M_ecos_cmax.lef` / `_cmin.lef` (resistance at
+25 C) and the `cmax_*` / `cmin_*` entries of `layers_rc.tcl`, `TECH_LEFS` and `RCX_RULESETS` in `config.tcl`. No STA
+corner uses them (the corner patterns are for user defined corners). Solutions in `solutions/{Cworst,Cbest}.csv`.
+Check on `demo_counter` (routed, 9TSVT, OpenRCX `-lef_res`), total over all nets: capacitance Cbest 0.0286 pF,
+RCbest 0.0312, typ 0.0312, RCworst 0.0314, Cworst 0.0365; resistance Cbest 747 ohm, typ 637, Cworst 527 (the C corners
+trade R against C, Cworst has the thick low resistance wires). Same caveat as the other corners: derived from the ITF only,
+not correlated to a foundry extraction.
