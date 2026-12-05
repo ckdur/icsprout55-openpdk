@@ -57,11 +57,10 @@ def known_param(dev, p):
     return k
 
 
-# KLayout LVS limitations of the generated deck that Calibre does not have (device_vectors.txt):
-# mom_3t with a poly shield / without shield: the deck's `MOMLVS1 with text "mom_wips"` is translated
-# to sv_text([]) (no text layer), so the shield is never found, and both wops variants (N-well and
-# P-well B) create a device
-KNOWN_LVS = {('mom_3t', 'shielding', 1), ('mom_3t', 'shielding', 0)}
+# KLayout LVS limitations of the generated deck that Calibre does not have: none since 2026-12-05
+# (the mom_3t shield text `MOMLVS1 with text "mom_wips"`, the unshielded mom_3t made twice and the
+# swapped BJT / varactor terminals that matched were deck bugs, fixed in hacking/svrf2klayout)
+KNOWN_LVS = set()
 
 
 def known_lvs(dev, p):
@@ -69,10 +68,8 @@ def known_lvs(dev, p):
 
 
 def known_neg(vn):
-    """negative variants where the generated KLayout deck differs from Calibre (device_vectors.txt): the
-    KLayout BJT / varactor terminals are interchangeable in the compare (swapped C B / PLUS MINUS match),
-    mom_3t with a poly shield / without shield is not found (KNOWN_LVS)"""
-    return bool(re.match(r'(bjt_v|var).*__neg_swap$', vn) or re.match(r'mom_3t_(poly|none)', vn))
+    """negative variants where the generated KLayout deck differs from Calibre: none known"""
+    return False
 
 
 def known(dev, p):
@@ -125,7 +122,13 @@ def negative_variants(dev, line, p):
               ('lf02', _scale(line, 'lf', 1.002), 'FAIL'), ('nf1', _set(line, 'nf', int(p['nf']) + 1), 'FAIL'),
               ('bm', _set(line, 'bm', bm + 1 if bm + 1 < tm else bm - 1), 'FAIL'),
               ('tm', _set(line, 'tm', tm + 1 if tm < 5 else tm - 1), 'FAIL'),
-              ('mr2', _set(line, 'mr', 2), 'FAIL'), ('swap', _swap(line), '?')]
+              ('mr2', _set(line, 'mr', 2), 'FAIL'),
+              ('swap', _swap(line), 'match')]   # PLUS / MINUS on one layer: interchangeable
+        if dev == 'mom_3t':
+            # TRACE PROPERTY mom_3t shielding (exact): the other two shield types
+            for s in (0, 1, 2):
+                if s != int(p['shielding']):
+                    v.append(('shd%d' % s, _set(line, 'shielding', s), 'FAIL'))
     elif re.match(r're_', dev):
         v += [('w5', _scale(line, 'W', 1.05), 'FAIL'), ('l5', _scale(line, 'L', 1.05), 'FAIL'),
               ('l005', _scale(line, 'L', 1.0005), 'match'), ('l02', _scale(line, 'L', 1.002), 'FAIL'),
@@ -139,9 +142,10 @@ def write_negatives(out, cs, res):
     seen = set()
     for name, dev, p in cs:
         cdl = os.path.join(out, name + '.cdl')
-        if dev in seen or re.search(r'_s\d+$', name) or res[name].get('cdl') is None or not os.path.exists(cdl):
+        key = (dev, p.get('shielding'))     # mom_3t: one case per shield type
+        if key in seen or re.search(r'_s\d+$', name) or res[name].get('cdl') is None or not os.path.exists(cdl):
             continue
-        seen.add(dev)
+        seen.add(key)
         txt = open(cdl).read()
         line = res[name]['cdl']
         for suf, nl, exp in negative_variants(dev, line, p):

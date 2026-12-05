@@ -19,6 +19,14 @@ Run-time variables (klayout -rd):
   soft_connect=hard     SCONNECT as hard connections (the former behaviour; the deck switch
                         SOFT_CHECK=FALSE selects the vendor's CONNECT branch instead)
   <SWITCH>=<value>      override any #DEFINE switch
+  erc=0                 no ERC (also -rd ERC_CHECK=FALSE, the runset switch)
+  erc_report=<file>     ERC results (.lyrdb; default <report without extension>.erc.lyrdb when
+                        report is given, else only the log)
+  erc_summary=<file>    ERC result count per check (text)
+  lvs_power_name / lvs_ground_name / lvs_hv_power_name="?VDD? ..."  supply names of the ERC
+                        (Calibre name syntax, "?" = any string; default: the runset's)
+  GATE_FLOATING_CHECK / NWELL_FLOATING_CHECK / NWELL_NOT_TO_POWER_CHECK /
+  PWELL_NOT_TO_GROUND_CHECK / DFM_ERC_CHECK=TRUE|FALSE   the runset's ERC switches
 """
 import os
 import re
@@ -31,21 +39,80 @@ import svrf_props as SP  # noqa: E402
 from svrf2klayout import Gen, rb_str  # noqa: E402
 
 
+def _calibre_names(text):
+    """the quoted / bare names of LVS POWER NAME "?VDD?" ... or VARIABLE x "?VDDH?" ..."""
+    return [a or b for a, b in re.findall(r'"([^"]*)"|(\S+)', text)]
+
+
 class LvsGen(Gen):
+    # ERC: the rule checks of the LVS runset are its ERC checks (run after the extraction on the
+    # final netlist, written to their own report; the LVS verdict does not depend on them)
+    def x_net_sel(self, n, sc):
+        """NET / NOT NET layer names: polygons of layer on nets whose name matches. A layer
+        derived from a connectivity layer takes the nets of that layer (Calibre node ids)."""
+        names = []
+        for kind, v in n.kw['names']:
+            u = v.upper()
+            if kind == 'word' and u in ('LVS_POWER_NAME', 'LVS_GROUND_NAME'):
+                names.append('@' + u)
+            elif kind == 'word':
+                names.append('@VAR:' + u)
+            else:
+                names.append(v)
+        b = self.net_base(n.args[0])
+        return 'sv_net_sel(%s, %s, [%s], %s)' % (
+            self.expr(n.args[0], sc), ('$sv_G[%s]' % rb_str(b)) if b else 'nil',
+            ', '.join(rb_str(x) for x in names), 'true' if n.kw.get('neg') else 'false')
+
+    def x_pathchk(self, n, sc):
+        opts = {k: v for k, v in n.kw.items() if k != 'cond'}
+        lay = self.expr(n.args[0], sc) if n.args else 'nil'
+        return 'sv_pathchk(%s, %s, %s)' % (rb_str(n.kw['cond']), self._opts(opts), lay)
+
     def gen_stmts(self, stmts, ind, sc, in_rule=False):
         for s in stmts:
             k = s[0]
             if k == 'rule':
-                continue  # ERC checks are not translated
+                # ERC check: registered with sv_erc_rule instead of sv_rule
+                head = len(self.out)
+                Gen.gen_stmts(self, [s], ind, sc, in_rule)
+                self.out[head] = self.out[head].replace('sv_rule(', 'sv_erc_rule(', 1)
+                continue
             if k == 'text_layer' or k == 'port_text':
                 continue
             if k == 'variable':
                 try:
                     self.emit('$sv_vars[%s] = %r' % (rb_str(s[1].upper()), float(s[2])), ind)
                 except ValueError:
-                    pass
+                    # string variable (VARIABLE LVS_HV_POWER_NAME "?VDDH?"): names for NET.
+                    # (A negative number is tokenized as "- 2e-7" and is skipped here as before.)
+                    if '"' in s[2]:
+                        self.emit('sv_str_var(%s, [%s])' % (rb_str(s[1].upper()), ', '.join(
+                            rb_str(x) for x in _calibre_names(s[2]))), ind)
                 continue
             if k == 'directive':
+                d = ' '.join(s[1].split())
+                du = d.upper()
+                m = re.match(r'LVS (POWER|GROUND) NAME (.*)$', d, re.I)
+                if m:
+                    self.emit('sv_supply_names(%s, [%s])' % (rb_str(m.group(1).lower()), ', '.join(
+                        rb_str(x) for x in _calibre_names(m.group(2)))), ind)
+                    continue
+                if du == 'LVS EXECUTE ERC YES':
+                    self.emit('$sv_erc_execute = true', ind)
+                    continue
+                m = re.match(r'ERC SELECT CHECK (.*)$', d, re.I)
+                if m:
+                    self.emit('sv_erc_select([%s])' % ', '.join(rb_str(x) for x in m.group(1).split()), ind)
+                    continue
+                m = re.match(r'ERC PATHCHK (.*)$', d, re.I)
+                if m:
+                    p = P.ExprParser(P.tokenize_line('PATHCHK ' + m.group(1), 0))
+                    p.i = 1
+                    node = p._pathchk()
+                    opts = {kk: v for kk, v in node.kw.items() if kk != 'cond'}
+                    self.emit('sv_erc_pathchk_stmt(%s, %s)' % (rb_str(node.kw['cond']), self._opts(opts)), ind)
+                    continue
                 m = re.match(r'LVS FILTER (\w+) \( (\w+) \) (OPEN|SHORT)', s[1], re.I)
                 if m:
                     self.emit('sv_filter(%s, %s, %s)' % (rb_str(m.group(1)), rb_str(m.group(2)),
@@ -193,15 +260,6 @@ if $schematic
   File.delete(tmp) rescue nil
 end
 
-# LVS FILTER <device> OPEN: remove the devices
-$sv_filters.each do |type, model, mode|
-  netlist.each_circuit do |c|
-    dl = []
-    c.each_device { |d| dl << d if d.device_class.name == model }
-    dl.each { |d| c.remove_device(d) }
-  end
-end
-
 # Calibre compares flat (no HCELLs): flatten unless -rd hier=1.
 # -rd tapless=true (library regression of tap-less cells) implies hier=1.
 $sv_tapless = sv_bool_opt($tapless)
@@ -209,10 +267,18 @@ $sv_hier = ($hier.to_s == "1") || $sv_tapless
 $sv_top_name = $topcell || source.cell_name
 if !$sv_hier
   tc = netlist.circuit_by_name($sv_top_name)
+  # ERC: the names of the top-level nets (Calibre TEXT DEPTH PRIMARY), before flattening
+  erc_labels = tc ? sv_erc_top_labels(tc) : {}
   netlist.flatten_circuits(netlist.each_circuit.select { |c| c != tc }) if tc
   # SCONNECT: resolve the soft connections (SOFT diodes) the Calibre way
   sv_resolve_soft(netlist, true)
+  # ERC (LVS EXECUTE ERC YES): own report, does not change the netlist or the verdict
+  sv_erc_run(tc, erc_labels)
+  # LVS FILTER <device> OPEN: remove the devices
+  sv_apply_filters(netlist)
 else
+  sv_apply_filters(netlist)
+  log("SVRF ERC: not run in the hierarchical compare (hier=1 / tapless)") if sv_erc_enabled
   sv_resolve_soft(netlist)
   sv_expose_labeled_pins(netlist, $sv_top_name)
   if $sv_tapless
@@ -256,11 +322,15 @@ if $schematic && $no_compare.to_s != "1"
   ltc = netlist.circuit_by_name(tcn)
   stc2 = schematic.circuit_by_name(tcn)
   if ltc && stc2
+    # case-insensitive like Calibre (LVS COMPARE CASE NO). The circuit is named per netlist:
+    # the one-pattern form same_nets!(tcn, ...) matched no schematic circuit (the SPICE reader
+    # upper-cases the names), so the port names were never enforced and a single device with
+    # swapped C / B or PLUS / MINUS matched (device_vectors.txt, pcells_test.py --negative)
     snames = {}
-    stc2.each_pin { |p| snames[p.name] = true if p.name != "" }
+    stc2.each_pin { |p| snames[p.name.upcase] = p.name if p.name != "" }
     ltc.each_pin do |p|
-      next if p.name == "" || !snames[p.name]
-      same_nets!(tcn, p.name, p.name)
+      next if p.name == "" || !snames[p.name.upcase]
+      same_nets!(ltc.name, p.name, stc2.name, snames[p.name.upcase])
     end
   end
   [["layout", netlist], ["schematic", schematic]].each do |what, nl|

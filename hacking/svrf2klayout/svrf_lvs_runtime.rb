@@ -82,7 +82,7 @@ end
 
 # (a module: the top level methods of the deck are not visible inside the extractor / reader classes)
 module SvLvsLib
-def self.make_class(kind, name, terms = nil, params = nil)
+def self.make_class(kind, name, terms = nil, params = nil, swaps = nil)
   c = case kind
       when :mos then RBA::DeviceClassMOS4Transistor::new
       when :diode then RBA::DeviceClassDiode::new
@@ -100,6 +100,13 @@ def self.make_class(kind, name, terms = nil, params = nil)
     # Calibre: no reduction of a device without LVS REDUCE (none is active for these)
     c.supports_parallel_combination = false
     c.supports_serial_combination = false
+    # pins of the DEVICE statement on the same layer are interchangeable (mom_2t / mom_3t:
+    # PLUS and MINUS both on mom_terminal<bm><tm>; Calibre matches them swapped, a BJT or
+    # varactor with swapped pins on different layers fails, pcells_test.py --negative)
+    (swaps || []).each do |grp|
+      ids = grp.collect { |tn| c.has_terminal?(tn) ? c.terminal_id(tn) : nil }.compact
+      ids[1..-1].each { |i| c.equivalent_terminal_id(i, ids[0]) } if ids.size > 1
+    end
   end
   (params || []).each do |pn|
     next if c.has_parameter?(pn)
@@ -110,8 +117,8 @@ def self.make_class(kind, name, terms = nil, params = nil)
 end
 end
 
-def sv_make_class(kind, name, terms = nil, params = nil)
-  SvLvsLib.make_class(kind, name, terms, params)
+def sv_make_class(kind, name, terms = nil, params = nil, swaps = nil)
+  SvLvsLib.make_class(kind, name, terms, params, swaps)
 end
 
 # KLayout parameter for a Calibre property name of a device class
@@ -263,16 +270,18 @@ class SvDeviceExtractor < RBA::GenericDeviceExtractor
 
   # pins: array of [layer_key, pin_name, mode]  mode: :seed, :adjacent, :cover
   # aux: auxiliary layer keys (Calibre <layer>), measured by the property program
-  def initialize(name, kind, pins, spec, aux, cover_conn)
+  def initialize(name, kind, pins, spec, aux, cover_conn, covk = [])
     @kind = kind
     @pins = pins
     @spec = spec
     @macro = spec[:macro].to_s.upcase
     @aux = aux
     @cover_conn = cover_conn    # cover (well) layers the property program measures
+    @covk = covk                # seeds reached by each cover pin layer (copies of the seed)
     @lkeys = ["SEED"]
     pins.each { |lk, pn, mode| @lkeys << lk unless mode == :seed || @lkeys.include?(lk) }
     aux.each { |lk| @lkeys << lk unless @lkeys.include?(lk) }
+    covk.each { |lk| @lkeys << lk unless @lkeys.include?(lk) }
     @seed_names = spec[:seeds].collect { |s| s.upcase }
     @prog = $sv_prop_macros[@macro]
     create
@@ -286,7 +295,7 @@ class SvDeviceExtractor < RBA::GenericDeviceExtractor
   def setup
     @lkeys.each { |k| define_layer(k, k) }
     info = $sv_class_info[self.name.upcase]
-    register_device_class(SvLvsLib.make_class(@kind, self.name, info[1], info[2]))
+    register_device_class(SvLvsLib.make_class(@kind, self.name, info[1], info[2], info[3]))
   end
 
   def get_connectivity(layout, layers)
@@ -297,6 +306,7 @@ class SvDeviceExtractor < RBA::GenericDeviceExtractor
       conn.connect(layers[0], layers[@lkeys.index(lk)])
     end
     @aux.each { |lk| conn.connect(layers[0], layers[@lkeys.index(lk)]) }
+    @covk.each { |lk| conn.connect(layers[0], layers[@lkeys.index(lk)]) }
     conn
   end
 
@@ -319,6 +329,7 @@ class SvDeviceExtractor < RBA::GenericDeviceExtractor
     dbu = sdbu
     seeds.each do |sp|
       sr = RBA::Region::new(sp)
+      next unless @covk.all? { |lk| !lg[@lkeys.index(lk)].overlapping(sr).is_empty? }
       # candidates per adjacent layer
       cands = {}
       @pins.each do |lk, pn, mode|
@@ -484,10 +495,10 @@ class SvSpiceReader < RBA::NetlistSpiceReaderDelegate
 
   def element(circuit, el, name, model, value, nets, params)
     if el == "X" && @custom.has_key?(model.upcase)
-      kind, terms, pnames = @custom[model.upcase]
+      kind, terms, pnames, swaps = @custom[model.upcase]
       cls = circuit.netlist.device_class_by_name(model) rescue nil
       if cls.nil?
-        cls = SvLvsLib.make_class(kind, model, terms, pnames)
+        cls = SvLvsLib.make_class(kind, model, terms, pnames, swaps)
         circuit.netlist.add(cls)
       end
       pu = {}
@@ -561,9 +572,15 @@ def sv_resolve_classes
     kind = sv_dev_kind(spec[:type], spec[:pins])
     spec[:kind] = kind
     u = spec[:name].upcase
-    info = ($sv_class_info[u] ||= [kind, [], []])
+    info = ($sv_class_info[u] ||= [kind, [], [], []])
     if kind == :generic
       sv_generic_terminals(spec[:pins]).each { |t| info[1] << t unless info[1].include?(t) }
+      bylayer = {}
+      spec[:pins].each_with_index do |(l, p), i|
+        tn = p.to_s.empty? ? "T#{i}" : p.to_s.upcase
+        (bylayer[l.upcase] ||= []) << tn
+      end
+      bylayer.each_value { |g| g = g.uniq; info[3] << g if g.size > 1 && !info[3].include?(g) }
       prog = $sv_prop_macros[spec[:macro].to_s.upcase]
       (prog ? prog[2] : []).each { |p| info[2] << p.upcase unless info[2].include?(p.upcase) }
     end
@@ -573,9 +590,9 @@ def sv_resolve_classes
     info = $sv_class_info[(model || elem).upcase]
     info[2] << lp.upcase if info && info[0] == :generic && !info[2].include?(lp.upcase)
   end
-  $sv_class_info.each do |u, (kind, terms, params)|
+  $sv_class_info.each do |u, (kind, terms, params, swaps)|
     next unless [:res, :res3, :cap, :cap3, :generic].include?(kind)
-    $sv_custom_classes[u] = [kind, terms, params]
+    $sv_custom_classes[u] = [kind, terms, params, swaps]
   end
 end
 
@@ -708,7 +725,20 @@ def sv_lvs_extract
       elsif spec[:macro]
         log("SVRF LVS: DEVICE #{spec[:type]}(#{spec[:name]}): property program #{spec[:macro]} not translated, default properties")
       end
-      ex = SvDeviceExtractor::new(spec[:name], spec[:kind], pins, spec, aux, cover_conn)
+      # Calibre forms a device only where every pin layer is present: a well (cover) pin layer
+      # that does not reach the seed means no device of this DEVICE statement (mom_3t: the
+      # `mom_nw(B)` and `mom_pw(B)` alternatives of the unshielded seed; KLayout made both).
+      # The seeds that touch the cover layer go in as a copy clustered with the seed (the well
+      # itself would join every device in it into one cluster).
+      covk = []
+      pins.each do |lk, pn, mode|
+        next unless mode == :cover
+        ck = "COVOK_" + lk
+        next if layers.has_key?(ck)
+        layers[ck] = seed.interacting(layers[lk])
+        covk << ck
+      end
+      ex = SvDeviceExtractor::new(spec[:name], spec[:kind], pins, spec, aux, cover_conn, covk)
       extract_devices(ex, layers)
     rescue => e
       log("SVRF LVS: skipping DEVICE #{spec[:type]}(#{spec[:name]}): #{e}")
@@ -878,7 +908,7 @@ def sv_resolve_soft(nl, top = false)
         w.keys.each do |u|
           next if u == best
           n = c.net_by_cluster_id(u)
-          next if n.nil? || n.name.to_s.empty? || n.terminal_count > 0 || n.subcircuit_pin_count > 0
+          next if n.nil? || n.name.to_s.empty? || sv_net_has_terminals(n) || n.subcircuit_pin_count > 0
           $sv_soft_fail << "#{c.name}: #{n.expanded_name} (texted, soft-connected only)"
           # a layout-only marker device on it keeps the net and fails the compare in the report
           mk = nl.device_class_by_name("SOFTCHK_SEPARATE_NET")
@@ -1016,4 +1046,384 @@ def sv_join_shorted_pins(nl)
       end
     end
   end
+end
+
+
+# ---------------------------------------------------------------------------
+# ERC: the ERC section of the Calibre runset (LVS EXECUTE ERC YES). Run on the final layout
+# netlist of the flat compare (after flattening and the soft-connection resolution, before the
+# LVS FILTER / reduction), written to its own report; the LVS verdict does not depend on it.
+# Semantics settled with Calibre on tests/erc (mk_erc_test.py, run_erc_compare.py):
+#  - net names: top-level labels only (TEXT DEPTH PRIMARY); a net with several labels takes a
+#    power name, else a ground name, else the smallest name, matched case-sensitively. NET
+#    matches that name case-insensitively, the POWER / GROUND classes of PATHCHK case-sensitively;
+#    "?" matches any string. LABELED = labeled and neither power nor ground.
+#  - PATHCHK: a net has a path to POWER / GROUND / LABELED when it is such a net or reaches one
+#    through MOS source / drain or resistor pins (not gate, bulk, diodes, capacitors, BJTs or
+#    generic devices). The search passes labeled nets but stops at supply nets (a net beyond
+#    VSS - R - VDD - R - x has no path to ground). Labeled nets are never reported; NOFLOAT drops
+#    nets without any device pin. A condition naming a class without nets aborts the PATHCHK
+#    (no result). Without a layer the polygons of the net on every layer of the connectivity are
+#    output (without device terminal shapes), with one only those of that layer.
+#  - NET / NOT NET layer names: polygons of layer on nets whose (assigned) name matches.
+# ---------------------------------------------------------------------------
+$sv_erc_rules = []
+$sv_erc_selected = []
+$sv_erc_pathchks = []
+$sv_erc_execute = false
+$sv_supply = { "power" => [], "ground" => [] }
+$sv_str_vars = {}
+$sv_erc = nil
+
+def sv_erc_rule(name, desc, deps = nil, &blk)
+  $sv_erc_rules << [name, desc, blk, deps]
+end
+
+def sv_erc_select(names)
+  names.each { |n| $sv_erc_selected << n unless $sv_erc_selected.include?(n) }
+end
+
+def sv_erc_pathchk_stmt(cond, opts = {})
+  $sv_erc_pathchks << [cond, opts]
+end
+
+# -rd lvs_power_name / lvs_ground_name / lvs_hv_power_name="?VDD? AVDD" (Calibre name syntax,
+# separated by blanks) replace the names of the runset
+def sv_erc_override(name)
+  v = nil
+  [name.downcase, name.upcase].each do |n|
+    g = "$#{n}"
+    v ||= eval(g) if global_variables.include?(g.to_sym)
+  end
+  v ? v.to_s.split(/[\s,]+/).reject(&:empty?) : nil
+end
+
+def sv_supply_names(kind, names)
+  $sv_supply[kind] = sv_erc_override("lvs_#{kind}_name") || names
+end
+
+def sv_str_var(name, names)
+  $sv_str_vars[name.upcase] = sv_erc_override(name) || names
+end
+
+# Calibre name pattern: "?" matches any string.
+# NET <layer> names matches case-insensitive, the POWER / GROUND classes of PATHCHK match
+# case-sensitive (Calibre with LAYOUT CASE YES: "vdd15" is no POWER net for PATHCHK, but
+# NET ... LVS_POWER_NAME selects it)
+def sv_erc_pattern(name, cs = false)
+  Regexp.new("\\A" + name.split("?", -1).collect { |x| Regexp.escape(x) }.join(".*") + "\\z", cs ? 0 : Regexp::IGNORECASE)
+end
+
+def sv_erc_patterns(names, cs = false)
+  names.collect do |n|
+    if n == "@LVS_POWER_NAME"
+      $sv_supply["power"]
+    elsif n == "@LVS_GROUND_NAME"
+      $sv_supply["ground"]
+    elsif n.start_with?("@VAR:")
+      $sv_str_vars[n[5..-1]] || [n[5..-1]]
+    else
+      [n]
+    end
+  end.flatten.collect { |n| sv_erc_pattern(n, cs) }
+end
+
+# the name Calibre gives a net with these labels: a power name, else a ground name, else the smallest
+def sv_erc_assigned_name(labels, cs = false)
+  return nil if labels.empty?
+  pw = sv_erc_patterns(["@LVS_POWER_NAME"], cs)
+  gn = sv_erc_patterns(["@LVS_GROUND_NAME"], cs)
+  p = labels.select { |l| pw.any? { |r| l =~ r } }
+  return p.min unless p.empty?
+  g = labels.select { |l| gn.any? { |r| l =~ r } }
+  return g.min unless g.empty?
+  labels.min
+end
+
+# names of the top circuit's nets before flattening: the labels of the top cell (Calibre
+# TEXT DEPTH PRIMARY: labels in subcells name no net); KLayout joins several with ","
+def sv_erc_top_labels(tc)
+  h = {}
+  tc.each_net { |n| h[n.cluster_id] = n.name.to_s.split(",") unless n.name.to_s.empty? }
+  h
+end
+
+def sv_erc_enabled
+  $sv_erc_execute && !%w(0 false no off).include?($erc.to_s.downcase)
+end
+
+# the net table of the ERC: names, device pins, paths to power / ground / labeled nets
+def sv_erc_build(tc, labels)
+  nets = []
+  idx = {}
+  tc.each_net do |n|
+    lab = labels[n.cluster_id] || []
+    # the name: case-sensitive priority (labels "cathode" and "iovdd": Calibre names the net
+    # "cathode"); NET then matches that one name case-insensitive
+    an = sv_erc_assigned_name(lab, true)
+    pn = an
+    e = { :net => n, :cid => n.cluster_id, :labels => lab, :name => an, :pname => pn, :labeled => !lab.empty?,
+          :dev => false }
+    idx[n.cluster_id] = nets.size
+    nets << e
+  end
+  pw = sv_erc_patterns(["@LVS_POWER_NAME"], true)
+  gn = sv_erc_patterns(["@LVS_GROUND_NAME"], true)
+  nets.each do |e|
+    e[:power] = !e[:pname].nil? && pw.any? { |r| e[:pname] =~ r }
+    e[:ground] = !e[:pname].nil? && !e[:power] && gn.any? { |r| e[:pname] =~ r }
+  end
+  adj = Hash.new { |h, k| h[k] = [] }
+  tc.each_device do |d|
+    cls = d.device_class
+    next if cls.name == "SOFT" || cls.name == "SOFTCHK_SEPARATE_NET"
+    tn = {}
+    cls.terminal_definitions.each do |td|
+      n = d.net_for_terminal(td.id)
+      next unless n
+      tn[td.name] = n.cluster_id
+      i = idx[n.cluster_id]
+      nets[i][:dev] = true if i
+    end
+    pair = if cls.is_a?(RBA::DeviceClassMOS3Transistor)
+             %w(S D)
+           elsif cls.is_a?(RBA::DeviceClassResistor)
+             %w(A B)
+           end
+    next unless pair && tn[pair[0]] && tn[pair[1]] && tn[pair[0]] != tn[pair[1]]
+    adj[tn[pair[0]]] << tn[pair[1]]
+    adj[tn[pair[1]]] << tn[pair[0]]
+  end
+  supply = {}
+  nets.each { |e| supply[e[:cid]] = true if e[:power] || e[:ground] }
+  reach = lambda do |srcs, stop|
+    seen = {}
+    q = srcs.dup
+    q.each { |c| seen[c] = true }
+    while (c = q.pop)
+      adj[c].each do |m|
+        next if seen[m]
+        seen[m] = true
+        q << m unless stop[m]
+      end
+    end
+    seen
+  end
+  rp = reach.call(nets.select { |e| e[:power] }.collect { |e| e[:cid] }, supply)
+  rg = reach.call(nets.select { |e| e[:ground] }.collect { |e| e[:cid] }, supply)
+  rl = reach.call(nets.select { |e| e[:labeled] }.collect { |e| e[:cid] }, {})
+  nets.each do |e|
+    e[:p] = !!rp[e[:cid]]
+    e[:g] = !!rg[e[:cid]]
+    e[:l] = !!rl[e[:cid]]
+  end
+  layers = []
+  lnames = []
+  $sv_connects.each do |ls, via, soft|
+    (ls + [via]).compact.each do |n|
+      l = sv_p($sv_G[n])
+      next if layers.any? { |x| x.equal?(l) }
+      layers << l
+      lnames << n
+    end
+  end
+  classes = { "POWER" => nets.any? { |e| e[:power] }, "GROUND" => nets.any? { |e| e[:ground] },
+              "LABELED" => nets.any? { |e| e[:labeled] && !e[:power] && !e[:ground] } }
+  { :nets => nets, :layers => layers, :lnames => lnames, :classes => classes, :cache => {}, :plain => {}, :shapes => {} }
+end
+
+def sv_erc_cond(cond)
+  ex = cond.gsub(/\bPOWER\b/, "p").gsub(/\bGROUND\b/, "g").gsub(/\bLABELED\b/, "l")
+  raise "SVRF: PATHCHK condition #{cond}" unless ex =~ /\A[pgl!&|() ]+\z/
+  eval("lambda { |p, g, l| #{ex} }")
+end
+
+# Calibre aborts a PATHCHK whose condition names a class without nets ("Invalid PATHCHK request
+# "! LABELED": no LABELED nets present, operation aborted"); LABELED nets are the labeled nets that
+# are neither power nor ground. Returns the missing class or nil.
+def sv_erc_pathchk_invalid(cond)
+  %w(POWER GROUND LABELED).find { |k| cond =~ /\b#{k}\b/ && !$sv_erc[:classes][k] }
+end
+
+# nets selected by a PATHCHK condition (labeled nets are never reported, NOFLOAT: only nets with
+# a device pin)
+def sv_erc_pathchk_nets(cond, opts)
+  return [] if sv_erc_pathchk_invalid(cond)
+  f = sv_erc_cond(cond)
+  $sv_erc[:nets].select do |e|
+    !e[:labeled] && (!opts[:nofloat] || e[:dev]) && f.call(e[:p], e[:g], e[:l])
+  end
+end
+
+# The device extraction adds terminal shapes to its layers (property TERMINAL_ID, e.g. a well
+# diode's area on the pWell layer); shapes_of_net returns them as part of the net, Calibre does
+# not. Per layer: [empty?, the terminal area outside the layout geometry (removed from nets)].
+def sv_erc_layer_info(l)
+  $sv_erc[:plain][l.data.object_id] ||= begin
+    plain = RBA::Region::new
+    term = RBA::Region::new
+    sv_plain(l.data).each do |p|
+      t = p.respond_to?(:properties) && p.properties.keys.any? { |k| k.to_s == "TERMINAL_ID" }
+      (t ? term : plain).insert(p)
+    end
+    if plain.respond_to?(:remove_properties)
+      plain.remove_properties
+      term.remove_properties
+    end
+    tonly = term.is_empty? ? nil : (term - plain)
+    tonly = nil if tonly && tonly.is_empty?
+    [plain.is_empty? && term.is_empty?, tonly]
+  end
+end
+
+# the polygons of a net on the given layers (cached per net and layer)
+def sv_erc_net_shapes(e, layers)
+  r = RBA::Region::new
+  layers.each do |l|
+    empty, tonly = sv_erc_layer_info(l)
+    next if empty
+    key = [e[:cid], l.data.object_id]
+    s = $sv_erc[:shapes][key]
+    unless s
+      begin
+        s = l2n_data.shapes_of_net(e[:net], l.data, true)
+        s.remove_properties if s.respond_to?(:remove_properties)
+        s -= tonly if tonly
+      rescue => ex
+        log("SVRF ERC: shapes of net #{e[:net].expanded_name}: #{ex}")
+        s = RBA::Region::new
+      end
+      $sv_erc[:shapes][key] = s
+    end
+    r.insert(s)
+  end
+  r
+end
+
+def sv_pathchk(cond, opts = {}, layer = nil)
+  raise "SVRF: PATHCHK outside the ERC" unless $sv_erc
+  ls = layer ? [sv_p(layer)] : $sv_erc[:layers]
+  r = RBA::Region::new
+  sv_erc_pathchk_nets(cond, opts).each { |e| r.insert(sv_erc_net_shapes(e, ls)) }
+  sv_w(r.merged)
+end
+
+def sv_net_sel(a, base, names, neg)
+  raise "SVRF: NET outside the ERC" unless $sv_erc
+  pats = sv_erc_patterns(names)
+  b = sv_p(base || a)
+  key = [b.data.object_id, names]
+  r = $sv_erc[:cache][key]
+  unless r
+    r = RBA::Region::new
+    $sv_erc[:nets].each do |e|
+      next unless e[:name] && pats.any? { |re| e[:name] =~ re }
+      r.insert(sv_erc_net_shapes(e, [b]))
+    end
+    $sv_erc[:cache][key] = r
+  end
+  af = sv_plain(sv_p(a).data)
+  sv_w(neg ? af - r : af & r)
+end
+
+def sv_erc_run(tc, labels)
+  return unless sv_erc_enabled
+  if tc.nil?
+    log("SVRF ERC: no top circuit, ERC skipped")
+    return
+  end
+  t0 = Time.now
+  $sv_erc = sv_erc_build(tc, labels)
+  dbu = source.layout.dbu
+  rdb = RBA::ReportDatabase::new("ERC")
+  rdb.description = "ERC (translated from the Calibre LVS runset)"
+  rdb.top_cell_name = tc.name
+  rcell = rdb.create_cell(tc.name)
+  summary = []
+  add = lambda do |cat, polys, comment = nil|
+    it = rdb.create_item(rcell.rdb_id, cat.rdb_id)
+    polys.each { |p| it.add_value(p.to_dtype(dbu)) }
+    it.add_value(comment) if comment
+  end
+  # ERC PATHCHK statements: one item per net
+  $sv_erc_pathchks.each do |cond, opts|
+    name = "ERC PATHCHK #{cond}#{opts[:nofloat] ? ' NOFLOAT' : ''}"
+    if (k = sv_erc_pathchk_invalid(cond))
+      log("SVRF ERC WARNING: invalid PATHCHK request \"#{cond}\": no #{k} nets present, operation aborted")
+      next
+    end
+    cat = rdb.create_category(name)
+    nets = sv_erc_pathchk_nets(cond, opts)
+    np = 0
+    nets.each do |e|
+      r = sv_erc_net_shapes(e, $sv_erc[:layers]).merged
+      if $erc_debug
+        $sv_erc[:layers].each_with_index do |l, i|
+          a = sv_erc_net_shapes(e, [l]).area * dbu * dbu
+          log("SVRF ERC debug: #{e[:net].expanded_name} #{$sv_erc[:lnames][i]} #{a.round(4)} um2") if a > 0
+        end
+      end
+      np += r.count
+      add.call(cat, r.each.to_a, "net #{e[:net].expanded_name}")
+    end
+    summary << [name, nets.size, "#{nets.size} nets, #{np} polygons"]
+  end
+  # ERC SELECT CHECK: the selected checks (all if none is selected), in deck order
+  $sv_erc_rules.each do |name, desc, blk, deps|
+    next unless $sv_erc_selected.empty? || $sv_erc_selected.include?(name)
+    cat = rdb.create_category(name)
+    cat.description = desc
+    begin
+      outs = []
+      blk.call(outs)
+      n = 0
+      outs.each do |o|
+        o = o.call if o.is_a?(Proc)
+        d = o.data
+        d = sv_plain(d) if d.respond_to?(:is_deep?) && d.is_deep?
+        if d.is_a?(RBA::Region)
+          d = d.merged
+          d.each { |p| add.call(cat, [p]) }
+        elsif d.is_a?(RBA::EdgePairs)
+          d.each { |ep| it = rdb.create_item(rcell.rdb_id, cat.rdb_id); it.add_value(ep.to_dtype(dbu)) }
+        elsif d.is_a?(RBA::Edges)
+          d.merged.each { |ed| it = rdb.create_item(rcell.rdb_id, cat.rdb_id); it.add_value(ed.to_dtype(dbu)) }
+        end
+        n += d.count
+      end
+      summary << [name, n, "#{n} results"]
+    rescue => ex
+      summary << [name, -1, "FAILED: #{ex}"]
+      log("SVRF ERC check #{name} FAILED: #{ex}")
+    end
+  end
+  $sv_erc = nil
+  file = $erc_report || ($report ? $report.sub(/\.[^.\/]*\z/, "") + ".erc.lyrdb" : nil)
+  rdb.save(file) if file
+  log("SVRF ERC: #{summary.count { |s| s[1] > 0 }} of #{summary.size} checks with results" +
+      (file ? " (#{file})" : "") + ", #{'%.1f' % (Time.now - t0)} s")
+  summary.each { |n, c, txt| log("SVRF ERC #{n}: #{txt}") }
+  if $erc_summary
+    File.open($erc_summary, "w") { |f| summary.each { |n, c, txt| f.puts("#{n}\t#{c}") } }
+  end
+end
+
+# LVS FILTER <device> OPEN: remove the devices (after the ERC in the flat compare: Calibre's ERC
+# sees the filtered parasitic diodes)
+def sv_apply_filters(nl)
+  $sv_filters.each do |type, model, mode|
+    nl.each_circuit do |c|
+      dl = []
+      c.each_device { |d| dl << d if d.device_class.name == model }
+      dl.each { |d| c.remove_device(d) }
+    end
+  end
+end
+
+# a terminal of a device that the LVS FILTER removes later does not count (sv_resolve_soft runs
+# before the filters in the flat compare)
+def sv_net_has_terminals(n)
+  models = $sv_filters.collect { |t, m, mode| m }
+  n.each_terminal { |t| return true unless models.include?(t.device.device_class.name) }
+  false
 end

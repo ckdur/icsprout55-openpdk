@@ -142,7 +142,7 @@ PREFIX_OPS = {
     'INTERNAL', 'ENC', 'ENCLOSURE', 'AREA', 'LENGTH', 'ANGLE', 'HOLES',
     'DONUT', 'EXTENT', 'EXTENTS', 'EXPAND', 'CONVEX', 'WITH', 'RECTANGLE',
     'ENCLOSE', 'DENSITY', 'DFM', 'NET', 'STAMP', 'DRAWN', 'RECTANGLES',
-    'PERIMETER', 'VERTEX', 'GROW', 'SHRINK', 'SHIFT', 'MERGE',
+    'PERIMETER', 'VERTEX', 'GROW', 'SHRINK', 'SHIFT', 'MERGE', 'PATHCHK',
 }
 
 # Binary keywords (after a left operand)
@@ -287,6 +287,10 @@ class ExprParser:
         u = self.pu()
         neg = False
         save = self.i
+        if u == 'NOT' and self.pu(1) == 'NET' and self.pu(2) != 'AREA':
+            # "layer NOT NET name ..." (ERC): polygons of layer on nets with none of the names
+            self.i += 2
+            return Node('net_sel', [left], names=self._net_names(), neg=True)
         if u == 'NOT' and self.pu(1) in (BIN_SEL | {'COIN', 'COINCIDENT', 'WITH', 'RECTANGLE', 'ENCLOSE'}):
             # NOT INTERACT etc., NOT WITH EDGE, NOT WITH WIDTH ...
             if self.pu(1) == 'WITH' and self.pu(2) != 'EDGE':
@@ -361,6 +365,60 @@ class ExprParser:
         if neg:
             self.i = save
         return None
+
+    def _net_names(self):
+        """net names of NET / NOT NET: strings ("?VDD?"), the keywords LVS_POWER_NAME /
+        LVS_GROUND_NAME and VARIABLE names, up to the end of the expression"""
+        names = []
+        while not self.at_end():
+            t = self.peek()
+            if t.t == 'str':
+                names.append(('str', t.v[1:-1]))
+            elif t.t == 'word' and t.u not in OPTION_WORDS:
+                names.append(('word', t.v))
+            else:
+                break
+            self.i += 1
+        if not names:
+            self.error('NET needs names')
+        return names
+
+    def _pathchk(self, first=None):
+        """PATHCHK <condition> [NOFLOAT] [EXCLUDE SUPPLY] [EXCLUDE UNUSED] [layer] (ERC):
+        the condition over POWER / GROUND / LABELED with ! && || ( )"""
+        cond = []
+        depth = 0
+        while not self.at_end():
+            t = self.peek()
+            if t.t == 'word' and t.u in ('POWER', 'GROUND', 'LABELED'):
+                cond.append(t.u)
+            elif t.v in ('!', '&', '|'):
+                cond.append(t.v)
+            elif t.v == '(':
+                depth += 1
+                cond.append(t.v)
+            elif t.v == ')' and depth > 0:
+                depth -= 1
+                cond.append(t.v)
+            else:
+                break
+            self.i += 1
+        if not cond:
+            self.error('PATHCHK needs a condition')
+        kw = {'cond': ' '.join(cond).replace('& &', '&&').replace('| |', '||').replace('! ', '!')}
+        while True:
+            if self.accept('NOFLOAT'):
+                kw['nofloat'] = True
+            elif self.accept('EXCLUDE', 'SUPPLY'):
+                kw['exclude_supply'] = True
+            elif self.accept('EXCLUDE', 'UNUSED'):
+                kw['exclude_unused'] = True
+            else:
+                break
+        args = []
+        if not self.at_end() and self.peek().t == 'word' and self.pu() not in OPTION_WORDS:
+            args = [self.parse_operand()]
+        return Node('pathchk', args, **kw)
 
     def _edge_sel(self, left, kind, neg):
         right = self.parse_unary()
@@ -537,6 +595,7 @@ class ExprParser:
                 # prefix NOT with RECTANGLE / WITH etc.
                 if self.pu() == 'RECTANGLE' or (self.pu() == 'ENCLOSE' and self.pu(1) == 'RECTANGLE') \
                         or (self.pu() == 'WITH' and self.pu(1) in ('WIDTH', 'TEXT')) \
+                        or (self.pu() == 'NET' and self.pu(1) != 'AREA') \
                         or self.pu() in ('LENGTH', 'ANGLE', 'DONUT', 'INSIDE', 'OUTSIDE', 'INTERACT', 'TOUCH',
                                          'ENCLOSE', 'CUT'):
                     n = self.parse_prefix_op_neg()
@@ -716,11 +775,14 @@ class ExprParser:
             t = self.next()
             pat = t.v[1:-1] if t.t == 'str' else t.v
             nt = self.peek()
+            kw = {}
             if nt is not None and nt.t == 'word' and nt.u not in OPTION_WORDS:
                 tl = self.parse_operand()
             else:
-                tl = a  # text on the layer itself
-            kw = {}
+                # no text layer: Calibre takes every text object of the layout (any layer and
+                # text type, mapped or not, any hierarchy level; tests/micro/with_text.*)
+                tl = a
+                kw['all_text'] = True
             if self.accept('PRIMARY', 'ONLY'):
                 kw['primary_only'] = True
             return Node('with_text', [a, tl], pattern=pat, neg=neg, **kw)
@@ -892,6 +954,14 @@ class ExprParser:
                     props.append((' '.join(toks), cons))
                 return Node('dfm_property', layers, props=props)
             self.error('unsupported DFM operation')
+        if u == 'NET' and self.pu(1) != 'AREA' and first is None:
+            # NET layer name ... (ERC): polygons of layer on nets with one of the names
+            self.i += 1
+            a = self.parse_operand()
+            return Node('net_sel', [a], names=self._net_names(), neg=neg)
+        if u == 'PATHCHK' and first is None:
+            self.i += 1
+            return self._pathchk()
         if u == 'NET' and self.pu(1) == 'AREA' and self.pu(2) != 'RATIO':
             # NET AREA X constraint: polygons of X on nets whose X area meets it
             self.i += 2
@@ -1213,12 +1283,15 @@ class DeckParser:
                     continue
                 if kind == 'other':
                     continue
+            start = self.pos
             try:
                 st = self._statement(ln, toks, in_rule)
             except ParseError as e:
                 self.errors.append((ln, str(e)))
                 st = ('error', ln, ' '.join(t.v for t in toks), str(e))
-                self.pos += 1
+                # _statement has consumed the line already; skipping one more dropped the next
+                # line (an #ENDIF after the HCELL lines nested the whole ERC section in #IFDEF IO)
+                self.pos = max(self.pos, start + 1)
             if st is None:
                 continue
             if isinstance(st, list):

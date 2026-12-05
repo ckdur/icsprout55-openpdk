@@ -147,9 +147,10 @@ Results 2026-12-04 (`--sweep 4 --seed 1`: 258 cases = the 83 fixed cases of devi
 `hacking/io_gen/tools/cdl_drop_empty.py` keeps the `mom_*` device stubs (it dropped the MOM
 instance from the Calibre source) and, since the second set, the `var*` / `dio_*` / `vnpn*` / `vpnp*` ones.
 
-Second set, 2026-12-05 (`--negative`, host Calibre): see the table in hacking/magic/devices.md; KLayout LVS
-limitations of the generated deck (Calibre matches): `mom_3t` with `shielding` 0 / 1 (the deck's
-`MOMLVS1 WITH TEXT "mom_wips"` becomes `sv_text([])`: no text layer, the shield is never found; marked
-`known` in the table), swapped C / B of a BJT and PLUS / MINUS of a varactor match in KLayout and fail in
-Calibre, the property `shielding` is not compared. `device_vectors.py` in `hacking/svrf2klayout/tests` runs
+Second set, 2026-12-05 (`--negative`, host Calibre): see the table in hacking/magic/devices.md. The KLayout LVS
+limitations found then (`mom_3t` shield text `MOMLVS1 WITH TEXT "mom_wips"` lost, unshielded `mom_3t` extracted
+twice, swapped C / B of a BJT and PLUS / MINUS of a varactor matching, `shielding` not compared) were deck bugs,
+fixed the same day (hacking/svrf2klayout/README.md, "Fixed 2026-12-05"): `--negative` on the BJTs, varactors,
+MOMs (now also `shielding` changed, one case per shield type) and resistors gives the Calibre verdict on all 58
+variants (MOM PLUS / MINUS swapped match in both). `device_vectors.py` in `hacking/svrf2klayout/tests` runs
 seeded mutations of these layouts through both DRC decks (results/device_vectors.txt).

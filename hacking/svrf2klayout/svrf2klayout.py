@@ -84,7 +84,7 @@ class Gen:
     # Operations that use the connectivity depend on all CONNECT layers ("@CONN"), the direct
     # sv_input of DRAWN on the input layer cache ("@INPUTS").
     REF_RX = re.compile(r'(?:(?:\$sv_G|(?<![\w$])s)\[|sv_lzn\((?:\$sv_G|s), )"((?:[^"\\]|\\.)*)"')
-    CONN_RX = re.compile(r'\bsv_(?:nets|stamp|net_area_ratio|nar|net_area)\(|:connected =>|:netbase_[ab] =>')
+    CONN_RX = re.compile(r'\bsv_(?:nets|stamp|net_area_ratio|nar|net_area|net_sel|pathchk)\(|:connected =>|:netbase_[ab] =>')
 
     def refs(self, code):
         r = set(re.sub(r'\\(.)', r'\1', m).upper() for m in self.REF_RX.findall(code))
@@ -134,7 +134,7 @@ class Gen:
                 return
             if n.op == 'with_text':
                 t = n.args[1]
-                if t.op == 'name':
+                if t.op == 'name' and not n.kw.get('all_text'):
                     self.text_layers.add(t.kw['name'].upper())
             for a in n.args:
                 visit(a)
@@ -388,7 +388,9 @@ class Gen:
 
     def x_with_text(self, n, sc):
         t = n.args[1]
-        if t.op == 'name':
+        if n.kw.get('all_text'):
+            tl = 'sv_text_all'
+        elif t.op == 'name':
             specs = self.layer_specs(t.kw['name'], text=True)
             tl = 'sv_text(%s)' % repr([list(s) for s in specs])
         else:

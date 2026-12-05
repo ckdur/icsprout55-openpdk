@@ -203,6 +203,54 @@ DRC
   predates the runtime fixes of 2026-11-26 below; the current state is in the testing README.
 * Known approximations: DENSITY windows (BACKUP/GRADIENT), `DRAWN ACUTE/OFFGRID` (not supported),
   projection enclosure against diagonal edges, WITH WIDTH on non-orthogonal shapes.
+* Fixed 2026-12-05 (found by `tests/device_vectors.py`, mutated device PCells vs Calibre; each settled
+  with a micro test in `tests/micro`, all 27 micro tests identical to Calibre):
+  - The runtime fixes of 1042ed0 were not in the decks yet (regenerated now): two-layer `EXT` only
+    between the edges of each layer outside the other one (`ext_inside.*`), `ENC` without layer2
+    edges inside layer1 (`enc_inside.*`), `ENCLOSE` counting only polygons of b inside a
+    (`enclose_cross.*`). They settle NW1_R_1, ACT_S_6 and SAB_S_5 on the device vectors.
+  - `EXT polygons edges` (NP_S_2 / PP_S_2: `EXT SDN ((PACT NOT PTAP) NOT TOUCH EDGE SDN)`): only the
+    edges of the edge layer outside the polygons are measured (as for two polygon layers); a P+ AA
+    edge inside NP gave a corner pair to the inner corner of an NP ring (`ext_edges.*`).
+  - `OUTSIDE EDGE`: edge parts on the boundary of the other layer are neither inside nor outside in
+    Calibre, so `NOT OUTSIDE EDGE` keeps them (CT_S_6: the NP / PP butting edge lying on the AA edge
+    was dropped; `outside_edge.*`). Used by CT_S_6, DNW_EN_1, NVT1_S_4.
+  - `INT polygons edges` corner pairs (PP_O_1, `INT SDP (AA NOT TOUCH EDGE SDP)`, 26 variants:
+    AA tiles inside a PP ring near its inner corners): Calibre reports a pair of parallel,
+    non-projecting edges only if the edge-layer edge continuing the measured edge at its measured
+    corner ends strictly inside the pair's quadrilateral (else it cuts across the measurement).
+    Empirical rule, fitted and then checked on square sweeps at 0.10 / 0.12 / 0.15 and mirrored
+    (`int_corner.*`, `int_corner_grid.*`: every window equal) and the 26 vectors; non-parallel pairs
+    and pairs without such a continuing edge are left as KLayout computes them.
+  - Two-layer `EXT` (ACT_S_1a = `EXT AA AA_TG`, both holding the same comb shaped AA): pairs whose
+    shortest connection runs through polygon interior are dropped, as already for one layer
+    (`ext2_interior.*`). Owner polygons of the two edges disjoint: dropped if it runs through
+    either (comb guard ring of vector v0705); overlapping: only if it runs through their common
+    part, a connection from a concave b corner through b alone to an a edge is measured
+    (M7DUM_S_12 fuzz window 1828, `ext2_overlap.*`). Empirical, fitted on these cases.
+  - LVS `WITH TEXT` without a text layer (`MOMLVS1 WITH TEXT "mom_wips"`, 170 uses): Calibre takes
+    every text object of the layout (any layer and text type, mapped or not, any hierarchy level;
+    `with_text.*`); it became `sv_text([])` (MOMLVS1 323/12 has no TEXTTYPE map), so the shielded
+    `mom_3t` was never found. Now `sv_text_all`.
+  - LVS: a device is formed only where every well (cover) pin layer reaches the seed (unshielded
+    `mom_3t` was extracted twice, as the `mom_nw(B)` and the `mom_pw(B)` alternative).
+  - LVS port names (`LVS CHECK PORT NAMES`): the `same_nets!(top, name, name)` calls used one
+    circuit pattern for both netlists and matched no schematic circuit (the SPICE reader
+    upper-cases), so top level port names were never enforced: a single BJT with swapped C / B or
+    a varactor with swapped PLUS / MINUS matched. Now per-netlist circuit names, case-insensitive.
+    Pins of a generic device on the same layer are interchangeable (mom_2t / mom_3t PLUS / MINUS,
+    both on `mom_terminal*`; Calibre matches them swapped). The traced `shielding` of mom_3t is
+    compared (0 / 1 / 2 swapped in the CDL fail, as in Calibre).
+  - Result: device vectors 135 agree, 3 count-only (CT_EN_2a, CT_EN_3a_3b_3c: Calibre writes the
+    OUTSIDE ALSO / RECTANGLE ENC regions in pieces; HRP_O_1: Calibre splits the negative edge output
+    at vertices of the other layer; same variants and places, not reproduced), 0 differ (before 128 /
+    5 / 6). `pcells_test.py --negative` on BJTs, varactors, MOMs, resistors: 0 of 58 variants differ
+    from Calibre (before 3 known + the mom_3t shield cases). Targeted `fuzz_drc.py` on the 256
+    rules using the changed operations (8 windows each, seed 11, 2048 windows, same Calibre run):
+    differing windows 89 -> 83, rules with a differing window 56 -> 55 (DNW_EN_1 6 -> 0), no rule
+    worse. `testing/run_regression.py`: all testcases equal to their goldens except `drc_io`
+    MET1_D_3 2 -> 3, which the HEAD deck (before these fixes) gives as well (density gradient; the
+    golden predates the deck changes since 59e4a19; not checked against Calibre, golden left as is).
 * Fixed 2026-12-04 (found in `testing/results/status_2026-12-04.md`):
   - `SIZE` semantics, settled with Calibre experiments: obtuse corners mitred, 90 degree corners
     square, acute corners mitred up to 2.613 d (1 / sin 22.5) and cut there; `BEVEL n` turns only
@@ -363,23 +411,84 @@ LVS
     DFM_VEC_VAL, UNIT_LENGTH, TVF_NUM_FUN) that are not implemented: the program stops there and
     W / L come from the fallback (gate area / half the source-drain contact length). None of those
     is traced, so the comparison is unaffected.
-* Parse errors of the LVS runset: 110 (128 before the property block parser), none affects the
-  extraction or the comparison:
-  - 80: the DFM WPE / LOD property layers after the `#ENCRYPT` block (`DFM SPACE`, `VPROPERTY`,
-    `NETPROPERTY`, `RANGE_XXY` ...), only used by MOS_PRO for SA / SB / SC*, not traced.
-  - 22: ERC checks (`ERC PATHCHK`, `NET ...` layer selections); 2: the `#ENCRYPT` / `#ENDCRYPT`
-    markers; 5: `HCELL var* var*` (cell correspondence for hierarchical Calibre LVS; the deck
-    compares flat like Calibre's default).
+* Parse errors of the LVS runset: 181 (counted per line since 2026-12-05: the error recovery used
+  to skip the line after an error as well, which swallowed 67 lines of the DFM block and the
+  `#ENDIF` after the HCELL lines, so that the whole ERC section ended up inside `#IFDEF IO TGOX_33`).
+  None affects the extraction, the comparison or the ERC:
+  - 174: the `TVF FUNCTION device_function` block and the DFM WPE / LOD property layers after it
+    (`DFM SPACE`, `VPROPERTY`, `NETPROPERTY`, `RANGE_XXY` ..., up to `#ENDCRYPT`), only used by
+    MOS_PRO for SA / SB / SC*, not traced (see "WPE / LOD" below).
+  - 1: the `#ENCRYPT` marker; 5: `HCELL var* var*` (cell correspondence for hierarchical Calibre
+    LVS; the deck compares flat like Calibre's default).
   - 1: `Diff_r = (INT ... PARALLEL OPPOSITE REGION ...)` (NRD / NRS helper): the result
     `Diff_r_PO` is not used anywhere in the runset.
-* ERC (decision 2026-12-04: not translated). With the default `ERC_CHECK TRUE` Calibre runs
-  PATHCHK (nodes without a path to power / ground / a label), tap-to-supply checks
-  (`erc_pTap_to_power`, `erc_nTap_to_ground`, `erc_ptap_outside_dnw_non_ground`), MOS gates /
-  source-drain tied to supply (`erc_mp2pg`, `erc_mn2pg`, `*hvt`), `erc_nWell_not_to_power`,
-  `erc_pWell_not_to_ground`; `DFM_ERC_CHECK` (off) adds 9 more. They are separate from the LVS
-  comparison (the Calibre verdict CORRECT / INCORRECT does not depend on them) and depend on the
-  supply net names (`LVS_POWER_NAME` / `LVS_GROUND_NAME`). Not needed for LVS equivalence; a
-  design that wants them must run Calibre or add them separately.
+* ERC (translated 2026-12-05). `LVS EXECUTE ERC YES` (`ERC_CHECK TRUE`, the default) runs the
+  ERC after the extraction, in the flat compare (not with `hier=1` / `tapless=true`: logged and
+  skipped). Results go to their own report and never change the netlist or the LVS verdict:
+  `-rd erc_report=<file>.lyrdb` (default `<report without extension>.erc.lyrdb`), the log
+  (`SVRF ERC <check>: n results`) and `-rd erc_summary=<file>` (check TAB count). `-rd erc=0` or
+  `-rd ERC_CHECK=FALSE` turns it off; the runset switches `GATE_FLOATING_CHECK`,
+  `NWELL_FLOATING_CHECK`, `NWELL_NOT_TO_POWER_CHECK`, `PWELL_NOT_TO_GROUND_CHECK`, `DFM_ERC_CHECK`
+  work as `-rd` options like every `#DEFINE`. Supply names: `-rd lvs_power_name="?VDD? ?POWER?"`,
+  `lvs_ground_name`, `lvs_hv_power_name` (Calibre name syntax, `?` = any string, blank
+  separated; default the runset's `LVS POWER NAME` / `LVS GROUND NAME` / `VARIABLE
+  LVS_HV_POWER_NAME`). Only the checks named by `ERC SELECT CHECK` run, like Calibre.
+  - Translated: the 3 `ERC PATHCHK` statements (one item per net, like Calibre's
+    `svdb/<top>.pathchk.erc`), every ERC rule check of the section (`erc_pathcheck_bad`, tap /
+    well / MOS to supply, the hvt and HV variants, `erc_gate_floating`, `erc_nWell_floating`,
+    `erc_DNW_floating`, `erc_ipwell_floating`, `erc_DNWolSEPGND`, `erc_padmw` ...) through the
+    normal rule generator plus two operations: `NET <layer> names` / `<layer> NOT NET names`
+    (`sv_net_sel`, the layer's polygons on the nets with those names) and `PATHCHK cond
+    [NOFLOAT] [layer]` (`sv_pathchk`).
+  - Semantics, settled on the vehicle `tests/erc` against Calibre: a net is named by the labels
+    of the top cell only (TEXT DEPTH PRIMARY); with several labels the name is a power name, else a
+    ground name, else the smallest (case-sensitive: labels `cathode` + `iovdd` give `cathode`).
+    PATHCHK's POWER / GROUND classes match that name case-sensitive (`vdd15` is no POWER net),
+    `NET ... LVS_POWER_NAME` matches it case-insensitive. LABELED = labeled, neither power nor
+    ground. A PATHCHK whose condition names a class without nets is aborted (Calibre: "Invalid
+    PATHCHK request ..."): no result, also not inside a rule. Paths conduct through MOS
+    source-drain and resistors (also 3-terminal ones, not their body), not through gates, bulk,
+    diodes, MOM, BJTs; power / ground paths stop at the other supply nets, labeled nets are never
+    reported, NOFLOAT drops nets without any device pin (parasitic well diodes count). The
+    output is the net's polygons on all connectivity layers, without the terminal shapes the
+    device extraction adds (property TERMINAL_ID). The LVS FILTERs now run after the ERC
+    (parasitic diodes count for NOFLOAT); the soft-connection check ignores filtered devices, so
+    the LVS netlist is unchanged.
+  - Verification (`tests/erc/run_erc_compare.py`: per cell and check the result count, or net
+    count for PATHCHK statements, and the XOR of the merged result polygons; Calibre's results in
+    cell space are expanded to every placement, polygons Calibre cuts at cell boundaries count by
+    their merged geometry):
+    - the 43 cases of `mk_erc_test.py` (each its own top cell) and the hierarchical `ERCH`, all
+      switches on and the defaults: identical on every check;
+    - 9TSVT cells, 12 plain and 7 broken (supply label removed / renamed / swapped, no labels,
+      well pins on the wrong supply, input labels removed, lower-case labels): identical;
+    - `demo_counter` (`runs/debug_ics`, 9TSVT): identical (848 nets in the FILLCAP decaps on
+      one supply only, for both PATHCHK supply statements; ERC 4.7 s);
+    - ics55io pads as delivered: 11 of 15 identical; flattened (all labels at top): 13 of 15.
+      The others (IOPadIn / IOPadVss / IOPadVdd / IOPadIOVdd, the pads whose LVS also fails in
+      both tools) carry the label `iovss` on two separate nets: Calibre gives the name to one of
+      them ("Same name on different nets"; which one is not determined from the data) and
+      the other's pTap fires `erc_pWell_not_to_ground` / `erc_ptap_outside_dnw_non_ground`;
+      KLayout names both (no result; `erc_nsdp2ptap` 1 where Calibre has 0).
+    - Also different: the flat test top `ERC` with all cases on one shared substrate: Calibre
+      stamps the substrate from another of the conflicting nets than `sv_resolve_soft`, so the
+      substrate related PATHCHK / `erc_pathcheck_bad` results differ (each case alone is
+      identical).
+    - `SINGULAR` of the `erc_padmw` width checks is ignored (as in the DRC deck; the padmw case
+      is identical).
+  - With the flat run mode (`hier=0`, `flat=1`) KLayout reads subcell labels as top labels;
+    the ERC names nets from the top circuit's net names before flattening.
+* WPE / LOD (`#ENCRYPT` .. `#ENDCRYPT`, plain text in this runset): the Tcl `device_function`
+  (calc_lod_sasb, calc_sca/scb/scc_dfm, *_multi) computes SA / SB (length of diffusion) and
+  SCA / SCB / SCC (well proximity) from DFM measurement vectors (`DFM PROPERTY` with
+  `VPROPERTY` / `RANGE_XXY` / `SORT_M...` slices of the gate to diffusion / well edges,
+  `DFM_VEC_VAL`, `UNIT_LENGTH`). Not implemented (evaluated 2026-12-05): none of these
+  parameters is traced (`TRACE PROPERTY` only MOS W / L), so they cannot change an LVS verdict;
+  they only annotate the extracted netlist for simulation, and the Calibre `-spice` netlist of
+  this runset does not even write them. A faithful port needs Calibre's DFM vector measurement
+  semantics (edge slicing, orientation, the 5 um ENCLOSURE_VECTOR window), which cannot be
+  compared without SA / SC* values from Calibre. The generated deck still defines those layers
+  lazily; they are never evaluated.
 
 ## Notes on the demo data
 

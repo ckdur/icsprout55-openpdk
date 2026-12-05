@@ -443,6 +443,16 @@ def sv_text(specs)
   r
 end
 
+# WITH TEXT without a text layer: Calibre uses every text object of the layout, on any layer
+# and text type (mapped by the deck or not) and at any hierarchy level (tests/micro/with_text.*:
+# MOMLVS1 WITH TEXT "mom_wips" of the LVS deck, the text on 323/12 which has no TEXTTYPE map)
+def sv_text_all
+  return $sv_text_cache[:all] if $sv_text_cache[:all]
+  ly = source.layout
+  specs = ly.layer_indexes.collect { |li| ly.get_info(li) }.collect { |i| [i.layer, i.datatype] }.uniq
+  $sv_text_cache[:all] = sv_text(specs)
+end
+
 # ---------------------------------------------------------------------------
 # Boolean operations
 # ---------------------------------------------------------------------------
@@ -649,8 +659,12 @@ def sv_esel(kind, a, b, cons, neg, opts = {})
     r = sv_ein(ea, bp)
     neg ? ea - r : r
   when "outside_edge"
+    # Calibre: the parts on the boundary of b are neither inside nor outside, so
+    # NOT OUTSIDE EDGE keeps them (CT_S_6: an NP / PP butting edge on the AA edge;
+    # tests/micro/outside_edge.*). sv_eout counts them as outside.
     bp = sv_p(b)
     r = sv_eout(ea, bp)
+    r = r - bp.edges unless r.is_empty? || bp.is_empty?
     neg ? ea - r : r
   when "coin"
     r = ea & sv_e(b)
@@ -1202,6 +1216,59 @@ def sv_angled(ep, cons)
   sv_w(r)
 end
 
+# INT polygons edges (PP_O_1: INT SDP (AA NOT TOUCH EDGE SDP)): a corner pair (parallel edges
+# that do not project onto each other; at a concave corner of the polygon, e.g. the inner corner
+# of a PP ring, and an AA edge inside the ring) is reported by Calibre only if the other end of
+# the edge-layer edge that continues the measured edge at its measured corner lies strictly
+# inside the pair's quadrilateral; otherwise that edge cuts across the measurement and Calibre
+# reports nothing. Settled on tests/micro/int_corner.* (square sweeps at constraints 0.10 /
+# 0.12 / 0.15, mirrored, and the 26 PP_O_1 device vectors). Pairs whose corner edge has no
+# continuation in the edge layer, non-parallel and projecting pairs are kept as they are.
+def sv_int_corner_filter(ep, b)
+  d = ep.data
+  d = d.dup.tap { |x| x.flatten } if d.is_deep?
+  cand = []
+  d.each do |p|
+    e2 = p.first
+    e1 = p.second
+    v2 = e2.d
+    v1 = e1.d
+    next if v1.x * v2.y - v1.y * v2.x != 0     # not parallel
+    l2 = (v2.x.to_f ** 2 + v2.y.to_f ** 2)
+    next if l2 <= 0 || (v1.x == 0 && v1.y == 0)
+    t = lambda { |pt| ((pt.x - e2.p1.x) * v2.x + (pt.y - e2.p1.y) * v2.y) / l2 }
+    s1, s2 = [t.call(e1.p1), t.call(e1.p2)].minmax
+    next if [s2, 1.0].min - [s1, 0.0].max > 0   # projecting
+    q1, q2 = sv_closest(e1, e2)
+    pnt = (q1 == e1.p1 || q1 == e1.p2) ? q1 : nil
+    next unless pnt
+    cand << [p, e1, pnt]
+  end
+  return ep if cand.empty?
+  # the edge-layer edges at the candidate corners
+  boxes = RBA::Region::new
+  cand.each { |p, e1, pnt| boxes.insert(RBA::Box::new(pnt, pnt).enlarged(1, 1)) }
+  be = b.data.interacting(boxes)
+  be = be.dup.tap { |x| x.flatten } if be.is_deep?
+  ends = {}
+  be.each { |e| [e.p1, e.p2].each { |q| (ends[[q.x, q.y]] ||= []) << e } }
+  drop = {}
+  cand.each do |p, e1, pnt|
+    (ends[[pnt.x, pnt.y]] || []).each do |e|
+      v = e.d
+      next if v.x * e1.d.y - v.y * e1.d.x == 0   # the measured edge itself (or collinear)
+      r = (e.p1 == pnt) ? e.p2 : e.p1
+      poly = p.polygon(0)
+      inside = poly.inside?(r) && !poly.each_edge.any? { |pe| pe.contains?(r) }
+      drop[p.to_s] = true unless inside
+    end
+  end
+  return ep if drop.empty?
+  keep = RBA::EdgePairs::new
+  d.each { |p| keep.insert(p) unless drop[p.to_s] }
+  sv_w(keep)
+end
+
 def sv_check(kind, a, b, cons, opts = {})
   if opts[:negout]
     # negative edge-directed output, "( layer )": the edges of that layer that are not part of a
@@ -1303,6 +1370,15 @@ def sv_check(kind, a, b, cons, opts = {})
         # tests/micro/ext_inside.*), as INT / ENC below
         ep = sv_eout(a.edges, b).separation(sv_eout(b.edges, a), *eargs)
         swap = false
+      elsif edge_mode && apoly && conn.nil?
+        # polygons against edges (NP_S_2 / PP_S_2: SDN and the P+ AA edges not touching it): as
+        # above, only the edges outside the polygons are measured; an AA edge inside NP gave a
+        # corner pair to the NP hole corner (tests/micro/ext_edges.*)
+        ep = a.separation(sv_eout(b, apoly), *eargs)
+        swap = false
+      elsif edge_mode && bpoly && conn.nil?
+        ep = sv_eout(a, bpoly).separation(b, *eargs)
+        swap = false
       else
         ep = a.separation(b, *args)
         swap = false
@@ -1314,6 +1390,7 @@ def sv_check(kind, a, b, cons, opts = {})
         # polygons against edges (PP_O_1: SDP and the AA edges not touching it): only the
         # edges inside the polygons are measured, as below
         ep = a.overlap(sv_ein(b, apoly), *eargs)
+        ep = sv_int_corner_filter(ep, b) unless ep.is_empty?
       elsif !edge_mode && conn.nil?
         # Calibre measures only the edges of each layer that lie inside the other one
         # (tests/micro/int_inside.*): KLayout's overlap check also took an edge of b outside a
@@ -1396,6 +1473,49 @@ def sv_check(kind, a, b, cons, opts = {})
       unless bad.empty?
         dd = ep.data
         dd = dd.dup.tap { |x| x.flatten } if dd.is_deep?
+        keep = RBA::EdgePairs::new
+        dd.each { |p| keep.insert(p) unless bad[p.to_s] }
+        ep = sv_w(keep)
+      end
+    end
+  end
+  if kind == "ext" && !edge_mode && b && conn.nil? && !ep.is_empty?
+    # EXT polygons polygons: as for one layer, a pair whose shortest connection runs through the
+    # interior of the polygon one of its edges belongs to is no space (ACT_S_1a = EXT AA AA_TG:
+    # both layers hold the same comb shaped AA, corner pairs between two notches across the AA
+    # body; tests/micro/ext2_interior.*). Only pairs overlapping a or b can do that.
+    epd0 = ep.data
+    cd = epd0.polygons.overlapping(a.data + b.data)
+    unless cd.is_empty?
+      sus = epd0.interacting(cd)
+      sus = sus.dup.tap { |x| x.flatten } if sus.is_deep?
+      ia = sv_area_index(a.data)
+      ib = sv_area_index(b.data)
+      owner = lambda do |idx, e|
+        c, li = idx
+        own = RBA::Region::new
+        c.shapes(li).each_touching(e.bbox) { |sh| q = sh.polygon; own.insert(q) if q.touches?(e) }
+        own
+      end
+      bad = {}
+      sus.each do |p|
+        q1, q2 = sv_closest(p.first, p.second)
+        next if q1.sq_distance(q2) < 4
+        seg = RBA::Edges::new(RBA::Edge::new(q1, q2))
+        # Owners disjoint: dropped when the connection runs through either of them (comb
+        # guard ring of device vector v0705, ACT_S_1a). Owners overlapping: only when it runs
+        # through their common part (the same shape on both layers, the comb above); a
+        # connection through the b polygon alone is still measured (M7DUM_S_12 = EXT M7DUM
+        # INDALL, fuzz window 1828 of 2026-12-05; tests/micro/ext2_overlap.*). Fitted on
+        # these cases, not a documented Calibre rule.
+        oa = owner.call(ia, p.first)
+        ob = owner.call(ib, p.second)
+        oi = oa & ob
+        inside = lambda { |o| (seg.inside_part(o) - o.edges).length > 2 }
+        bad[p.to_s] = true if oi.is_empty? ? (inside.call(oa) || inside.call(ob)) : inside.call(oi)
+      end
+      unless bad.empty?
+        dd = epd0.is_deep? ? epd0.dup.tap { |x| x.flatten } : epd0
         keep = RBA::EdgePairs::new
         dd.each { |p| keep.insert(p) unless bad[p.to_s] }
         ep = sv_w(keep)
