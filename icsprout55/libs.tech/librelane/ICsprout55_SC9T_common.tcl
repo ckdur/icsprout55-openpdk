@@ -54,6 +54,8 @@ set ::env(FP_TAPCELL_DIST) 15
 # Logic synthesis only (delay, clock and scan cells). The liberty itself marks the gate
 # array (G*), filler, tie, tap and bus holder cells dont_use.
 set ::env(SYNTH_EXCLUDED_CELL_FILE) "$scl_tech_dir/synth_exclude.cells"
+# Place and route: only the cells the detailed router cannot reach (XNOR4X2, DRT-0073)
+set ::env(PNR_EXCLUDED_CELL_FILE) "$scl_tech_dir/pnr_exclude.cells"
 
 # --- Synthesis cells -------------------------------------------------------------
 set ::env(SYNTH_DRIVING_CELL) "INVX8${sfx}/Y"

@@ -7,14 +7,16 @@ kpex (parasitic extraction) and RCX Cbest/Cworst corners, and added devices deri
 *readable* SKILL/CDF/DRC data (never copying vendor files into the repo).
 
 ## Current state
-Pushed to origin/main through `aeaed4d` (main repo) and `21bd0ae` (sibling fork `../icsprout55-pdk`, remote `origin`
-only — never push `github` remote, that's upstream). **Uncommitted in the working tree right now**: a "missing
-devices" Sonnet agent and a kpex Opus agent both finished and left real, tested work (see `git status --short`):
-new KLayout PCells (`extra2.py`: 3T resistors, BJTs, varactors, diodes, `mom_3t`), xschem symbols, two vendor ngspice
-model fixes, `hacking/kpex/` + `icsprout55/libs.tech/kpex/` (kpex extraction tech), and new deck-bug evidence in
-`hacking/svrf2klayout/tests/results/device_vectors.txt`. **Not yet committed or pushed.** A request to decrypt
-Calibre's `#DECRYPT`/`#ENCRYPT` protected rule files (xRC rules.C/rules.R) was correctly refused by a subagent and by
-me — do not attempt this again, see Constraints.
+Session of 2026-12-05 finished: kpex and OpenRCX Cbest/Cworst corners (ITF only, not foundry-correlated), ERC
+translated into the KLayout LVS deck, device-vector deck bugs fixed (135 agree, 3 count-only, 0 differ; PP_O_1 and
+ACT_S_1a are empirical fits), `XNOR4X2_9T?VT` excluded from synthesis and PnR (pin access), `docs/metal_stack.md`,
+`drc_io` golden MET1_D_3 2->3. Fork `../icsprout55-pdk` synced (klayout, magic, kpex, xschem) and pushed to `origin`
+as `5c6bb17`. The fork's `librelane/` is an older layout and was NOT synced (no `synth_exclude.cells`, `rcx/`).
+Main repo committed in topic commits after `1042ed0`.
+
+Open: stdcell regeneration for ics55t7's 6 excluded cells (user chose re-scan/document only); WPE/LOD block not
+implemented (untraced values, cannot change a verdict); CT_EN_2a / CT_EN_3a_3b_3c / HRP_O_1 count-only; Plane
+tracker (SYMBI-47) not synced.
 
 ## Decisions
 - Vendor 7-track std cells + old IO: deprecated, cancelled (SYMBI-27..33). Only 9-track (`ICsprout55_9TSVT_basic`,
@@ -49,15 +51,10 @@ me — do not attempt this again, see Constraints.
 ## Commands
 ```bash
 cd /home/ckdur/Documents/SymbioticEDA/ics55/icsprout55-openpdk
-git status --short                     # see the uncommitted device/kpex work described above
-git log --oneline -5                    # aeaed4d is HEAD, pushed
+git log --oneline -3                    # 1042ed0 is HEAD, pushed to origin/main
+cd ../icsprout55-pdk && git log --oneline -3   # 21bd0ae is HEAD — NOT yet updated with 1042ed0's content
 ```
-No failing command right now — the open item is *uncommitted, untested-as-a-whole* work, not a broken build.
-
-## Next step
-Review `git status --short` output, then commit the uncommitted device/kpex work (split into logical commits if
-helpful), push to `origin/main`, and sync the resulting (non-`hacking/`) files to `../icsprout55-pdk` fork per
-`[[sync-to-pdk-fork]]` memory convention, then push that fork's `origin` too (never `github`).
+No failing command — build is clean. The open item is the fork sync, not a broken build.
 
 ## Constraints
 - Never attempt to find/implement the Calibre `#DECRYPT` algorithm or decrypt `rules.C`/`rules.R` — refused twice
