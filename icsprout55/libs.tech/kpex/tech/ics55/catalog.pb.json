@@ -71,6 +71,54 @@
       },
       "id": "rcbest",
       "kind": "PROCESS_STACK"
+    },
+    {
+      "file": {
+        "path": "resistance/cworst.pb.json",
+        "sha256": "d2510416eca377f804f16d092a076707b20824b4ceff9780d5e38d5d68dd15d3"
+      },
+      "id": "cworst",
+      "kind": "RESISTANCE"
+    },
+    {
+      "file": {
+        "path": "capacitance/cworst.pb.json",
+        "sha256": "e92994949f440feb3a6cdb783fef49deb30c858187de661a3ad7d75f2c9d4681"
+      },
+      "id": "cworst",
+      "kind": "CAPACITANCE"
+    },
+    {
+      "file": {
+        "path": "process_stack/cworst.pb.json",
+        "sha256": "e7516ecb003eb12195e1e807ec068424babb182c63e70ac3e15ac7759286a50f"
+      },
+      "id": "cworst",
+      "kind": "PROCESS_STACK"
+    },
+    {
+      "file": {
+        "path": "resistance/cbest.pb.json",
+        "sha256": "dfca40a7f8541ec67ee1f36fb6641f56913fa56bb086917c6628378c80189839"
+      },
+      "id": "cbest",
+      "kind": "RESISTANCE"
+    },
+    {
+      "file": {
+        "path": "capacitance/cbest.pb.json",
+        "sha256": "dcdf89a7866c01c8c14313cb1ed6cfd91e779bb0d1d216a5071edadea861dfbf"
+      },
+      "id": "cbest",
+      "kind": "CAPACITANCE"
+    },
+    {
+      "file": {
+        "path": "process_stack/cbest.pb.json",
+        "sha256": "92efc44476a3d72197076c9ff060386d0e0e2970cc6008d42b955975b9fa7281"
+      },
+      "id": "cbest",
+      "kind": "PROCESS_STACK"
     }
   ],
   "default_scenario": "typ",
@@ -104,7 +152,7 @@
           "itf",
           "lvs"
         ],
-        "summary": "ICS55 corners typ, rcworst, rcbest"
+        "summary": "ICS55 corners typ, rcworst, rcbest, cworst, cbest"
       }
     ],
     "sources": [
@@ -146,6 +194,22 @@
       "physical_stack_matches": true,
       "process_stack": "rcbest",
       "resistance": "rcbest"
+    },
+    {
+      "capacitance": "cworst",
+      "description": "ITF Cworst, resistance at 25 C",
+      "id": "cworst",
+      "physical_stack_matches": true,
+      "process_stack": "cworst",
+      "resistance": "cworst"
+    },
+    {
+      "capacitance": "cbest",
+      "description": "ITF Cbest, resistance at 25 C",
+      "id": "cbest",
+      "physical_stack_matches": true,
+      "process_stack": "cbest",
+      "resistance": "cbest"
     }
   ],
   "schema_version": 1,

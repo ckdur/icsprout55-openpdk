@@ -30,7 +30,7 @@ layout by 0.9. kpex has no such option, so
   * the 2.5D coefficients are per drawn um / um^2 (fitted at shrunk dimensions);
   * sheet resistance is per square and via resistance per cut: no change.
 
-Usage:  python3 hacking/kpex/gen_kpex_tech.py [--solve] [--corners typ,rcworst,rcbest]
+Usage:  python3 hacking/kpex/gen_kpex_tech.py [--solve] [--corners typ,rcworst,rcbest,cworst,cbest]
 """
 from __future__ import annotations
 
@@ -58,6 +58,7 @@ CORNERS = {
     'rcworst': ('kItfRcworst.txt', 'RCworst', 125.0),
     'rcbest': ('kItfRcbest.txt', 'RCbest', -40.0),
     'cworst': ('kItfCworst.txt', 'Cworst', 25.0),
+    'cbest': ('kItfCbest.txt', 'Cbest', 25.0),
 }
 VENDOR_ITF = os.path.join(os.path.dirname(ROOT), 'pdk', 'ICsprout_55LLULP1225_1P6M_5Ic_1T4Mc_RDL1_v1p11',
                           'StarRC', 'ITF', 'ICsprout_55LLULP_StarRC_1P6M_5Ic_V1p1_%s.itf')
@@ -483,6 +484,8 @@ def write(out, corners, solve, jobs_n):
     for corner in corners:
         fn, vendor, temp = CORNERS[corner]
         path = os.path.join(ROOT, 'hacking', 'decrypted_output', fn)
+        if not os.path.exists(path):          # no copy of this corner: read the vendor ITF itself
+            path = VENDOR_ITF % vendor
         st = itf.read_itf(path)
         src = [{'id': 'itf', 'description': f'StarRC ITF {vendor} (vendor StarRC/ITF/'
                 f'ICsprout_55LLULP_StarRC_1P6M_5Ic_V1p1_{vendor}.itf)', 'uri': 'file://' + os.path.abspath(path),
@@ -528,7 +531,7 @@ def write(out, corners, solve, jobs_n):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--out', default=OUT)
-    ap.add_argument('--corners', default='typ,rcworst,rcbest')
+    ap.add_argument('--corners', default='typ,rcworst,rcbest,cworst,cbest')
     ap.add_argument('--solve', action='store_true', help='run FasterCap for missing solutions')
     ap.add_argument('-j', type=int, default=4, help='parallel FasterCap runs (each uses 8 threads)')
     a = ap.parse_args()

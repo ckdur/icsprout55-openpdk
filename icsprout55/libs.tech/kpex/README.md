@@ -13,7 +13,7 @@ and FasterCap) for ICsprout 55LLULP 1P6M. Install and run: `hacking/kpex/README.
 | `kpex_ics55.py` | launcher: registers `--pdk ics55` in kpex at run time (kpex's PDK list is fixed), adds `--k-void 3.6`, prints the PEX25D scene diagnostics kpex only counts |
 | `ics55_kpex.lvs` | LVS wrapper around `../klayout/tech/ics55.lvs` (unchanged): names the deck's layers in the LVS database, compares after the deck when kpex passes its dummy schematic |
 | `ics55_tech.pb.json` | the technology of the default corner (kpex `tech_pb_json_path`) |
-| `tech/ics55/catalog.pb.json` | catalog with the scenarios `typ` (default), `rcworst`, `rcbest` (`--corner`) |
+| `tech/ics55/catalog.pb.json` | catalog with the scenarios `typ` (default), `rcworst`, `rcbest`, `cworst`, `cbest` (`--corner`) |
 | `tech/ics55/shared.pb.json` | layers, LVS layer names, device models, substrate |
 | `tech/ics55/{resistance,capacitance,process_stack}/<corner>.pb.json` | per corner data with provenance |
 
@@ -62,6 +62,12 @@ Small nets (< 0.2 fF) differ by up to +137 %: the via landing pads count in kpex
 FasterCap on a whole standard cell (INVX1_9TSVT, with the substrate) did not finish in 45 min
 (one refinement iteration 23 min with 8 threads; the substrate column of the matrix did not
 converge in a first run); 2.5D runs on cells in seconds (INVX1, NAND2X1, DFFQX1).
+
+Corners `cworst` / `cbest` (2026-12-05, ITF Cworst / Cbest, R at 25 C; FasterCap solutions in
+`hacking/kpex/solutions/`): the 2D solutions average 1.127 x (cworst) and 0.926 x (cbest) of typ
+(rcworst 1.026, rcbest 0.980). INVX1_9TSVT, `--2.5D`, total of the extracted capacitors: cbest 0.3975 fF,
+typ 0.4161 fF, cworst 0.4372 fF. Like typ, the corners are derived from the ITF only: not correlated to
+a foundry extraction.
 
 ## Gaps
 
