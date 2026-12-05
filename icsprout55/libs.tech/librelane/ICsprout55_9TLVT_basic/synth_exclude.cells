@@ -83,3 +83,6 @@ SDFFXQX0P5_9TLVT
 SDFFXQX1_9TLVT
 SDFFXQX2_9TLVT
 SDFFXQX4_9TLVT
+
+# no detailed routing access point for pin D (hacking/pin_access_scan.tcl, DRT-0073, both row orientations)
+XNOR4X2_9TLVT
