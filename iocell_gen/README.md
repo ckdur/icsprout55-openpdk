@@ -10,7 +10,8 @@
 |---|---|---|
 | [`ics55io`](ics55io/README.md) | 3.3 V IO ring cells generated with [c4m-flexio](https://gitlab.com/Chips4Makers/c4m-flexio) (Chips4Makers, PDKMaster) for ICsprout 55 nm: input, output (4 / 16 / 30 mA names), tri-state, bidirectional, analog, the four supply pads, corner, fillers, bond pad | 23 |
 
-The vendor IO library `IC055L_GPIO3P3V_CDG` stays the PDK default; `ics55io` is selected like a
+`ics55io` is the only IO library of the PDK and the default (the vendor v2 IO `IC055L_GPIO3P3V_CDG` is
+excluded: its GDS has no active / gate poly layers, so it cannot be checked by LVS). It is selected like a
 standard cell library is selected with `--scl`:
 
 ```bash

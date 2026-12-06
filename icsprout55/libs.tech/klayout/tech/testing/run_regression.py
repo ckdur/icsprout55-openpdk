@@ -44,14 +44,10 @@ GOLDEN_DIR = TESTING_DIR / 'golden'
 # which wrap_lib.unpack_container removes before the cells are placed.
 STDCELL_GDS = 'ICsprout55_9T{v}VT_basic/gds/ICsprout55_9T{v}VT_basic.gds'
 STDCELL_CDL = 'ICsprout55_9T{v}VT_basic/cdl/ICsprout55_9T{v}VT_basic.cdl'
-IO_GDS = 'IC055L_GPIO3P3V_CDG/gds/IC055L_GPIO3P3V_CDG_6M_0901.gds'
-IO_CDL = 'IC055L_GPIO3P3V_CDG/cdl/IC055L_GPIO3P3V_CDG.cdl'
-# the generated IO library (iocell_gen/ics55io, experimental)
+# the generated IO library (iocell_gen/ics55io, experimental), the only IO library of the PDK (the
+# vendor v2 IO IC055L_GPIO3P3V_CDG is excluded and not installed: no active / gate poly layers)
 ICS55IO_GDS = 'ics55io/gds/ics55io.gds'
 ICS55IO_CDL = 'ics55io/cdl/ics55io.cdl'
-
-# IO supply rails are split inside a standalone IO cell and connect through the ring
-IO_IMPLICIT_NETS = 'VDD VSS VDDD VSSD POC'
 
 # DRC / antenna: name -> (kind, gds, filler cell to abut with or None, wrap in "ALL" top)
 #   wrapped without a filler: the cells in a grid, apart from each other
@@ -65,11 +61,9 @@ TESTCASES = {
     'drc_abut_9TSVT': ('drc', STDCELL_GDS.format(v='S'), 'FILL4_9TSVT', True),
     'drc_abut_9THVT': ('drc', STDCELL_GDS.format(v='H'), 'FILL4_9THVT', True),
     'drc_abut_9TLVT': ('drc', STDCELL_GDS.format(v='L'), 'FILL4_9TLVT', True),
-    'drc_io': ('drc', IO_GDS, None, True),
     'lvs_stdcell_9TSVT': ('lvs', STDCELL_GDS.format(v='S'), STDCELL_CDL.format(v='S'), 'library'),
     'lvs_stdcell_9THVT': ('lvs', STDCELL_GDS.format(v='H'), STDCELL_CDL.format(v='H'), 'library'),
     'lvs_stdcell_9TLVT': ('lvs', STDCELL_GDS.format(v='L'), STDCELL_CDL.format(v='L'), 'library'),
-    'lvs_io': ('lvs', IO_GDS, IO_CDL, 'per_cell'),
     # ics55io: all cells in a grid (DRC), every cell against its subcircuit (LVS)
     'drc_ics55io': ('drc', ICS55IO_GDS, None, True),
     'lvs_ics55io': ('lvs', ICS55IO_GDS, ICS55IO_CDL, 'per_cell'),
@@ -84,9 +78,9 @@ EXTRA_DEFINES = {
     'drc_ics55io': ['-rd', 'IO=1825'],
     'lvs_ics55io': ['-rd', 'IO=TGOX_25'],
 }
-# per_cell LVS: names joined like Calibre VIRTUAL CONNECT NAME (the vendor IO cells split their
-# supply rails inside a standalone cell; the ics55io cells do not, nothing to join)
-IMPLICIT_NETS = {'lvs_ics55io': None}
+# per_cell LVS: names joined like Calibre VIRTUAL CONNECT NAME, per testcase (the ics55io cells do
+# not split their supply rails, nothing to join)
+IMPLICIT_NETS = {}
 # per_cell LVS of the library cells only: the ics55io subcells carry no implants of their own
 # (the generator's implant fix is drawn flat in each library cell), so standalone they have no
 # devices
@@ -195,7 +189,7 @@ def run_lvs(name, run_dir):
     result = {}
     for cell in cells:
         report = cell_dir / f'{cell}.lvsdb'
-        implicit = IMPLICIT_NETS.get(name, IO_IMPLICIT_NETS)
+        implicit = IMPLICIT_NETS.get(name)
         run_klayout(['-r', str(LVS_DECK), '-rd', f'input={gds}', '-rd', f'topcell={cell}',
                      '-rd', f'schematic={cdl}', '-rd', f'report={report}',
                      '-rd', f'target_netlist={cell_dir / f"{cell}.cir"}',
@@ -205,8 +199,8 @@ def run_lvs(name, run_dir):
         status = circuit_status(str(report)).get(cell)
         extracted = has_elements((cell_dir / f'{cell}.cir').read_text(), None)
         if not extracted and has_elements(cdl.read_text(encoding='latin-1'), cell):
-            # Never a pass: KLayout reports "Netlists match" when it extracts nothing (the ICS55
-            # v2 IO GDS has no active / gate poly layers, so no device can be recognised)
+            # Never a pass: KLayout reports "Netlists match" when it extracts nothing (as on the
+            # excluded ICS55 v2 vendor IO GDS, which has no active / gate poly layers)
             status = 'no_layout_devices'
         elif status is None:
             # Cells without devices (IO corner / spacers) are simplified away on

@@ -23,7 +23,7 @@ docker run --rm -v "$PWD":/work -w /work factory.symbioticeda.com/asic-all:dev \
 
 Options:
 
-- `--tests drc_abut_9TSVT,lvs_io` run a subset
+- `--tests drc_abut_9TSVT,lvs_ics55io` run a subset
 - `--update` overwrite the golden files with the current results
 - `--run-dir DIR` output directory (default `run/`, ignored by git)
 
@@ -37,9 +37,7 @@ or fixing rules, review the differences and then rerun with `--update`.
 |------|-------|-----|
 | `drc_stdcell_9T{S,H,L}VT` | `ICsprout55_9T*VT_basic.gds` | the vendor container cell as is (cells apart) |
 | `drc_abut_9T{S,H,L}VT` | cells of each library | `wrap_lib.py`: abutted rows, alternately mirrored, `FILL4` of the library |
-| `drc_io` | `IC055L_GPIO3P3V_CDG_6M_0901.gds` | the 39 cells in a grid under `ALL` |
 | `lvs_stdcell_9T{S,H,L}VT` | GDS + CDL | all cells under `ALL`, `tapless=true` |
-| `lvs_io` | IO GDS + CDL | one run per cell, implicit supply nets |
 | `drc_ics55io` | `ics55io/gds/ics55io.gds` (generated IO library, experimental) | the 23 cells in a grid under `ALL`, `-rd IO=1825` |
 | `lvs_ics55io` | ics55io GDS + CDL | one run per cell, `-rd IO=TGOX_25`, no implicit nets |
 | `ant_vehicle` | `antenna/ant_test.gds` (15 antenna cases) | `ics55_antenna.drc`; golden = what Calibre reports |
@@ -61,12 +59,11 @@ matching schematic `.SUBCKT ALL` with one instance per cell. The cells have no t
 of the CDL are tied the same way (`tie_well_pins`). A placed design with tap cells is compared with
 the pins as they are (the LibreLane `ICS55.KLayoutLVS` step).
 
-LVS IO: each cell with a schematic is run as its own top cell with
-`-rd implicit_nets="VDD VSS VDDD VSSD POC"`. **The IO GDS of ICS55 v2 has no active (AA 2/1) and no
-drawn gate poly (41/1) layers** (the former IO GDS had both), so no transistor can be extracted. KLayout
-then reports "Netlists match" for nothing; the runner records such a cell as `no_layout_devices`, never
-as a match. Only the 10 cells without devices "match". The IO cells cannot be verified by LVS (or by
-the front end DRC rules) with this GDS.
+The vendor ICS55 v2 IO library `IC055L_GPIO3P3V_CDG` is excluded from the PDK (decision of 2026-12-06)
+and has no testcase any more (`drc_io` / `lvs_io` removed): its GDS has no active (AA 2/1) and no drawn gate
+poly (41/1) layers, so no transistor can be extracted (KLayout reported "Netlists match" for nothing, the
+runner records such a cell as `no_layout_devices`, never as a match) and the front-end DRC rules fire on
+every contact (`CT_EN_1`, Calibre too). The only IO library is `ics55io`.
 
 ## Known baseline results
 
@@ -79,18 +76,14 @@ complete rule set; nothing is relaxed or waived. Markers of the goldens (KLayout
 |----------|---------|-------|----------------------|
 | `drc_stdcell_9T{S,H,L}VT` | 24033 / 24034 / 24034 | 13 / 14 / 14 | LU_S_2_NTAP 12532, LU_S_2_PTAP 10774, NW1_R_1 717, density minima (identical to Calibre per marker, `golden/README.md`) |
 | `drc_abut_9T{S,H,L}VT` | 23024 (SVT); HVT / LVT goldens still 23167 (update run stopped, see `golden/README.md`) | 8 | LU_S_2_NTAP 11794, LU_S_2_PTAP 10406, NW1_R_1 819, density minima |
-| `drc_io` | 156426 | 29 | CT_EN_1 146121, CT_S_2 9793, NW1_R_1 249 |
 | `drc_ics55io` | 53 | 19 | NW1_R_1 18 (wells of the standalone Corner / fillers, tapped by the ring neighbours in a pad ring), density minima / gradients (`*_D_*`) |
 
 - Standard cells: only latch-up (`LU_S_2_*`, the wrapped cells have no taps), untapped wells
   (`NW1_R_1`) and density minima (`*_D_*_min`, not a filled chip).
-- IO: `CT_EN_1` (a contact without metal 1 and AA or poly under it) is the missing front end layers
-  described above; `CT_S_2` and `NW1_R_1` are presumably affected too (nets and wells without the
-  front end). The rest are small shapes of the narrow filler cells and density.
 
-Agreement with Calibre 2012.2 (2026-11-27, flat runs of both tools): on `drc_abut_9T{S,H,L}VT` and `drc_io`
-every one of the 712 rules matches in the sense that each marker of one tool overlaps a marker of the
-other (counts differ for `CT_EN_1`, `NW1_R_1` and `MET1_D_3` on the IO). On the `adpll_gen` layout
+Agreement with Calibre 2012.2 (2026-11-27, flat runs of both tools): on `drc_abut_9T{S,H,L}VT` (and the
+former vendor IO testcase) every one of the 712 rules matches in the sense that each marker of one tool
+overlaps a marker of the other. On the `adpll_gen` layout
 (routed 9-track block) the markers are identical per rule (density, `CHIPEDGE_EN_1`). The goldens are
 deep mode runs; since 2026-12-04 the `drc_stdcell_9T*` and `drc_abut_9TSVT` goldens are verified per marker against Calibre (`golden/README.md`).
 
@@ -104,7 +97,6 @@ deck makes `SCONNECT` a hard connect, so it matches. The pad ring of `demo_chip`
 ### LVS
 
 9-track: all 711 cells with devices match in each of SVT / HVT / LVT (the 8 `FILL*` cells have none).
-IO: see above (10 trivial matches, 29 `no_layout_devices`).
 ics55io (`lvs_ics55io`, the 23 library cells of `ics55io/cell_list`): all match; the 15 IO pad cells
 with devices extracted (the 8 corner / filler / bond pad cells have none). The subcells are not run
 alone: the generator's implant fix is drawn flat in each library cell, so a subcell by itself has no

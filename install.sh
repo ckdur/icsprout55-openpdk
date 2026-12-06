@@ -1,7 +1,7 @@
 #!/bin/bash
 # Does the regular installation of the PDK: icsprout55/libs.ref from the icsprout55-pdk submodule
-# (upstream "ICS55 v2": the public 9-track standard cells and the IC055L IO library), its Release
-# archives (GDS, liberty) and the views generated or fixed in this repository.
+# (upstream "ICS55 v2": the public 9-track standard cells; its IO library is not installed, see
+# below), its Release archives (GDS, liberty) and the views generated or fixed in this repository.
 #
 #   bash ./install.sh                     # v2 and the generated libraries
 #   STD_LIBERTY=all bash ./install.sh     # every NLDM corner instead of the three STA corners
@@ -77,29 +77,11 @@ for vt in SVT HVT LVT; do
     --tie-pins VNW=VDD,VPW=VSS
 done
 
-# ----------------------------------------------------------------------------
-# IO library (IC055L GPIO 3.3 V, CDG) and its bond pads
-# ----------------------------------------------------------------------------
-IO_SRC=$PDK_SRC/IP/IO
-IO_DST=icsprout55/libs.ref/IC055L_GPIO3P3V_CDG
-mkdir -p $IO_DST/gds $IO_DST/spice
-for view in cdl cell_list lef liberty verilog; do
-  mkdir -p $IO_DST/$view
-  cp $IO_SRC/$view/* $IO_DST/$view/
-done
-archive=$(fetch_asset ICsprout_55LLULP1225_IO_0901_gds.tar.bz2)
-tar -xjf "$archive" -C $IO_DST
-# Cells before the cells that place them: Magic needs over half an hour per LibreLane step to read
-# the vendor order, 6 s reordered (the blocks are copied unchanged, hacking/gds_order.py)
-for f in $IO_DST/gds/*.gds; do python3 hacking/gds_order.py "$f" "$f"; done
-# LVS-ready CDL (the device stubs it includes copied in); --lef: empty subcircuits for the corner,
-# filler and bond pad cells, needed by OpenROAD write_cdl
-python3 hacking/cdl_convert.py $IO_SRC/cdl/IC055L_GPIO3P3V_CDG.cdl $IO_DST/cdl/IC055L_GPIO3P3V_CDG.cdl \
-  --lef $IO_DST/lef/IC055L_GPIO3P3V_CDG_6M.lef --lef $IO_DST/lef/IC055L_PAD_1P6M_5IM_T4M2.lef
-# Verilog models with the supply pins of the LEF (the vendor ones have none)
-python3 hacking/io_verilog.py $IO_DST/lef/IC055L_GPIO3P3V_CDG_6M.lef $IO_DST/verilog/IC055L_GPIO3P3V_CDG_openpdk.v
-python3 hacking/cdl_to_spice.py $IO_DST/cdl/IC055L_GPIO3P3V_CDG.cdl $IO_DST/spice/IC055L_GPIO3P3V_CDG.spice
-python3 hacking/magic/lvs_netlist.py $IO_DST/spice/IC055L_GPIO3P3V_CDG.spice $IO_DST/spice/IC055L_GPIO3P3V_CDG_lvs.spice
+# The vendor v2 IO library IC055L_GPIO3P3V_CDG (and its bond pads) is NOT installed: excluded
+# from this PDK by decision of 2026-12-06 (its GDS has no active / gate poly layers, so neither
+# LVS nor the front-end DRC can be used on it, SYMBI-94). The generated ics55io below is the only
+# IO library. A copy left by an earlier install is removed.
+rm -rf icsprout55/libs.ref/IC055L_GPIO3P3V_CDG
 
 # ----------------------------------------------------------------------------
 # Generated standard cells (stdcell-gen, stdcell_gen/README.md): ics55t9, ics55t7
@@ -122,7 +104,7 @@ done
 
 # ----------------------------------------------------------------------------
 # Generated IO cells (c4m-flexio port, hacking/io_gen, iocell_gen/README.md): ics55io.
-# EXPERIMENTAL, selectable with --pad ics55io (the vendor IO stays the default).
+# EXPERIMENTAL. The only IO library of this PDK (the default, --pad ics55io).
 # ----------------------------------------------------------------------------
 # The views are committed as built by hacking/io_gen/views/mkviews.sh (GDS and liberty
 # gzipped). Added here: the netgen reference netlist.

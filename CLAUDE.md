@@ -12,18 +12,18 @@ and the scripts used to derive them.
 ## ICS55 v2 (moved 2026-11-27)
 
 The `icsprout55-pdk` submodule is upstream's ICS55 v2: **default std cells `ICsprout55_9TSVT_basic`** (public vendor
-9-track, also HVT / LVT) and **IO `IC055L_GPIO3P3V_CDG`** with separate bond pad cells. The vendor 7-track is
+9-track, also HVT / LVT) and IO `IC055L_GPIO3P3V_CDG` with separate bond pad cells, **which is excluded from our
+PDK** (see below). The vendor 7-track is
 deprecated: no more tests or work on it, and `install.sh` no longer installs it or the former IO (its LibreLane
 configs, `stdcell_fixed/` and `hacking/stdcell_fix/` are still in the tree). Where the text below says 7-track default, "private" 9-track or the
 `ICsprout_55LLULP1233` IO, it describes the state before this move. `adpll_gen` is a submodule (larger 9-track
 test design, own OpenROAD flow: `cd adpll_gen && make PDK=ics55`).
 
 - `install.sh` fetches only the archives it needs (checksums of the submodule; `ASSET_DIR=`, `STD_LIBERTY=all`).
-  It prepares the views for the open tools: `hacking/gds_order.py` (the vendor IO GDS places 1623 cells before
-  defining them: Magic took ~35 min per step, 6 s reordered), `hacking/lef_implants.py` (implant geometry of the
-  VNW / VPW pins removed from the 9-track LEF; Magic cannot take it), `hacking/io_verilog.py` (IO models with
-  supply pins), `cdl_convert.py` (copies the IO CDL's `.include` in), `lvs_netlist.py --tie-pins VNW=VDD,VPW=VSS`
-  (netgen does not check the 9-track wells; KLayout LVS does).
+  It prepares the views for the open tools: `hacking/lef_implants.py` (implant geometry of the
+  VNW / VPW pins removed from the 9-track LEF; Magic cannot take it), `cdl_convert.py`, `lvs_netlist.py --tie-pins
+  VNW=VDD,VPW=VSS` (netgen does not check the 9-track wells; KLayout LVS does). The vendor IO preparation
+  (`hacking/gds_order.py`, `hacking/io_verilog.py`) was removed with the vendor IO (2026-12-06).
 - The tools container's entrypoint replaces `PDK` from the contents of `PDK_ROOT`: set it after the entrypoint
   (`docker run ... <image> env PDK=...`) or inside the shell.
 - 9-track timing: 9 STA corners (ss / ff at -40 and 125 C), synthesis excludes delay, clock and scan cells.
@@ -37,10 +37,15 @@ test design, own OpenROAD flow: `cd adpll_gen && make PDK=ics55`).
   Timing derate, uncertainty and output load are not validated.
 - State: `demo_counter` passes (Netgen + KLayout LVS, KLayout DRC only `CHIPEDGE_EN_1` unless `chip_level off`, see below); `adpll_gen` routes with
   0 violations, both LVS match, KLayout DRC = Calibre (density, CHIPEDGE), setup timing not met in its 1 GHz
-  digital paths. `demo_antenna` (4 mm die) and `demo_sim` use 9-track cells. **Open:** `demo_chip` is now the `ics55io` chip (vendor IO version removed), not re-run with the current flow. The regression (`testing/`) has 9-track and new IO testcases only.
-- **Default IO is the generated `ics55io` since 2026-12-03** (vendor IO unusable, SYMBI-94; `--pad IC055L_GPIO3P3V_CDG` still selects it). The 7-track tickets SYMBI-27..33 are cancelled.
-- **The ICS55 v2 IO GDS has no active (2/1) and no drawn gate poly (41/1) layers**: no IO transistor can be
-  extracted (LVS: `no_layout_devices`, never a pass) and `CT_EN_1` etc. fire on it (Calibre too).
+  digital paths. `demo_antenna` (4 mm die) and `demo_sim` use 9-track cells. `demo_chip` (since 2026-12-06): small `ics55io` chip, 0.9 x 0.9 mm, 16 pads (one IOVDD / IOVSS pair per side), seal ring + fill; Netgen and full-chip KLayout LVS match, KLayout DRC (deep, `chip_level auto`) 0 markers, density 25, see Known gaps. The former 1.6 mm run is kept as `demo_chip/runs/ics55io_1p6mm`. The regression (`testing/`) has 9-track and new IO testcases only.
+- **The generated `ics55io` is the only IO library** (default since 2026-12-03). **The vendor v2 IO
+  `IC055L_GPIO3P3V_CDG` is excluded from our PDK by decision of 2026-12-06** (SYMBI-94): its GDS has no active (2/1)
+  and no drawn gate poly (41/1) layers, so no IO transistor can be extracted (LVS gave `no_layout_devices`, never a
+  pass) and the front-end DRC rules (`CT_EN_1` etc.) fire on it (Calibre too): neither LVS nor DRC is usable.
+  `install.sh` / the fork's `make openpdk` do not install it, `libs.tech/librelane/IC055L_GPIO3P3V_CDG/` and the
+  `drc_io` / `lvs_io` regression testcases are gone, and the PDK `config.tcl` stops with an error for any
+  `PAD_CELL_LIBRARY` other than `ics55io`. The v1 IO `ICsprout_55LLULP1233_IO_251013` stays deprecated as it was.
+  The 7-track tickets SYMBI-27..33 are cancelled.
 
 **KLayout DRC memory:** flat DRC of a filled chip is very large (4 jobs: ~54 GB, 2026-11-28; the system closed
 other programs). The PDK uses `jobs 2`; run one big job at a time with a container memory limit. Since 2026-11-29 the
@@ -65,18 +70,17 @@ docker run --rm -v "$PWD":/work -w /work factory.symbioticeda.com/asic-all:dev b
 bash ./install.sh                     # init submodule, download vendor IP, populate icsprout55/libs.ref
 export PDK_ROOT=$(pwd) PDK=icsprout55
 
-# LibreLane with the private 9-track standard cells instead of the default 7-track library
-librelane --pdk icsprout55 --scl ICsprout55_9TSVT_basic --manual-pdk config.json
-# ... or with the generated libraries (stdcell_gen/)
+# LibreLane: default 9-track ICsprout55_9TSVT_basic (also 9THVT / 9TLVT) and IO ics55io (the only IO library)
+librelane --pdk icsprout55 --manual-pdk config.json
+# ... with the generated standard cells (stdcell_gen/)
 librelane --pdk icsprout55 --scl ics55t9 --manual-pdk config.json
-# ... with the generated IO library (iocell_gen/ics55io, experimental) instead of the vendor IO
-librelane --pdk icsprout55 --pad ics55io --manual-pdk config.yaml
+# demo designs need the plugin steps (ICS55.*): their run.sh sets PYTHONPATH=$PDK_ROOT/$PDK/libs.tech/librelane
 
 # KLayout DRC / LVS regression on the std cells and IO (≈1 h, run in the container; hacking/svrf2klayout/regress.sh wraps it)
 cd icsprout55/libs.tech/klayout/tech/testing
 python3 run_regression.py                         # all testcases, exit 1 on any change vs golden/
-python3 run_regression.py --tests drc_stdcell_H7CR,lvs_io   # subset
-python3 run_regression.py --tests ant_vehicle,ant_stdcell_H7CR_M2   # antenna deck (seconds)
+python3 run_regression.py --tests drc_abut_9TSVT,lvs_ics55io   # subset
+python3 run_regression.py --tests ant_vehicle,ant_stdcell_9TSVT   # antenna deck
 python3 run_regression.py --update                # accept current results as the new golden files
 
 # Single DRC / LVS run
@@ -103,8 +107,8 @@ cd demo_sim && ./run.sh
 `icsprout55-pdk` is both the vendor data submodule here and, as a fork, the repository that ships the PDK. The open
 tool views are kept in sync between the two: `icsprout55/libs.tech/<tool>` here is `<tool>/` there, `hacking/
 {cdl_convert,cdl_to_spice,calibre_layers_to_klayout_drc,layermap*}.py` and `hacking/layermap` are `scripts/`, and the
-three demos are copied verbatim. The fork's `make openpdk` does there what `install.sh` does here (including the
-private 9-track libraries) and installs into `icsprout55/`, so `PDK_ROOT=<fork> PDK=icsprout55` works the same way.
+three demos are copied verbatim. The fork's `make openpdk` does there what `install.sh` does here (9-track, generated
+libraries, `ics55io`; no vendor IO) and installs into `ics55/` (`PDK_NAME`), so `PDK_ROOT=<fork> PDK=ics55`.
 The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this repository only.
 
 ## Architecture
@@ -285,7 +289,7 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
     `--no-corner-plate`: 4 x 4 um metal / via islands between die corner and outer ring, M1-T4M2, no stacked vias).
     Kept: our DRM cross section (not the vendor's SAB / NODRC, datatype 1 or 45 degree bars, 0.28 um T4V2 bars, stacked
     vias). 300 um test die (with and without plate): all 712 rules identical to Calibre, 0 SRCK / CHIPEDGE markers (only
-    density minima of the empty die and `ACT_D_3`, the AA corner triangles; same in Calibre). `demo_chip` (`runs/ics55io`
+    density minima of the empty die and `ACT_D_3`, the AA corner triangles; same in Calibre). 1.6 mm `demo_chip` (`runs/ics55io_1p6mm`
     streamout + new ring with plate + `ics55_fill.py`): KLayout `chip_level=auto` runs all 50 chip-level rules, 0
     markers, Calibre identical on the 47 it has; Calibre full deck: per rule the same counts as the old ring (26 density
     markers in both). KLayout full deck on that chip not run. The vendor ring GDS
@@ -330,7 +334,7 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
   matching `.SUBCKT ALL`); `check_cells.py` runs the same DRC (+ LVS with `--cdl`) on a few cells in seconds, IO LVS runs per cell. Results are compared against
   `golden/*.json`; known remaining findings are explained in `testing/README.md`.
 - `ics55io` — generated IO library (c4m-flexio port, `hacking/io_gen`; views committed in
-  `iocell_gen/ics55io`, installed by install.sh; `--pad ics55io`, the vendor IO stays the default).
+  `iocell_gen/ics55io`, installed by install.sh; the only IO library and the default, the vendor IO is excluded).
   **Experimental: not silicon proven, not ESD / latch-up qualified (ESD MOS rules ESDN_* / ESDP_*
   not evaluated), no power-on control: VDD up before IOVDD, IOVDD down before VDD (SYMBI-91).**
   IO devices `nmod3p3_lp` / `pmod3p3_lp` (v2 OD): deck switches `IO=1825` / `TGOX_25`, set by the
@@ -381,13 +385,25 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
   `py_dict`): put every key of a `*_DEFINES` dict into one `dict create`, without brackets. (Fixed
   2026-11-28 for `KLAYOUT_DENSITY_DEFINES select`: it never reached KLayout.Density, which then ran the
   whole deck, ~4 h on the 1.6 mm ics55io chip. The run time with the filter is not measured yet.)
-- `ics55_fill.py` excludes only `^P65_1233_` (former IO) by default: the v2 vendor IO cells get
-  AA .. M5 fill (ics55io sets `KLAYOUT_FILLER_DEFINES exclude_cells ^C4MIO_`).
+- `ics55_fill.py` excludes only `^P65_1233_` (v1 IO) by default; the PDK config sets
+  `KLAYOUT_FILLER_DEFINES exclude_cells ^C4MIO_` (ics55io, the only IO library), a standalone run needs it too.
 
 Open work is tracked in the SymbioticEDA Plane tracker (bugs.ckdur.dev, workspace `symbioticeda`, label
 `icsprout55`, titles `[ICS55] ...`; SYMBI-47 is the umbrella ticket). Keep it in sync with this list.
 
-- Full-chip KLayout LVS (`demo_chip`) is disabled: layer derivation is far too slow on the filled chip.
+- Full-chip KLayout LVS runs on the small `demo_chip` (2026-12-06: 0.9 mm, 16 ics55io pads, two counter macros,
+  fill and seal ring; `ICS55.KLayoutLVS` next to Netgen): match, 8 min 34 s, ~2.1 GB (deep); Netgen match. Flow
+  without KLayout DRC 12.5 min (8 GB container); route DRC / antenna / power grid 0, setup / hold WS 6.7 / 0.10
+  ns, IR drop 2.9 mV, Magic DRC (abstracts) 0, density 25 window markers (ACT / PO / MET1 / M2 / D_3 gradients).
+  KLayout DRC of that chip does **not** fit in 8 GB flat (~1.5 M contacts in the pad ring: the flat net
+  extraction of the DRC connectivity went past 7 GB, OOM with `jobs 1` and `jobs 2`); the chip runs it deep
+  (`flat 0`, `jobs 1`, `KLAYOUT_DRC_THREADS 4`): 39 min, **0 markers** with `chip_level auto` (all chip-level rules
+  ran), peak 7.3 GB RSS in `CT_EN_4a_4b_4c` (its `Y` = ENC CT M1 < 0.04 OPPOSITE on the pad contacts: 0.5 -> 5.5
+  GB alone, 207 s; `PO_S_14`, the deep net extraction, 471 s). Inside LibreLane in an 8 GB container it was
+  OOM-killed (and standalone with 32 threads): give the flow ~10 GB or `--skip KLayout.DRC`. Deep is not the
+  Calibre-verified mode (flat), no Calibre run of this chip yet. `KLayout.Antenna` (flat) is skipped there:
+  still running after 75 min. 9-track row pieces next to a macro halo shorter than a tap cell get no tap
+  (counter_2 at x 468: 132 `NW1_R_1`; at 452 clean).
 - With the container's LibreLane 3.0.16, `Odb.CustomIOPlacement` makes the IO pins span the whole die (default pin
   length from the layer min AREA comes out ~10^6 too long when `IO_PIN_H_LENGTH` / `IO_PIN_V_LENGTH` are unset):
   `OpenROAD.IRDropReport` then fails with `PSM-0069` and `KLayout.Render` writes a zero-height image.
@@ -399,12 +415,12 @@ Open work is tracked in the SymbioticEDA Plane tracker (bugs.ckdur.dev, workspac
   slew, 3 corners, not rebuilt from the committed generator sources, nothing silicon proven. ics55t9 may need a
   100 % hold buffer budget; ics55t7 has no usable set+reset flip-flop. See `stdcell_gen/README.md` and
   stdcell-gen `docs/ics55_pdk_feedback_2026-11-28.md`.
-- `demo_chip` with OpenROAD 26Q4: the detailed routing crash (pad MET5 pins), the unconnected VDD pad and
+- Former 1.6 mm `demo_chip` (vendor IO, before the 2026-12-06 small chip) with OpenROAD 26Q4: the detailed routing crash (pad MET5 pins), the unconnected VDD pad and
   `PSM-0025` are fixed (`io_lef_openpdk.py`, `pad_supply_terminals.tcl`; PDN checked alone: both nets connected,
   no unconnected shapes). Full run 2026-11-15 (`runs/debug_ics`): route DRC 0, power grid 0, OpenROAD and KLayout
   antenna 0, setup / hold WS 12.0 / 0.06 ns, IR drop worst 39 mV, Netgen LVS clean, Magic DRC 21 (one sliver on
   M2-M4 where the pad ring corner meets the next filler, abstract views), KLayout DRC 8422: 6990 in the IO pads
-  (vendor layout, identical per instance to the `drc_io` golden / a lone pad; RV_W_1 splits per pad seam on the
+  (vendor layout, identical per instance to the former `drc_io` golden / a lone pad; RV_W_1 splits per pad seam on the
   ring), 1379 density minima (no fill), 49 M5 at the VDD3 / VSS3 pad connections (pdngen cuts the pad strap 0.1um
   from the core stripes, pieces 12.8um wide: M5_S_2/S_3/W_1b; the tech LEF has no wide metal SPACINGTABLE),
   2 PO_S_9 between rows (SYMBI-29), 2 recommended rules (NW1_R_1 untapped top filler row, RV_R_1). The core has no

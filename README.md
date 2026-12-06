@@ -85,7 +85,7 @@ This is a list of known features that ECOS offer, and their state in this reposi
   Magic extraction + Netgen LVS work too: the Magic tech file and the netgen setup are generated from the same
   Calibre runset (`hacking/magic/gen_magic_tech.py`), with the core / 3.3V MOS, diodes and poly resistors; per cell
   they give the same verdicts as KLayout on the standard cell and IO libraries (`hacking/magic/README.md`).
-  Full-chip LVS (`demo_chip`) is disabled for now, it is too slow on a chip with fill.
+  Full-chip KLayout LVS runs in `demo_chip` (0.9 mm chip with fill: about 8 min).
 - RCX. The OpenRCX rules (`icsprout55/libs.tech/librelane/rcx/`) are field solved from the vendor StarRC ITF
   files (`ICsprout_55LLULP1225_1P6M_5Ic_1T4Mc_RDL1_v1p11/StarRC/ITF`, the full cross-section: dielectric
   thicknesses and permittivities, metal heights and thicknesses, sheet and via resistances, per RC corner) with
@@ -143,12 +143,14 @@ proven.**
 
 The vendor 7-track libraries (ICS55 v1) are deprecated and no longer installed.
 
-## IO cells: the vendor library or our own
+## IO cells
 
-| `--pad` | Library | State |
-|---|---|---|
-| `IC055L_GPIO3P3V_CDG` (default) | vendor IO (ICS55 v2), separate bond pads | place and route only: its GDS has no active and gate poly layers, so it cannot be checked by LVS or signed off as delivered |
-| `ics55io` | our own, generated with c4m-flexio (`hacking/io_gen`, `iocell_gen/ics55io`) | **experimental**: DRC / LVS checked; see below |
+The only IO library of this PDK is `ics55io` (the default, `--pad ics55io`): our own, generated with c4m-flexio
+(`hacking/io_gen`, `iocell_gen/ics55io`), **experimental**, DRC / LVS checked; see below. The vendor ICS55 v2 IO
+library `IC055L_GPIO3P3V_CDG` (separate bond pads) is **excluded** (decision of 2026-12-06): its GDS has no active
+and no gate poly layers, so it cannot be checked by LVS or by the front-end DRC rules, nor signed off as delivered.
+`install.sh` does not install it and the LibreLane config refuses any other `--pad`. The ICS55 v1 IO
+(`ICsprout_55LLULP1233_IO_251013`) is deprecated and not installed either.
 
 `ics55io` is not silicon proven and **not ESD or latch-up qualified** (the ESD MOS layout rules are not
 evaluated on it). It has **no power-on control: VDD must be up before IOVDD, and IOVDD down before VDD.** Its
@@ -202,7 +204,9 @@ alone, replace Netgen with it: `"Netgen.LVS": "ICS55.KLayoutLVS"` instead of the
 KLayout DRC (and Magic DRC) still report some findings of the standard cells themselves (see `icsprout55/libs.tech/klayout/tech/testing/README.md`), so the demos set
 `ERROR_ON_KLAYOUT_DRC: false` and `ERROR_ON_MAGIC_DRC: false`.
 
-`demo_chip` is a full chip with a pad ring that uses the `counter` as a macro, so run `demo_counter` first.
+`demo_chip` is a small full chip (0.9 x 0.9 mm, 16 `ics55io` pads, seal ring and fill) that uses the `counter` as a
+macro, so run `demo_counter` first. Its flow runs Netgen and full-chip KLayout LVS, KLayout DRC (deep mode, about
+40 min, up to 7.5 GB) and density; run one such flow at a time.
 
 The DRC and LVS decks have a regression on the standard cells and the IO library:
 
