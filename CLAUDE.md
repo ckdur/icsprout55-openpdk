@@ -35,7 +35,7 @@ test design, own OpenROAD flow: `cd adpll_gen && make PDK=ics55`).
 - `hacking/lef_implants.py` also renames the `BENC*` LEF pins `MET1` / `MET2` to `M1` / `M2` (vendor LEF bug,
   all three libraries and the former private kit).
   Timing derate, uncertainty and output load are not validated.
-- State: `demo_counter` passes (Netgen + KLayout LVS, KLayout DRC only `CHIPEDGE_EN_1`); `adpll_gen` routes with
+- State: `demo_counter` passes (Netgen + KLayout LVS, KLayout DRC only `CHIPEDGE_EN_1` unless `chip_level off`, see below); `adpll_gen` routes with
   0 violations, both LVS match, KLayout DRC = Calibre (density, CHIPEDGE), setup timing not met in its 1 GHz
   digital paths. `demo_antenna` (4 mm die) and `demo_sim` use 9-track cells. **Open:** `demo_chip` is now the `ics55io` chip (vendor IO version removed), not re-run with the current flow. The regression (`testing/`) has 9-track and new IO testcases only.
 - **Default IO is the generated `ics55io` since 2026-12-03** (vendor IO unusable, SYMBI-94; `--pad IC055L_GPIO3P3V_CDG` still selects it). The 7-track tickets SYMBI-27..33 are cancelled.
@@ -267,6 +267,30 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
   - Rule names and values are the Calibre ones, nothing is relaxed. The regression goldens therefore carry what
     Calibre also reports on the libraries: latch-up (`LU_S_2_*`, the wrapped cells have no taps), density minima and,
     for the 7-track libraries, the cell-intrinsic contact/poly/metal findings.
+  - Chip-level rules (2026-12-06): `-rd chip_level=on|off|auto` (`KLAYOUT_DRC_DEFINES`) gates the 47 rules about the chip
+    border and the seal ring itself (`CHIPEDGE_EN_1..3`, all `SRCK_*`). `on` (default) = Calibre; `off` for blocks /
+    macros (a macro has no chip edge: `demo_counter` sets it, its pins on the die edge gave 2 `CHIPEDGE_EN_1` markers);
+    `auto` = run them only if SRINGBLK (354;12 / 354;13) has shapes. The vendor `-rd CHIPEDGE_CHECK=NO` (the three
+    CHIPEDGE rules only) still works. Dummy fill spacing to CHIPBLK (`*DUM_S_9/11/12`) is not gated. Three more
+    chip-level rules, KLayout only (DRM text the vendor runset does not check, so no Calibre reference; tested by expected
+    markers, `hacking/svrf2klayout/chip_rules.rb` via `svrf2klayout.py --extra`, `tests/micro/chip_rules_test.py`):
+    `SR_CORNER_1` (DRM 3.3.46.4: without SRINGBLK = fab-added ring, no layout in the 35 um corner triangles; never runs
+    with `auto`, use `on` for such a chip), `CHIPEDGE_R_1` (CHIPEDGE = seal ring window incl. holes), `FRAME_R_1`
+    (register frame 183;4 = one rectangle = die). Neither IO library (`ics55io`, vendor v2 IO / pad GDS) contains a seal
+    ring; DRM 3.3.46: every circuit needs one, drawn by the designer or added by the fab.
+  - Seal ring generator `ics55_sealring.py` (2026-12-06, rule-neutral changes from a comparison with the ring slices of
+    the former vendor IO GDS): 45 degree bend line X + Y = `--corner` (default 67.70, was 50) + 1.414 d; AA / PP /
+    SRINGBLK square outer corner; SRINGBLK over d 0 - `--sringblk-depth` (default 20 = ring + isolation; vendor 22.22),
+    354;12 and 354;13; frame 183;4 = die, CHIPBLK = die if the top cell has none; corner plate (default on,
+    `--no-corner-plate`: 4 x 4 um metal / via islands between die corner and outer ring, M1-T4M2, no stacked vias).
+    Kept: our DRM cross section (not the vendor's SAB / NODRC, datatype 1 or 45 degree bars, 0.28 um T4V2 bars, stacked
+    vias). 300 um test die (with and without plate): all 712 rules identical to Calibre, 0 SRCK / CHIPEDGE markers (only
+    density minima of the empty die and `ACT_D_3`, the AA corner triangles; same in Calibre). `demo_chip` (`runs/ics55io`
+    streamout + new ring with plate + `ics55_fill.py`): KLayout `chip_level=auto` runs all 50 chip-level rules, 0
+    markers, Calibre identical on the 47 it has; Calibre full deck: per rule the same counts as the old ring (26 density
+    markers in both). KLayout full deck on that chip not run. The vendor ring GDS
+    (`SealRing_55nm_20231030_v1.1.gds`, listed in the DRM) is still not obtained; the foundry is to be asked which
+    ring they use (the IO ring we compared with may be an old version).
   - Metal stack is fixed to the Calibre default: 6 metals, 1 top metal (M1–M5, T4V2, T4M2); table in `docs/metal_stack.md`.
   - LVS flattens by default like Calibre; `tapless=true` compares per cell and ties the wells to the rails,
     `implicit_nets=` joins same-named labels (Calibre `VIRTUAL CONNECT NAME`).
