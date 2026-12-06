@@ -3,18 +3,19 @@
 //
 // demo_chip with the generated IO library ics55io (--pad ics55io, experimental: not silicon
 // proven, not ESD / latch-up qualified, no power-on control: VDD must be up before IOVDD and
-// IOVDD down before VDD). Same core as demo_chip.
+// IOVDD down before VDD). Small chip: 16 pads, 0.9 x 0.9 mm.
 
 `default_nettype none
 
 module chip_top #(
     parameter NUM_VDD_PADS = 1,
     parameter NUM_VSS_PADS = 1,
-    parameter NUM_IOVDD_PADS = 1,
-    parameter NUM_IOVSS_PADS = 1,
-    parameter NUM_INPUT_PADS  = 10,
-    parameter NUM_OUTPUT_PADS = 8,
-    parameter NUM_BIDIR_PADS  = 8
+    // one IOVDD / IOVSS pair per side (hacking/io_gen/ESD_LATCHUP_REVIEW.md, fix 1)
+    parameter NUM_IOVDD_PADS = 4,
+    parameter NUM_IOVSS_PADS = 4,
+    parameter NUM_INPUT_PADS  = 1,
+    parameter NUM_OUTPUT_PADS = 2,
+    parameter NUM_BIDIR_PADS  = 1
     )(
     `ifdef USE_POWER_PINS
     inout wire IOVDD,

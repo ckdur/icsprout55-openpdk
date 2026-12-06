@@ -20,7 +20,7 @@ module chip_core #(
     input  wire [NUM_INPUT_PADS-1 :0] input_in,   // Input value
     output wire [NUM_OUTPUT_PADS-1:0] output_out, // Output value
     input  wire [NUM_BIDIR_PADS-1 :0] bidir_in,   // Input value
-    output wire [NUM_BIDIR_PADS-1 :0] bidir_out,  // Output value
+    output logic [NUM_BIDIR_PADS-1 :0] bidir_out, // Output value
     output wire [NUM_BIDIR_PADS-1 :0] bidir_oe    // Output enable
 );
 
@@ -30,7 +30,9 @@ module chip_core #(
     logic _unused;
     assign _unused = &bidir_in;
 
-    logic [NUM_BIDIR_PADS-1:0] count;
+    // 8 bit counter, enabled when all inputs are high; its top bits drive the outputs
+    localparam int W = 8;
+    logic [W-1:0] count;
 
     always_ff @(posedge clk) begin
         if (!rst_n) begin
@@ -41,8 +43,8 @@ module chip_core #(
             end
         end
     end
-    
-    assign output_out = count;
+
+    assign output_out = count[W-1 -: NUM_OUTPUT_PADS];
 
     logic [3:0] count1;
     logic [3:0] count2;
@@ -57,7 +59,12 @@ module chip_core #(
         .count  (count2)
     );
 
-    assign bidir_out = {7'b0, (^count1) ^ (^count2)};
+    // bidir[0]: parity of both macro counters and the low bits of the core counter, the
+    // other bidirs (if any) low
+    always_comb begin
+        bidir_out = '0;
+        bidir_out[0] = (^count1) ^ (^count2) ^ (^count[W-NUM_OUTPUT_PADS-1:0]);
+    end
 
 endmodule
 

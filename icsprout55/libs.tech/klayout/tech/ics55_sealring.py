@@ -243,8 +243,10 @@ def main():
     ap.add_argument("--die-height", type=float, required=True)
     ap.add_argument("--corner", type=float, default=CORNER,
                     help="45 degree bend line X + Y = corner + 1.414 d from the die corner (default %(default)s, vendor ring)")
-    ap.add_argument("--corner-plate", action=argparse.BooleanOptionalAction, default=True,
+    # (no argparse.BooleanOptionalAction: the python3 LibreLane runs this with can be older than 3.9)
+    ap.add_argument("--corner-plate", dest="corner_plate", action="store_true", default=True,
                     help="metal / via plate in the four die corners (default on; --no-corner-plate)")
+    ap.add_argument("--no-corner-plate", dest="corner_plate", action="store_false")
     ap.add_argument("--sringblk-depth", type=float, default=SRINGBLK_DEPTH,
                     help="SRINGBLK from the die edge to this depth (default %(default)s: ring + isolation)")
     a = ap.parse_args()
