@@ -315,6 +315,7 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
   - `ics55_antenna.drc`: the vendor antenna runset (`pv/DRC/*.ant`) through the same generator (incremental
     connectivity, per gate `ACCUMULATE`, diode allowance; runs flat). LibreLane `KLAYOUT_ANTENNA_RUNSET`.
     Semantics settled on `hacking/svrf2klayout/tests/antenna` (identical to Calibre on all 23 firing rules).
+    demo_chip (0.9 mm, flat): 5.5 - 7 min, 3.6 GB since 2026-12-06 (via stages without extraction, via arrays, diode copies; KLayout.Antenna enabled there).
   - Via array spacing (`V1_S_2`..`V4_S_2`, `CT_S_1a`): `hacking/svrf2klayout/cutspacing2lef.py` writes them into the
     tech LEFs as cut layer `SPACING s ADJACENTCUTS 3 WITHIN d` (also re-run after `itf2lef.py`); pdngen honours it
     (4 x 4 arrays at 0.13) but ignores the VIARULE GENERATE pitch.

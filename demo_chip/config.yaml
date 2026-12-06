@@ -19,10 +19,9 @@ meta:
     # KLayout DRC (deep mode, chip_level auto: the seal ring of KLayout.SealRing is drawn, so
     # the chip edge / seal ring rules run) and KLayout.Density run on this small chip. Run one
     # such flow at a time (memory, see KLAYOUT_DRC_DEFINES below and CLAUDE.md).
-    # KLayout.Antenna is skipped: still running after 75 min on this 0.9 mm chip (2026-12-06);
-    # OpenROAD's antenna check (CheckAntennas) stays.
-    KLayout.Antenna: null
-    Checker.KLayoutAntenna: null
+    # KLayout.Antenna runs (flat, KLAYOUT_ANTENNA_DEFINES of the PDK): ~7 min, 3.6 GB on this
+    # chip since the via stage / via array / diode copy shortcuts of the deck (2026-12-06; it did
+    # not finish in 75 min before). OpenROAD's antenna check (CheckAntennas) runs as well.
 
     # Magic DRC (translated subset of the Calibre deck, on the routing over the
     # cell abstracts, MAGIC_DRC_USE_GDS below) and Magic extraction + Netgen LVS

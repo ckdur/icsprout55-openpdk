@@ -233,11 +233,36 @@ running both tools on the test vehicle `tests/antenna/` (`mk_antenna_test.py` bu
   contacts; e.g. `AR18_5_10_M2` 299 s -> 0 s). Only layers that a rule left to run needs (release
   bookkeeping) and whose own `ACCUMULATE` input is there are computed early. Same report on the
   test vehicle (`nar_check=1`, `release_check=1`, 14 layers computed early).
-  Still open on that chip (flat, 2026-12-06): every new stage extracts the whole chip from
-  scratch, 1 min (stage 4) growing to ~9 min (stage 18, M5), so the deck had reached stage 19
-  of 22 after 60 min (peak 4.6 GB); the former deck was at stage 7 after 20 min, with ~5 more
-  extractions to go. A further gain needs fewer extractions (e.g. drop the CT1 vias that only
-  repeat a connection, ~1.5 M on the pad ring) or a faster netter.
+  With that alone every new stage still extracted the whole chip from scratch, 1 min (stage 4)
+  growing to ~9 min (stage 18, M5): stage 19 of 22 after 60 min (peak 4.6 GB).
+* fewer and smaller extractions (flat, pruned gate net path; 2026-12-06). On the small
+  `demo_chip` the whole deck now takes 6.8 min (peak 3.6 GB; before: not finished in 60 min),
+  each metal stage ~30 s instead of 4 - 9 min:
+  * diode copies (`sv_stage`, `$sv_copy_of`; `-rd dio_alias=0` off): `M1_DIO` .. `RDL_DIO` are
+    `NET AREA SD > 0`, i.e. every SD polygon, connected like SD. They were registered as layers
+    of their own, up to 6 copies of SD (stage 18), each tested against all contacts again. A
+    copy whose connections are a subset of those of its source in the same stage is on the same
+    nets polygon by polygon: it is not registered, its nets are read from the source.
+  * via stages without extraction (`sv_stage_extend`; `-rd stage_ext=0` off): `CONNECT CT1 PO`,
+    `CONNECT VIA1 M1` ... `CONNECT RDV T4M2` only hang a new layer onto one layer of the stage
+    before. Its polygons are assigned to the nets of the previous extraction by probing
+    `V AND M`; the stage is extracted as usual when a V polygon would join two nets (or a net and
+    a polygon the stage before left out) or V polygons touch at corners only. 7 of 15
+    extractions saved; the gate nets and per net layer values are cached for all rules of a
+    stage (`$sv_gn_cache`).
+  * via arrays (`sv_via_reduce`; `-rd via_reduce=0` off): a via strictly inside (1 dbu) a polygon
+    of `A AND B` (two of the layers it connects) touching none of its other layers connects
+    exactly those two polygons; one per such polygon is kept for the connectivity (CT1
+    1.56 M -> 80 k, VIA1..VIA4 ~1 / 50). The gate net path refuses a rule that needs the area of
+    a reduced layer (falls back to the full connectivity, which has all polygons); in the deck
+    the via areas are only used at the via stages, which are not extracted.
+  Checks: test vehicle identical to Calibre, `nar_check=1` 0 differences (the via stages compared
+  against a full extraction); per gate / per polygon ratio values of every rule identical to the
+  former deck on two windows of `demo_chip` (250 x 250 um core / pad corner, 300 x 300 um pad
+  side; 125 k / 15 k values, 0 / 4 markers), on its lower half (497 k values of the 28 rule blocks
+  the former deck finished in 25 min; the new deck: 142 s) and on two stress variants of the
+  vehicle (a VIA1 bar joining nets, corner touching VIA2: both fall back), same markers.
+  LibreLane `KLayout.Antenna` on `demo_chip`: 5 min 27 s, 3 GiB, 0 errors.
 
 All 23 rules that fire on the 15 cases of the test vehicle (poly area and perimeter, contacts,
 M1-T4M2 with / without diode, cumulative M2, per gate accumulation, single and cumulative vias,
