@@ -1,0 +1,30 @@
+LAYER L1 1
+LAYER L2 2
+LAYER INDDMY 3
+LAYER MAP 1 DATATYPE 0 1
+LAYER MAP 2 DATATYPE 0 2
+LAYER MAP 3 DATATYPE 0 3
+// DGR_3 / skew_edge_check: DRAWN SKEW takes the drawn shapes as they are (not merged); two
+// overlapping 45 degree shapes meet at an off-grid point that merging snaps to a non-45 edge
+S1 {
+  X = DFM COPY (DRAWN SKEW) EDGE
+  (X NOT COIN EDGE (ANGLE X >= 44.9 <= 45.1)) NOT INSIDE EDGE INDDMY
+}
+S2 {
+  X = DRAWN SKEW
+  Y = DFM COPY X EDGE
+  NOT ANGLE Y >= 44.9 <= 45.1
+}
+S3 {
+  DRAWN SKEW
+}
+// layers only enter DRAWN if some other rule reads them
+U1 {
+  L1 AND L2
+}
+U2 {
+  INT L2 < 0.01
+}
+A3 {
+  DRAWN ANGLED
+}

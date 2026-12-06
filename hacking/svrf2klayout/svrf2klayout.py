@@ -584,6 +584,11 @@ class Gen:
                     else:
                         self.emit('%s.define(%s, %s) { %s }' % (sc, rb_str(name), self.deps_rb(self.refs(code)),
                                                                code), ind)
+                        m = re.match(r'sv_nar\(.*\]\], (\d+), ', code)
+                        if m:
+                            # a global NET AREA RATIO layer (ACCUMULATE start / step): computed
+                            # together with the others of its stage (sv_nar_prefetch)
+                            self.emit('sv_nar_stage_layer(%s, %s)' % (rb_str(name), m.group(1)), ind)
                 except NotImplementedError as ex:
                     self.unsupported.append((name, str(ex)))
                     self.emit('%s.define(%s) { raise "SVRF unsupported: %s" }' % (sc, rb_str(name), str(ex)), ind)

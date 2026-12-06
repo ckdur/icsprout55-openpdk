@@ -31,6 +31,9 @@ class SvScope
   def defined?(n)
     @defs.has_key?(n.upcase) || (@p && @p.defined?(n))
   end
+  def deps_of(n)
+    @deps[n.upcase]
+  end
   def [](n)
     k = n.upcase
     if @defs.has_key?(k)
@@ -1408,14 +1411,25 @@ def sv_check(kind, a, b, cons, opts = {})
         # no enclosure: SAB_EX_1 / TG_EX_2 false markers, tests/micro/enc_inside.*)
         ae = a.edges
         be = b.edges
-        ain = sv_ein(ae, b) + ((ae & be) & (a & b).edges)
-        ep = sv_eout(be, a).enclosing(ain, *eargs)
-        ep = sv_enc_drop_across(ep, b, hi, opts[:metric]) unless ep.is_empty?
+        # the layer1 edge parts on the layer2 boundary only give the zero enclosure there; joined
+        # with the inside part of the same edge they were measured to other layer2 edges as one
+        # edge (M1DUM_S_9 fuzz window 4369, tests/micro/enc_coin.*)
+        bo = sv_eout(be, a)
+        ep = bo.enclosing(sv_ein(ae, b), *eargs)
+        coin = (ae & be) & (a & b).edges
+        unless coin.is_empty?
+          ez = bo.enclosing(coin, *eargs)
+          ep = ep + sv_w(ez.data.with_distance(0, 1, false)) unless ez.is_empty?
+        end
+        # a layer2 edge continuing a layer1 edge (collinear, end to end) is no enclosure of 0
+        ep = sv_drop_colli_touch(ep)
       elsif edge_mode && bpoly && conn.nil?
         # edges against polygons (NP_EN_1: X = AA NOT COIN EDGE ... ENC X SDN): as above, only
         # the edge parts inside layer2 or on its boundary; an edge outside that ends on the
         # boundary of layer2 is no enclosure (tests/micro/enc_edges.*)
         ep = b.enclosing(sv_ein(a, bpoly) + (a & b), *args)
+        # (NP_EN_2 fuzz window 416: an AA edge ending in a concave corner of SDN AND PW)
+        ep = sv_drop_colli_touch(ep)
       else
         ep = b.enclosing(a, *args)
       end
@@ -1446,7 +1460,25 @@ def sv_check(kind, a, b, cons, opts = {})
     ep = sv_w(ep.data.with_distance(1, nil, false))
   end
   if lo
+    # edges that abut at an angle in the ABUT range (they meet in a vertex, the pair has an area)
+    # are reported by Calibre also with a positive lower bound ("EXT NW DG > 0 < 0.47 ABUT>0<90":
+    # a 45 degree DG edge ending on the NW edge; DG_S_4 / DG_O_1 / DG_EX_1, tests/micro/abut_lo.*)
+    # (the ABUT range alone decides on abutting edges: with ABUT<90 coincident edges count too)
+    z = abut ? ep.data.with_distance(0, 1, false) : nil
     ep = sv_w(ep.data.with_distance(sv_dbu_i(lo), nil, false))
+    if z && !z.is_empty?
+      z = z.dup.tap { |x| x.flatten } if z.is_deep?
+      abut0 = abut.all? { |op, v| (op == "<" && v > 0) || (op == "<=" && v >= 0) || (op == ">=" && v <= 0) || (op == "==" && v == 0) }
+      keep = RBA::EdgePairs::new
+      z.each { |p| keep.insert(p) if abut0 || p.normalized.polygon(0).area > 0 }
+      ep = ep + sv_w(keep) unless keep.is_empty?
+    end
+  end
+  if kind == "ext" && abut && !ep.is_empty?
+    ep = sv_ext_singular(ep, opts[:singular])
+  end
+  if kind == "int" && opts[:singular] && b.nil? && !edge_mode
+    ep = sv_int_singular(ep, a, sv_dbu_i(hi))
   end
   if kind == "ext" && edge_mode && bpoly && !ep.is_empty?
     # EXT edges polygons: a pair measured through the interior of the polygon the first edge
@@ -1616,6 +1648,12 @@ def sv_check(kind, a, b, cons, opts = {})
   end
   if opts[:angled]
     ep = sv_angled(ep, opts[:angled])
+  end
+  if opts[:corner_to_edge] && b
+    ep = sv_corner_to_edge(ep, a, b, swap)
+  end
+  if opts[:metric].to_s == "opposite" && (kind == "ext" || kind == "int")
+    ep = sv_opp_axis(ep, sv_dbu_i(hi), [a, b].compact)
   end
   if opts[:not_projecting]
     # keep only pairs with no projection: approximation - corner pairs
@@ -1861,6 +1899,243 @@ def sv_enc_drop_across(ep, b, dist, metric)
   sv_w(inside) + sv_w(keep)
 end
 
+# zero distance pairs of two collinear edges that only touch end to end (no common part)
+def sv_drop_colli_touch(ep)
+  z = ep.data.with_distance(0, 1, false).with_internal_angle(0, false)
+  return ep if z.is_empty?
+  z = z.dup.tap { |x| x.flatten } if z.is_deep?
+  drop = {}
+  z.each do |p|
+    e1, e2 = p.first, p.second
+    d = e1.p2 - e1.p1
+    l2 = d.sq_abs.to_f
+    next if l2 == 0
+    next if d.x * (e2.p1 - e1.p1).y != d.y * (e2.p1 - e1.p1).x
+    t = [e2.p1, e2.p2].collect { |q| ((q.x - e1.p1.x) * d.x + (q.y - e1.p1.y) * d.y) / l2 }
+    drop[p.to_s] = true if [1.0, t.max].min - [0.0, t.min].max <= 0
+  end
+  return ep if drop.empty?
+  all = ep.data.is_deep? ? ep.data.dup.tap { |x| x.flatten } : ep.data
+  kept = RBA::EdgePairs::new
+  all.each { |p| kept.insert(p) unless drop[p.to_s] }
+  sv_w(kept)
+end
+
+# EXT ... ABUT: two collinear edges that touch end to end (zero distance, no common part) are
+# no result in Calibre (an edge continuing the other layer's edge: M3DUM_S_15 fuzz window 4673).
+# With SINGULAR, polygons touching in a single corner are reported as the pairs of
+# perpendicular edges meeting there (each edge with the other polygon's edge across the touch
+# point, region = their triangle); KLayout finds the two collinear pairs instead, which are
+# recombined (tests/micro/singular.*).
+def sv_ext_singular(ep, singular)
+  d = ep.data
+  z = d.with_distance(0, 1, false).with_internal_angle(0, false)
+  return ep if z.is_empty?
+  z = z.dup.tap { |x| x.flatten } if z.is_deep?
+  colli = []
+  z.each do |p|
+    e1, e2 = p.first, p.second
+    dd = e1.p2 - e1.p1
+    next if dd.x * (e2.p2 - e2.p1).y != dd.y * (e2.p2 - e2.p1).x
+    l2 = dd.sq_abs.to_f
+    next if l2 == 0
+    # on one line?
+    next if dd.x * (e2.p1 - e1.p1).y != dd.y * (e2.p1 - e1.p1).x
+    t = [e2.p1, e2.p2].collect { |q| ((q.x - e1.p1.x) * dd.x + (q.y - e1.p1.y) * dd.y) / l2 }
+    next if [1.0, t.max].min - [0.0, t.min].max > 0
+    colli << p
+  end
+  return ep if colli.empty?
+  drop = {}
+  colli.each { |p| drop[p.to_s] = true }
+  all = d.is_deep? ? d.dup.tap { |x| x.flatten } : d
+  kept = RBA::EdgePairs::new
+  all.each { |p| kept.insert(p) unless drop[p.to_s] }
+  if singular
+    # touch point -> pairs
+    byp = Hash.new { |h, k| h[k] = [] }
+    colli.each do |p|
+      pt = [p.first.p1, p.first.p2].find { |q| q == p.second.p1 || q == p.second.p2 }
+      byp[[pt.x, pt.y]] << p if pt
+    end
+    byp.each_value do |ps|
+      next unless ps.size == 2
+      a, b = ps
+      # perpendicular recombination
+      [[a.first, b.second], [b.first, a.second]].each do |e1, e2|
+        d1 = e1.p2 - e1.p1
+        d2 = e2.p2 - e2.p1
+        next unless d1.x * d2.x + d1.y * d2.y == 0
+        kept.insert(RBA::EdgePair::new(e1, e2))
+      end
+    end
+  end
+  sv_w(kept)
+end
+
+# INT a ... SINGULAR: where two polygons of a touch in a single corner, Calibre also reports
+# the two edges of each polygon that meet there (a 90 degree corner, excluded by ABUT<90
+# otherwise), each up to the distance limit; region = their triangle (SAB_W_1 fuzz window 1650,
+# tests/micro/singular.*).
+def sv_int_singular(ep, a, di)
+  r = a.data
+  r = r.dup.tap { |x| x.flatten } if r.is_deep?
+  r = r.merged(true, 0)
+  cnt = Hash.new(0)
+  r.each { |q| q.each_point_hull { |pt| cnt[[pt.x, pt.y]] += 1 } }
+  touch = cnt.select { |k, v| v > 1 }
+  return ep if touch.empty?
+  add = RBA::EdgePairs::new
+  r.each do |q|
+    pts = []
+    q.each_point_hull { |pt| pts << pt }
+    n = pts.size
+    pts.each_with_index do |pt, i|
+      next unless touch[[pt.x, pt.y]]
+      pp = pts[(i - 1) % n]
+      pn = pts[(i + 1) % n]
+      d1 = pt - pp
+      d2 = pn - pt
+      next unless d1.x * d2.x + d1.y * d2.y == 0
+      l1 = Math.sqrt(d1.sq_abs)
+      l2 = Math.sqrt(d2.sq_abs)
+      s1 = [di, l1].min / l1
+      s2 = [di, l2].min / l2
+      e1 = RBA::Edge::new(RBA::Point::new((pt.x - d1.x * s1).round, (pt.y - d1.y * s1).round), pt)
+      e2 = RBA::Edge::new(pt, RBA::Point::new((pt.x + d2.x * s2).round, (pt.y + d2.y * s2).round))
+      add.insert(RBA::EdgePair::new(e1, e2))
+    end
+  end
+  add.is_empty? ? ep : ep + sv_w(add)
+end
+
+# CORNER TO EDGE (M2_S_4 .. M5_S_4: "EXT M2 X < 0.19 REGION CORNER TO EDGE", X = the 45 degree
+# edges): Calibre keeps the pairs whose closest approach runs from a corner of layer1 (an end
+# point of the layer1 edge) to the inside of the layer2 edge; parallel pairs and corner to corner
+# approaches (the closest point of the layer2 edge is its end point) are dropped
+# (tests/micro/corner_to_edge.*; was ignored, so plain edge to edge pairs were reported).
+def sv_corner_to_edge(ep, a, b, swap)
+  d = ep.data
+  return ep if d.is_empty?
+  d = d.dup.tap { |x| x.flatten } if d.is_deep?
+  full = lambda do |l, pcs|
+    x = l.data
+    x = x.edges if x.is_a?(RBA::Region)
+    x = x.dup.tap { |y| y.flatten } if x.is_deep?
+    x = x.dup
+    x.merged_semantics = false
+    out = []
+    x.interacting(pcs).each { |e| out << e }
+    out
+  end
+  pa = RBA::Edges::new
+  pb = RBA::Edges::new
+  d.each { |p| pa.insert(swap ? p.second : p.first); pb.insert(swap ? p.first : p.second) }
+  fa = full.call(a, pa)
+  fb = full.call(b, pb)
+  owner = lambda do |list, pc|
+    list.find do |e|
+      (e.p2 - e.p1).x * (pc.p2 - pc.p1).y == (e.p2 - e.p1).y * (pc.p2 - pc.p1).x &&
+        e.contains?(pc.p1) && e.contains?(pc.p2)
+    end
+  end
+  keep = RBA::EdgePairs::new
+  d.each do |p|
+    ea = swap ? p.second : p.first
+    eb = swap ? p.first : p.second
+    da = ea.p2 - ea.p1
+    db = eb.p2 - eb.p1
+    next if da.x * db.y == da.y * db.x
+    fea = owner.call(fa, ea) || ea
+    feb = owner.call(fb, eb) || eb
+    qa, qb = sv_closest(fea, feb)
+    next unless qa == fea.p1 || qa == fea.p2
+    next if qb == feb.p1 || qb == feb.p2
+    keep.insert(p)
+  end
+  sv_w(keep)
+end
+
+# EXT / INT ... OPPOSITE between an axis parallel edge E and a non-orthogonal edge S: Calibre
+# measures along the normal of E (vertical distance to a horizontal E), so the piece of E is the
+# axis projection of the piece of S; KLayout's projection metric projects perpendicular to S and
+# moves the piece of E (a 45 degree notch 0.1 above a bar: E 31.10 .. 31.112 instead of
+# 31.00 .. 31.05; tests/micro/opp_axis.*). Such pairs get E clipped to the projection of S and S
+# to the range of E and to distances < d; pairs left without length are dropped. Pairs of two
+# non-orthogonal edges are left as they are.
+def sv_opp_axis(ep, di, srcs)
+  d = ep.data
+  np = d.with_internal_angle(0, true)
+  return ep if np.is_empty?
+  np = np.dup.tap { |x| x.flatten } if np.is_deep?
+  ax = lambda { |e| e.dx == 0 || e.dy == 0 }
+  pieces = RBA::Edges::new
+  np.each do |p|
+    next if ax.call(p.first) == ax.call(p.second)
+    pieces.insert(ax.call(p.first) ? p.first : p.second)
+  end
+  return ep if pieces.is_empty?
+  # the full source edges the axis parallel pieces lie on
+  full = []
+  srcs.each do |l|
+    x = l.data
+    x = x.edges if x.is_a?(RBA::Region)
+    x = x.dup.tap { |y| y.flatten } if x.is_deep?
+    x = x.dup
+    x.merged_semantics = false
+    x.with_angle(RBA::Edges::OrthoEdges, false).interacting(pieces).each { |e| full << e }
+  end
+  find = lambda do |pc|
+    full.find do |e|
+      e.dy == pc.dy && e.dx.abs > 0 == (pc.dx.abs > 0) && (e.dy == 0 ? e.y1 == pc.y1 : e.x1 == pc.x1) &&
+        e.contains?(pc.p1) && e.contains?(pc.p2) && (e.dx <=> 0) == (pc.dx <=> 0) && (e.dy <=> 0) == (pc.dy <=> 0)
+    end
+  end
+  keep = RBA::EdgePairs::new
+  np.each do |p|
+    f, sc = p.first, p.second
+    if ax.call(f) == ax.call(sc)
+      keep.insert(p)
+      next
+    end
+    e, sl = ax.call(f) ? [f, sc] : [sc, f]
+    e = find.call(e) || e
+    hor = e.dy == 0
+    # u: coordinate along E, v: across
+    u = lambda { |pt| hor ? pt.x : pt.y }
+    v = lambda { |pt| hor ? pt.y : pt.x }
+    v0 = hor ? e.y1 : e.x1
+    elo, ehi = [u.call(e.p1), u.call(e.p2)].minmax
+    # S as u -> v (S is not parallel to the v axis: it is not orthogonal)
+    su1, su2 = u.call(sl.p1).to_f, u.call(sl.p2).to_f
+    sv1, sv2 = v.call(sl.p1).to_f, v.call(sl.p2).to_f
+    next if su1 == su2
+    lo, hi2 = [su1, su2].minmax
+    lo = [lo, elo].max
+    hi2 = [hi2, ehi].min
+    # |v(u) - v0| <= di
+    k = (sv2 - sv1) / (su2 - su1)
+    if k != 0
+      ua = su1 + (v0 + di - sv1) / k
+      ub = su1 + (v0 - di - sv1) / k
+      a1, b1 = [ua, ub].minmax
+      lo = [lo, a1].max
+      hi2 = [hi2, b1].min
+    end
+    next if hi2 - lo < 0.5
+    l, h = lo.round, hi2.round
+    next if h <= l
+    # pieces with the orientation of the original edges
+    pt = lambda { |uu, vv| hor ? RBA::Point::new(uu, vv) : RBA::Point::new(vv, uu) }
+    en = (u.call(e.p1) <= u.call(e.p2)) ? RBA::Edge::new(pt.call(l, v0), pt.call(h, v0)) : RBA::Edge::new(pt.call(h, v0), pt.call(l, v0))
+    vl = (sv1 + k * (l - su1)).round
+    vh = (sv1 + k * (h - su1)).round
+    sn = (su1 <= su2) ? RBA::Edge::new(pt.call(l, vl), pt.call(h, vh)) : RBA::Edge::new(pt.call(h, vh), pt.call(l, vl))
+    keep.insert(ax.call(f) ? RBA::EdgePair::new(en, sn) : RBA::EdgePair::new(sn, en))
+  end
+  sv_w(d.with_internal_angle(0, false)) + sv_w(keep)
+end
+
 # ENC ... OPPOSITE against a non-orthogonal layer2 edge: Calibre measures the enclosure of each
 # point of the layer1 edge along its normal (a 45 degree M1 edge 0.025 from the corner of a contact
 # fails "ENC [CT] M1 < 0.04 OPPOSITE" over the first 0.015 of the contact edge: disc/ct4m), the
@@ -1873,16 +2148,60 @@ def sv_enc_ray(ep, a, b, d)
   # "< d": the exterior has to start before d; at exactly d the piece in the box has no area
   di = sv_dbu_i(d)
   return [ep, nil] if di <= 0
-  e = sv_ein(a.edges, b).data
-  e = e.dup.tap { |x| x.flatten } if e.is_deep?
-  e = e.with_angle(0, false) + e.with_angle(90, false)
-  return [ep, nil] if e.is_empty?
+  # Memory (small demo_chip, CT_EN_4a_4b_4c "Y = ENC CT M1 < 0.04 OPPOSITE", ~1 M pad contacts):
+  # the boxes of all layer1 edges and layer2 were built flat (0.5 -> 5.5 GB); deep they took
+  # 3.5 min. Same result, computed locally now:
+  # - the boxes are rectilinear, so a non-rectilinear part of (boxes - layer2) (a component of
+  #   the merged box parts outside layer2) contains a non-orthogonal layer2 edge N: none, nothing;
+  # - the parts of a component of the whole layer are found by growing a set S of merged layer1
+  #   polygons: first those within d of N, then those within d of the non-rectilinear components
+  #   of the parts of S, until S stays the same. A part touching a component comes from an edge
+  #   within d of it, so every part chained to N is reached (and parts of S only make components
+  #   that the whole layer has as well);
+  # - the edges of other merged layer1 polygons are not changed by leaving them out, and a box
+  #   only sees layer2 inside the bounding box of its polygon + d (layer2 is clipped to that).
   bd = b.data
-  bd = bd.dup.tap { |x| x.flatten } if bd.is_deep?
-  ex = (e.extended_out(di) - bd).non_rectilinear
+  nr = bd.non_rectilinear
+  nr = nr.dup.tap { |x| x.flatten } if nr.is_deep?
+  return [ep, nil] if nr.is_empty?
+  g = di + 4
+  nedges = nr.edges.with_angle(RBA::Edges::OrthoEdges, true)
+  return [ep, nil] if nedges.is_empty?
+  win0 = nedges.extended(g, g, g, g, false)
+  flat = lambda { |x| x.is_deep? ? x.dup.tap { |y| y.flatten } : x }
+  local = lambda do |win|
+    sel = flat.call(a.data.interacting(win))
+    bsel = flat.call(bd & sel.extents(g))
+    bsel.min_coherence = bd.min_coherence?
+    el = sv_ein(sv_w(sel).edges, sv_w(bsel)).data
+    el = el.with_angle(0, false) + el.with_angle(90, false)
+    [sel, bsel, el, (el.extended_out(di) - bsel).non_rectilinear]
+  end
+  sel, bsel, e, ex = local.call(win0)
+  done = ex.is_empty?
+  rounds = 1
+  50.times do
+    break if done
+    rounds += 1
+    sel2, bsel2, e2, ex2 = local.call(win0 + ex.sized(g))
+    done = sel2.count == sel.count && (sel2 ^ sel).is_empty?
+    sel, bsel, e, ex = sel2, bsel2, e2, ex2
+  end
+  unless done
+    # (not seen) the whole layer, flat as before
+    log("SVRF: sv_enc_ray: no fixpoint after 50 rounds, whole layer flat")
+    bsel = flat.call(bd)
+    e = flat.call(sv_ein(a.edges, b).data)
+    e = e.with_angle(0, false) + e.with_angle(90, false)
+    ex = (e.extended_out(di) - bsel).non_rectilinear
+  end
   return [ep, nil] if ex.is_empty?
-  cand = e.interacting(ex.sized(di))
+  exs = ex.sized(di)
+  # the candidates: edges within d of the parts (their polygons are in S)
+  cand = e.interacting(exs)
+  log("SVRF: sv_enc_ray: #{sel.count} layer1 polygons, #{rounds} rounds, #{cand.count} edges") if $sv_verbose
   return [ep, nil] if cand.is_empty?
+  bd = bsel
   idx = sv_area_index(bd)
   oe = RBA::Edges::new
   orr = RBA::Region::new
@@ -1950,11 +2269,45 @@ def sv_ep_region(ep, inner_second = false)
   nz = sv_w(ep.data.with_distance(1, nil, false))
   r = nz.polygons
   unless z.is_empty?
-    if inner_second
-      # ENC: strip on the inside of the enclosed edge
-      r = r | z.second_edges.extended_in(4.dbu)
-    else
-      r = r | z.polygons(2.dbu)
+    # zero distance pairs with an area (two edges meeting at a vertex at an angle < 90, ABUT<90)
+    # are their triangle, as in Calibre; only the degenerate ones (coincident edges) get the
+    # 4 dbu strip (enlarged, two adjacent triangles were joined: ACT_S_1 fuzz window 1446)
+    zf = z.data.is_deep? ? z.data.dup.tap { |x| x.flatten } : z.data
+    za = RBA::Region::new
+    zd = RBA::EdgePairs::new
+    zf.each do |p|
+      q = p.normalized.polygon(0)
+      q.area > 0 ? za.insert(q) : zd.insert(p)
+    end
+    r = r | sv_w(za) unless za.is_empty?
+    unless zd.is_empty?
+      # strips only on the common part of the two coincident edges (E3 of tests/micro/abut_lo.*;
+      # M1DUM_S_9 fuzz window 4369: an ENC strip along the whole enclosed edge)
+      fe = RBA::Edges::new
+      zd.each do |p|
+        base = inner_second ? p.second : p.first
+        oth = inner_second ? p.first : p.second
+        a1, a2 = base.p1, base.p2
+        d = a2 - a1
+        len2 = d.sq_abs
+        t0, t1 = 0.0, 1.0
+        if len2 > 0
+          tb = [oth.p1, oth.p2].collect { |q| ((q.x - a1.x) * d.x + (q.y - a1.y) * d.y) / len2.to_f }
+          t0 = [0.0, tb.min].max
+          t1 = [1.0, tb.max].min
+          t0, t1 = 0.0, 1.0 if t1 <= t0
+        end
+        fe.insert(RBA::Edge::new(RBA::Point::new((a1.x + d.x * t0).round, (a1.y + d.y * t0).round),
+                                 RBA::Point::new((a1.x + d.x * t1).round, (a1.y + d.y * t1).round)))
+      end
+      if inner_second
+        # ENC: strip on the inside of the enclosed edge
+        r = r | sv_w(fe.extended_in(4))
+      else
+        # 2 dbu on either side of the edge, not longer than it (AADUM_S_10 fuzz window 4149:
+        # the extended strip joined the triangles on both sides of it)
+        r = r | sv_w(fe.extended(0, 0, 2, 2, false))
+      end
     end
   end
   r
@@ -2613,7 +2966,45 @@ def sv_nar_compare(got, ref, names, fn)
   $sv_nar_bad = ($sv_nar_bad || 0) + bad.size
 end
 
+# Global NET AREA RATIO layers per stage (the ACCUMULATE layers AC1, AC1_18, AC1_V, ... of the
+# antenna deck; generator). They were computed on first use, by rules of later stages, so the
+# connectivity went back and forth (7 -> 9 -> 7 -> 9 -> 10 -> 7 ...), and every switch extracted
+# the nets of the whole chip again (2 - 3 min each on the small demo_chip). Now, when a stage
+# is extracted, the other layers of that stage which a rule left to run needs (release
+# bookkeeping, $sv_need) are computed with it. Same values: a layer only depends on its stage.
+$sv_nar_stage_layers = Hash.new { |h, k| h[k] = [] }
+$sv_need = nil
+$sv_nar_prefetching = false
+def sv_nar_stage_layer(name, stage)
+  $sv_nar_stage_layers[stage] << name.upcase
+end
+
+def sv_nar_prefetch(stage)
+  return if $sv_nar_prefetching || $sv_need.nil? || $prefetch.to_s == "0"
+  todo = $sv_nar_stage_layers[stage].select { |n| $sv_need[n] && !$sv_G.cached?(n) }
+  return if todo.empty?
+  $sv_nar_prefetching = true
+  $sv_ctx << nil if $sv_release_check   # not a lookup of the current rule
+  begin
+    todo.each do |n|
+      # only when its ACCUMULATE input (a lower stage) is there already: no stage switch
+      next unless $sv_G.deps_of(n).to_a.all? { |d| !$sv_nar_stage_layers.values.flatten.include?(d) || $sv_G.cached?(d) }
+      log("SVRF: #{n} computed with stage #{stage}") if $sv_verbose
+      $sv_G[n]
+    end
+  ensure
+    $sv_ctx.pop if $sv_release_check
+    $sv_nar_prefetching = false
+  end
+end
+
 def sv_nar(layers, names, fn, cons, stage, acc = nil, bases = [])
+  r = sv_nar0(layers, names, fn, cons, stage, acc, bases)
+  sv_nar_prefetch(stage)
+  r
+end
+
+def sv_nar0(layers, names, fn, cons, stage, acc = nil, bases = [])
   ls = layers.collect { |l| sv_p(l) }
   bs = bases.collect { |b| b ? sv_p(b) : nil }
   prev = nil
@@ -2666,14 +3057,21 @@ def sv_stamp(a, b, base = nil)
   sv_w(bn.data.and(sv_p(a).data, RBA::Region::NoPropertyConstraint))
 end
 
-# DRAWN SKEW / ANGLED: non-orthogonal edges of all drawn layers
+# DRAWN SKEW: edges of the drawn shapes as they are (not merged: two overlapping 45 degree
+# shapes meet at an off-grid point that merging snaps to a skew edge) that are neither
+# orthogonal nor exactly 45 degree (Calibre: an edge of 45.1 degree is SKEW, a 45 degree edge
+# is not; tests/micro/drawn_skew.*). ANGLED: the non-orthogonal edges.
 def sv_drawn(kind, layers)
   e = nil
   layers.each do |l|
-    x = l.edges.without_angle(0).without_angle(90)
+    r = l.data.dup
+    r.merged_semantics = false
+    x = r.edges
+    x.merged_semantics = false
+    x = kind == "skew" ? x.with_angle(RBA::Edges::OrthoDiagonalEdges, true) : x.with_angle(RBA::Edges::OrthoEdges, true)
     e = e ? e + x : x
   end
-  e ||= polygons.edges
+  e = e ? sv_w(e) : polygons.edges
   if kind == "acute" || kind == "offgrid"
     raise "SVRF: DRAWN #{kind} not supported"
   end
@@ -2852,6 +3250,9 @@ def sv_run_rules
         if $sv_flat
           d = o.data.dup
           d.flatten
+          # collinear touching pieces of one edge are one Calibre marker (EXT [a] OPPOSITE
+          # against a 45 degree edge: tests/micro/opp_axis.*)
+          d = d.merged if $sv_deep_edge_merge && d.is_a?(RBA::Edges)
           o = sv_w(d)
         elsif $sv_deep_edge_merge && o.data.is_a?(RBA::Edges)
           # deep mode: an edge output is split where it crosses a cell boundary (each piece
@@ -2916,6 +3317,7 @@ end
 
 def sv_release_after(roots)
   rel, need = $sv_G.release_unneeded(roots, sv_conn_names)
+  $sv_need = need
   return if need.nil?
   live = {}
   $sv_G.cached_values.each { |v| live[v.data.object_id] = true if v.respond_to?(:data) }

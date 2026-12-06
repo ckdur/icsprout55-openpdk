@@ -1,0 +1,36 @@
+// EXT / INT ... OPPOSITE between an axis parallel and a 45 degree edge: Calibre measures along
+// the normal of the axis parallel edge (MET1_S_2 fuzz window 4309)
+LAYER L1 1
+LAYER L2 2
+LAYER MAP 1 DATATYPE 0 1
+LAYER MAP 2 DATATYPE 0 2
+X1 {
+  EXT L1 < 0.15 ABUT<90 OPPOSITE
+}
+X2 {
+  EXT [L1] < 0.15 ABUT<90 OPPOSITE
+}
+X3 {
+  EXT L1 < 0.15 ABUT<90 OPPOSITE REGION
+}
+X4 {
+  EXT L1 L2 < 0.15 ABUT<90 OPPOSITE
+}
+X5 {
+  EXT [L1] L2 < 0.15 ABUT<90 OPPOSITE
+}
+X6 {
+  EXT [L2] L1 < 0.15 ABUT<90 OPPOSITE
+}
+X7 {
+  EXT L2 L1 < 0.15 ABUT<90 OPPOSITE REGION
+}
+I1 {
+  INT L1 < 0.15 ABUT<90 OPPOSITE
+}
+I2 {
+  INT [L1] < 0.15 ABUT<90 OPPOSITE
+}
+I3 {
+  INT L1 < 0.15 ABUT<90 OPPOSITE REGION
+}

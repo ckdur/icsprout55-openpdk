@@ -1,0 +1,23 @@
+LAYER L1 1
+LAYER L2 2
+LAYER MAP 1 DATATYPE 0 1
+LAYER MAP 2 DATATYPE 0 2
+LAYER A 3
+LAYER PS 4
+LAYER MAP 3 DATATYPE 0 3
+LAYER MAP 4 DATATYPE 0 4
+LAYER PWL 5
+LAYER MAP 5 DATATYPE 0 5
+// a layer1 edge partly on the layer2 boundary, partly inside (M1DUM_S_9 fuzz window 4369)
+N1 {
+  ENC L1 L2 < 3 ABUT < 90 SINGULAR REGION
+}
+N2 {
+  ENC L1 L2 < 3 ABUT < 90 SINGULAR
+}
+// an edge layer ending in a concave corner of the enclosing layer (NP_EN_2 fuzz window 416)
+N3 {
+  PW = PWL NOT PS
+  X = A INSIDE EDGE PW
+  ENC X PW < 0.12 ABUT<90 REGION
+}

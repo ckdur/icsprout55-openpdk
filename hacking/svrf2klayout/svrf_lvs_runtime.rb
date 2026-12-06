@@ -131,14 +131,270 @@ end
 class SvPropNA < StandardError
 end
 
+# ---------------------------------------------------------------------------
+# WPE / LOD: the runset's TVF `device::enclosure_measurements -base B -measurement M
+# -orient SD -max_par a -max_per b` (expanded into COINCIDENT EDGE / DFM SPACE ... BY ENC /
+# DFM PROPERTY ... RANGE_XXY / VPROPERTY statements) is replaced by sv_enc_meas: for every
+# gate polygon of B the vectors PER_1 / PER_2 (the two gate edges on SD, the S/D sides) and
+# PAR_1 / PAR_2 (the other edges, the gate ends): piecewise along the edge, the distance from
+# the gate edge to the enclosing M edge (projection metric, nearest), the maximum where M is
+# farther. Format of a vector: [[pos, value], ..., [end, 0]] in um, positions along the edge
+# axis (Calibre DFM RDB: `PER_1 <0 0.175> <1 0>`). Order: edges sorted by lower-left point
+# (vertical gate: PER_1 = left side, PAR_1 = bottom end), as Calibre's RDB shows.
+# The property programs read them with DFM_VEC_VAL and TVF_NUM_FUN (calc_lod_sasb,
+# calc_sca/scb/scc_dfm: Ruby ports of the runset's plain text TVF device_function).
+# The values are annotated (SA, SB, SCA, SCB, SCC device parameters), never compared.
+# Only in the flat run mode (default with RC_EXTRACT=TRUE) and the flat compare: the vectors
+# are keyed by the gate polygon in top cell coordinates, which the device extractor only sees
+# there (deep mode extracts in cell coordinates); otherwise the properties stay undefined.
+# Limits: axis-parallel gate edges only (others: no vector, properties undefined); a gate
+# edge that coincides with an M edge (enclosure 0) gets the maximum, not 0.
+# ---------------------------------------------------------------------------
+$sv_enc_meas = {}
+
+def sv_enc_meas(name, base, meas, sd, max_per, max_par)
+  b = sv_p(base)
+  hier = ($hier.to_s == "1") || sv_bool_opt($tapless)
+  unless $sv_flat && !hier
+    log("SVRF LVS: WPE/LOD properties need run_mode=flat and the flat compare, #{name} not computed")
+    return b
+  end
+  t0 = Time.now
+  g = sv_plain(b.data).merged
+  m = sv_plain(sv_p(meas).data).merged
+  sde = sv_plain(sv_p(sd).data).edges
+  d = 1.dbu
+  $sv_enc_meas[name.upcase] = sv_enc_meas_compute(g, m, sde, max_per / d, max_par / d, d)
+  log("SVRF LVS: WPE/LOD vectors #{name}: #{$sv_enc_meas[name.upcase].size} gates, %.1f s" % (Time.now - t0))
+  b
+end
+
+def sv_enc_meas_compute(g, m, sde, max_per, max_par, dbu)
+  ge = g.edges
+  sides = ge & sde
+  ends = ge - sde
+  key = lambda do |e|
+    if e.dx == 0 && e.dy != 0
+      [:v, e.x1, e.dy <=> 0]
+    elsif e.dy == 0 && e.dx != 0
+      [:h, e.y1, e.dx <=> 0]
+    end
+  end
+  rng = lambda { |e| e.dx == 0 ? [[e.y1, e.y2].min, [e.y1, e.y2].max] : [[e.x1, e.x2].min, [e.x1, e.x2].max] }
+  gpolys = []
+  gidx = {}
+  bad = {}
+  g.each do |p|
+    i = gpolys.size
+    gpolys << p
+    p.each_edge do |e|
+      k = key.call(e)
+      if k.nil?
+        bad[i] = true
+        next
+      end
+      (gidx[k] ||= []) << (rng.call(e) + [i])
+    end
+  end
+  find = lambda do |tab, e|
+    k = key.call(e)
+    return nil unless k && tab[k]
+    lo, hi = rng.call(e)
+    tab[k].find { |a, b, *x| a <= lo && hi <= b }
+  end
+  # gate edge pieces on SD (sides) and not on SD (ends), per gate
+  pieces = Hash.new { |h, i| h[i] = { :side => [], :end => [] } }
+  ptab = {}
+  [[sides, :side, max_per], [ends, :end, max_par]].each do |edges, kind, mx|
+    edges.each do |e|
+      gi = find.call(gidx, e)
+      next unless gi
+      lo, hi = rng.call(e)
+      pc = { :lo => lo, :hi => hi, :e => e, :max => mx, :hits => [] }
+      pieces[gi[2]][kind] << pc
+      (ptab[key.call(e)] ||= []) << [lo, hi, pc]
+    end
+  end
+  # enclosure of the gate edges by M within the larger maximum (projection metric)
+  dmax = [max_per, max_par].max.round
+  if dmax > 0
+    eps = g.enclosed_check(m, dmax + 1, false, RBA::Region::Projection, nil, nil, nil, false)
+    eps.each do |ep|
+      e = ep.first
+      pc = find.call(ptab, e)
+      next unless pc
+      pc = pc[2]
+      dist = ep.distance
+      next if dist > pc[:max]
+      lo, hi = rng.call(e)
+      pc[:hits] << [lo, hi, dist]
+    end
+  end
+  vec = lambda do |pc|
+    xs = ([pc[:lo], pc[:hi]] + pc[:hits].collect { |a, b, dd| [a, b] }.flatten).select { |x| x >= pc[:lo] && x <= pc[:hi] }.uniq.sort
+    out = []
+    xs.each_cons(2) do |a, b|
+      v = pc[:max].to_f
+      pc[:hits].each { |lo, hi, dd| v = [v, dd.to_f].min if lo <= a && b <= hi }
+      out << [a * dbu, v * dbu] unless out[-1] && (out[-1][1] - v * dbu).abs < 1e-12
+    end
+    out << [pc[:hi] * dbu, 0.0]
+    out
+  end
+  res = {}
+  gpolys.each_with_index do |p, i|
+    next if bad[i]
+    ent = {}
+    { :side => "PER", :end => "PAR" }.each do |kind, nm|
+      ps = pieces[i][kind].sort_by { |pc| e = pc[:e]; [[e.x1, e.x2].min, [e.y1, e.y2].min] }
+      ps[0, 2].each_with_index { |pc, j| ent["#{nm}_#{j + 1}"] = vec.call(pc) }
+    end
+    res[SvWpe.gate_key(p)] = ent
+  end
+  res
+end
+
+# The WPE / LOD properties of every placed MOS device (flat netlist, before the device
+# combination): its gate (shapes_of_terminal, top cell coordinates) selects the DEVICE
+# statement (seed layer) and the vectors; the property program runs again with the device's
+# W / L standing in for what it cannot measure there. Only SA SB SCA SCB SCC are taken.
+def sv_wpe_annotate(nl)
+  t0 = Time.now
+  byname = {}
+  $sv_devices.each_value do |s|
+    next unless s[:kind] == :mos && s[:seed_data] && $sv_prop_macros[s[:macro].to_s.upcase]
+    (byname[s[:name].upcase] ||= []) << s
+  end
+  return if byname.empty? || $sv_enc_meas.empty?
+  byname.each_value do |l|
+    l.each do |s|
+      next if s[:seed_keys]
+      s[:seed_keys] = {}
+      s[:seed_data].merged.each { |p| s[:seed_keys][SvWpe.gate_key(p)] = true }
+    end
+  end
+  d1 = 1.dbu
+  n = 0
+  nall = 0
+  nl.each_circuit do |c|
+    c.each_device do |d|
+      cls = d.device_class
+      next unless cls.is_a?(RBA::DeviceClassMOS4Transistor) && cls.has_parameter?("SA")
+      cand = byname[cls.name.upcase]
+      next unless cand
+      nall += 1
+      gt = cls.terminal_id("G")
+      net = d.net_for_terminal(gt)
+      next unless net
+      ref = nil
+      net.each_terminal { |t| ref = t if t.device.id == d.id && t.terminal_id == gt }
+      next unless ref
+      gr = RBA::Region::new
+      l2n_data.shapes_of_terminal(ref).each { |li, r| gr += r }
+      gr.merge
+      next unless gr.count == 1
+      gp = gr.each.first
+      k = SvWpe.gate_key(gp)
+      s = cand.find { |x| x[:seed_keys][k] }
+      next unless s
+      args, lays, plist, blk = $sv_prop_macros[s[:macro].to_s.upcase]
+      fixed = {}
+      %w(W L).each { |p| fixed[p] = d.parameter(p) * cls.parameter_definition(cls.parameter_id(p)).si_scaling }
+      geo = SvDevGeo::new(d1, gp, s[:seeds].collect { |x| x.upcase }, {}, {}, true)
+      m = SvPropCtx::new(args, s[:margs], geo, fixed)
+      blk.call(m)
+      got = false
+      %w(SA SB SCA SCB SCC).each do |p|
+        v = m.vals[p]
+        next unless v.is_a?(Numeric)
+        d.set_parameter(p, v)
+        got = true
+      end
+      n += 1 if got
+    end
+  end
+  log("SVRF LVS: WPE/LOD properties on #{n} of #{nall} MOS devices, %.1f s" % (Time.now - t0))
+end
+
+module SvWpe
+  def self.gate_key(p)
+    "#{p.bbox.to_s}/#{p.area}"
+  end
+
+# Calibre DFM vector -> device::dfm_vec_measurements segments [[width, value], ...]
+  def self.dfm_segs(vec)
+  raise SvPropNA unless vec.is_a?(Array) && vec.size >= 2
+  (0...vec.size - 1).collect { |i| [vec[i + 1][0] - vec[i][0], vec[i][1]] }
+end
+
+# Ruby ports of the runset's TVF FUNCTION device_function (plain text in the LVS runset)
+  def self.tvf_lod_sasb(vec, w, l, units, scale)
+  acc = 0.0
+  wsi = w * scale
+  lsi = l * scale
+  SvWpe.dfm_segs(vec).each do |pw, sa|
+    pw = pw * units * scale
+    sa = sa * units * scale
+    acc += (pw / wsi) * 1.0 / (sa + 0.5 * lsi)
+  end
+  ((1.0 / acc) - 0.5 * lsi) / scale
+end
+
+  def self.tvf_sca_sum(segs, sgw, units, scale)
+  segs.inject(0.0) do |s, (w, e)|
+    w = w * units * scale
+    e = e * units * scale
+    raise SvPropNA if e == 0.0   # Tcl: divide by zero
+    s + w * (1.0 / e - 1.0 / (e + sgw * scale))
+  end
+end
+
+  def self.tvf_scbscc_sum(segs, sgw, units, em, d1, d2, scale)
+  c = 1e6
+  segs.inject(0.0) do |s, (w, e)|
+    w = w * units * scale
+    e = e * units * scale
+    e1 = e
+    e2 = e + sgw * scale
+    x1 = Math.exp(em * e1 * c)
+    x2 = Math.exp(em * e2 * c)
+    s + w * c * (e1 * c * (x1 / d1) + (x1 / d2) - e2 * c * (x2 / d1) - (x2 / d2))
+  end
+end
+
+  def self.tvf_num_fun(fname, args)
+  case fname.to_s
+  when "calc_lod_sasb"
+    vec, w, l, u, sc = args
+    SvWpe.tvf_lod_sasb(vec, w, l, u, sc)
+  when "calc_sca_dfm", "calc_scb_dfm", "calc_scc_dfm"
+    p1, p2, q1, q2, w, l, u, sc = args
+    sides = SvWpe.dfm_segs(p1) + SvWpe.dfm_segs(p2)
+    e1 = SvWpe.dfm_segs(q1)
+    e2 = SvWpe.dfm_segs(q2)
+    sum = if fname == "calc_sca_dfm"
+            SvWpe.tvf_sca_sum(sides, l, u, sc) + SvWpe.tvf_sca_sum(e1, w, u, sc) + SvWpe.tvf_sca_sum(e2, w, u, sc)
+          else
+            em, d1, d2 = (fname == "calc_scb_dfm") ? [-10.0, 10.0, 100.0] : [-20.0, 20.0, 400.0]
+            SvWpe.tvf_scbscc_sum(sides, l, u, em, d1, d2, sc) + SvWpe.tvf_scbscc_sum(e1, w, u, em, d1, d2, sc) +
+              SvWpe.tvf_scbscc_sum(e2, w, u, em, d1, d2, sc)
+          end
+    sum / (w * sc * l * sc * 1e12)
+  else
+    raise SvPropNA, fname
+  end
+end
+end
+
 # Run time of one property program on one device (Calibre property semantics: lengths in
 # meters, areas in square meters; identifiers: local value, macro argument, deck VARIABLE)
 class SvPropCtx
   attr_reader :vals, :plist
 
-  def initialize(args, argv, geo)
+  def initialize(args, argv, geo, fixed = {})
     @args = {}
     args.each_with_index { |a, i| @args[a.upcase] = argv[i] }
+    @fixed = fixed     # values that stand in when the program cannot compute them (sv_wpe_annotate)
     @vals = {}
     @plist = nil
     @geo = geo
@@ -150,10 +406,15 @@ class SvPropCtx
 
   def let(name)
     v = yield
+    if v.is_a?(Array)   # DFM vector (DFM_VEC_VAL)
+      @vals[name.upcase] = v
+      return
+    end
     raise SvPropNA unless v.is_a?(Numeric) && v.to_f.finite?
     @vals[name.upcase] = v.to_f
   rescue SvPropNA, ZeroDivisionError, TypeError, NoMethodError, FloatDomainError, Math::DomainError
     @vals.delete(name.upcase)
+    @vals[name.upcase] = @fixed[name.upcase] if @fixed.has_key?(name.upcase)
   end
 
   def cond
@@ -219,6 +480,18 @@ class SvPropCtx
     when "ABS" then args[0].abs
     when "MIN" then args.min
     when "MAX" then args.max
+    when "UNIT_LENGTH" then 1e-6   # UNIT LENGTH U
+    when "DFM_VEC_VAL"
+      # only for a placed device (sv_wpe_annotate): the extractor sees normalized geometry
+      raise SvPropNA, name unless @geo.absolute
+      tab = $sv_enc_meas[lname(args[0]).upcase]
+      raise SvPropNA, name unless tab
+      ent = tab[@geo.seed_key]
+      raise SvPropNA, name unless ent && ent[args[1].to_s.upcase]
+      ent[args[1].to_s.upcase]
+    when "TVF_NUM_FUN"
+      raise SvPropNA unless args[2..-1].all? { |a| a.is_a?(Numeric) || a.is_a?(Array) }
+      SvWpe.tvf_num_fun(args[0], args[2..-1].collect { |a| a.is_a?(Array) ? a : a.to_f })
     else
       # ENCLOSURE_VECTOR, DFM_VEC_VAL, TVF_NUM_FUN, perimeter_inside ...: not implemented
       raise SvPropNA, name
@@ -228,13 +501,20 @@ end
 
 # Polygons of one device for the measurement functions (dbu integers in, SI units out)
 class SvDevGeo
-  def initialize(dbu, seed, seed_names, pins, layers)
+  attr_reader :absolute
+
+  def initialize(dbu, seed, seed_names, pins, layers, absolute = false)
+    @absolute = absolute   # seed in top cell coordinates (sv_wpe_annotate)
     @dbu = dbu
     @seed = seed
     @seed_names = seed_names
     @pins = pins       # pin name (upcase) -> [polygons]
     @layers = layers   # layer name (upcase) -> [polygons] (pin and auxiliary layers)
     @cache = {}
+  end
+
+  def seed_key
+    SvWpe.gate_key(@seed)
   end
 
   def polys(name)
@@ -440,7 +720,7 @@ class SvDeviceExtractor < RBA::GenericDeviceExtractor
     m = SvPropCtx::new(args, @spec[:margs], geo)
     blk.call(m)
     names = (m.plist || m.vals.keys).collect { |x| x.upcase }
-    m.vals.select { |k, v| names.include?(k) }
+    m.vals.select { |k, v| names.include?(k) && v.is_a?(Numeric) }
   end
 
   def sv_term_name_local(pin, index)
@@ -573,6 +853,14 @@ def sv_resolve_classes
     spec[:kind] = kind
     u = spec[:name].upcase
     info = ($sv_class_info[u] ||= [kind, [], [], []])
+    if kind == :mos
+      # WPE / LOD annotation parameters (not compared: no TRACE PROPERTY)
+      prog = $sv_prop_macros[spec[:macro].to_s.upcase]
+      (prog ? prog[2] : []).each do |p|
+        pu = p.upcase
+        info[2] << pu if %w(SA SB SCA SCB SCC).include?(pu) && !info[2].include?(pu)
+      end
+    end
     if kind == :generic
       sv_generic_terminals(spec[:pins]).each { |t| info[1] << t unless info[1].include?(t) }
       bylayer = {}
@@ -691,6 +979,7 @@ def sv_lvs_extract
         seeds.each { |s| connect(seed, s) }
       end
       next if seed.is_empty?
+      spec[:seed_data] = seed.data if $sv_flat && spec[:macro]   # sv_wpe_annotate
       counts = Hash.new(0)
       spec[:pins].each { |l, p| counts[l.upcase] += 1 }
       pins = []

@@ -1,0 +1,21 @@
+LAYER L1 1
+LAYER L2 2
+LAYER MAP 1 DATATYPE 0 1
+LAYER MAP 2 DATATYPE 0 2
+// a positive lower bound with an ABUT range: edges abutting at an angle in the range are
+// reported (DG_S_4 / DG_O_1 / DG_EX_1 fuzz windows 325 / 963)
+E1 {
+  EXT L1 L2 > 0 < 0.47 ABUT>0<90 SINGULAR REGION
+}
+I1 {
+  INT L2 L1 > 0 < 0.47 ABUT>0<90 SINGULAR REGION
+}
+N1 {
+  ENC L2 L1 > 0 < 0.47 ABUT>0<90 SINGULAR REGION
+}
+E2 {
+  EXT L1 L2 > 0 < 0.47 REGION
+}
+E3 {
+  EXT L1 L2 > 0 < 0.47 ABUT<90 REGION
+}

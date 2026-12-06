@@ -140,6 +140,26 @@ CONNECTED REGION merge, PO_S_14) and `sv_enc_ray` collected their result with `r
 copies the whole region per piece, and the copies stayed until a GC (PO_S_14 on a 5000 cell
 block: 2.2 GB peak, 0.6 GB in place). With `mem_log=1` such a rule shows as a jump of `peak`.
 
+`sv_enc_ray` (ENC ... OPPOSITE against non-orthogonal layer2 edges) built the boxes of all layer1
+edges and layer2 flat; on the small `demo_chip` (~1 M pad contacts) `CT_EN_4a_4b_4c` layer `Y`
+(`ENC CT M1 < 0.04 OPPOSITE`) took the deep run from 2.6 to 7.3 GB (rule alone: 0.5 -> 5.5 GB,
+268 s; OOM in an 8 GB LibreLane container). Since 2026-12-06 it works locally: nothing when layer2
+has no non-orthogonal edge; else a set of merged layer1 polygons is grown from the ones within d of
+those edges until the non-rectilinear box parts stop changing (a box part chained to such an edge
+is always reached), layer2 clipped to their neighbourhood (`-rd sv_verbose_flag=1` logs polygons /
+rounds / edges; after 50 rounds it falls back to the whole layer). Rule alone 89 s / 1.06 GB peak;
+whole deck deep, `threads=4`: peak 7329 -> 3683 MB, 2357 -> 2151 s, report identical. Checked
+identical to the former deck, deep and flat, on two random layouts of 45 degree / skewed M1 with
+contacts, bars and contact chains in several cell orientations (`/opt/ext/claude-scratch/memfix/
+encray/gen.py`, 3 growth rounds each), the micro tests, the regression. Deep reports can only be
+compared after expanding every marker to its placements (`lyrdb_diff.py` compares per cell, and
+the cell variants in a report depend on what earlier rules did).
+
+Memory left on that chip (deep): the floor after `PO_S_14` is ~2.7 GB (its CONNECTED check builds
+the connectivity of the whole chip, 470 s, kept to the last `@CONN` rule, plus ~200 cached global
+layers, CT / CT_1 / CTI ~1 M shapes each); the largest transients on top are `CT_S_2` (+0.95 GB,
+NOT CONNECTED space of CT) and `SAB_S_6` (+0.7 GB).
+
 A use after release (a missing dependency) computes the layer again and logs a warning;
 `release_check=1` stops instead, and checks every global lookup against the dependencies of the
 rule / layer making it.
@@ -204,6 +224,20 @@ running both tools on the test vehicle `tests/antenna/` (`mk_antenna_test.py` bu
   contacts did not finish in hours (5 s broken). Per-net areas do not change; perimeters
   (only PO and RDL are used) would, but those polygons stay far below the limit. The notched
   test vehicle gives identical markers with `break_points=32` and without breaking.
+
+* the global `ACCUMULATE` layers (`AC1`, `AC1_18`, `AC1_V`, ... `AC5_18`) are computed together
+  with the other ones of their stage (`sv_nar_stage_layer` written by the generator,
+  `sv_nar_prefetch`; `-rd prefetch=0` switches it off): computed on first use, by rules of later
+  stages, they sent the connectivity back (stage 9 -> 7 -> 9, 10 -> 7 -> 10 ...) and each switch
+  extracted the nets of the whole chip again (2 - 7 min each on the small `demo_chip`, ~1.5 M
+  contacts; e.g. `AR18_5_10_M2` 299 s -> 0 s). Only layers that a rule left to run needs (release
+  bookkeeping) and whose own `ACCUMULATE` input is there are computed early. Same report on the
+  test vehicle (`nar_check=1`, `release_check=1`, 14 layers computed early).
+  Still open on that chip (flat, 2026-12-06): every new stage extracts the whole chip from
+  scratch, 1 min (stage 4) growing to ~9 min (stage 18, M5), so the deck had reached stage 19
+  of 22 after 60 min (peak 4.6 GB); the former deck was at stage 7 after 20 min, with ~5 more
+  extractions to go. A further gain needs fewer extractions (e.g. drop the CT1 vias that only
+  repeat a connection, ~1.5 M on the pad ring) or a faster netter.
 
 All 23 rules that fire on the 15 cases of the test vehicle (poly area and perimeter, contacts,
 M1-T4M2 with / without diode, cumulative M2, per gate accumulation, single and cumulative vias,
@@ -359,7 +393,9 @@ DRC
     1 - 2 windows of a few *DUM_S_* / SAB_* / TG_* rules. Not investigated further (diminishing
     returns: none occurs in the library, IO or demo layouts, where both tools agree marker by marker).
   - Per rule table: `tests/results/fuzz_rules.txt` (agree 319, count-only 88, differs 47, not fired
-    258). Of the 258 not fired, 103 are covered by the critical-shape tiles above; 155 rules are
+    258 with the deck of 2026-12-04; after the close-out of 2026-12-06, the 135 differs / count-only
+    rules re-run: agree 402, count-only 40, differs 9, not fired 261; seeds 12 / 13 on the 135
+    rules: differs 8 / 2). Of the 258 not fired, 103 are covered by the critical-shape tiles above; 155 rules are
     verified by neither (special context: SRAM, ESD, BJT / MOM / varactor markers, recommended rules
     off, density windows that need larger layouts, rule combinations the random windows did not hit).
   - Follow-up 2026-12-04 (evening): the one-tool windows of the 47 `differs` rules
@@ -373,6 +409,33 @@ DRC
     makes 23 of them fire in Calibre (KLayout side not run yet). The rest need contexts the generator
     does not build (SRAM / ESD / BJT / MOM / varactor markers, recommended switches, M6+ stack options,
     pad / RDL, density windows of chip size).
+* Difference close-out of 2026-12-06 (`svrf_runtime.rb`). The differing windows of the
+  `differs` / `count-only` rules were minimised by shape removal (110 windows). Each fix is settled
+  against Calibre on a micro test:
+  - `DRAWN SKEW`: raw drawn shapes, not merged; edges that are neither orthogonal nor exactly 45
+    degrees (`drawn_skew`).
+  - OPPOSITE metric between an axis-parallel edge and a 45 degree edge: projection onto the axis
+    edge, and the 45 degree edge clipped to the distance (`sv_opp_axis`, `opp_axis`).
+  - Region output of zero-distance pairs: the triangle for touching non-parallel pairs, a strip on
+    the common part for coincident edges (`sv_ep_region`).
+  - `ABUT` with a lower bound: zero-distance pairs come back only if the range includes 0
+    (`abut_lo`).
+  - `CORNER TO EDGE` (M2..M5_S_4): only pairs whose closest point is an end point of the layer-1
+    edge and lies inside the layer-2 edge (`sv_corner_to_edge`, `corner_to_edge`).
+  - ENC: coincident edge parts give only zero-distance pairs; collinear end-to-end touches are no
+    pair (NP_EN_2, M*DUM_S_9, `sv_drop_colli_touch`, `enc_coin`).
+  - EXT / INT `SINGULAR`: pairs at points shared by two polygons (SAB_S_1, SAB_W_1, M3DUM_S_15;
+    `sv_ext_singular`, `sv_int_singular`, `singular`).
+  - Flat output of edge results is merged, as in deep mode.
+
+  Fuzz on the 135 rules: seed 11 agree 83 / count-only 40 / differs 9 (HEAD deck: 25 / 86 / 23, no
+  rule got worse), seed 12 100 / 13 / 8, seed 13 100 / 20 / 2. Regression goldens unchanged
+  (drc_stdcell_9TSVT, ant_vehicle, lvs_stdcell_9TSVT, lvs_ics55io).
+  28 minimised windows still differ. They are kept as `tests/patterns/patterns.gds`, one cell per
+  rule, with a Makefile and a table of causes (`tests/patterns/README.md`). Most are region
+  splitting / merging (count-only) or crossing triangles of via enclosures. The rest are one-tool
+  results on 45 degree geometry with 5 nm features. T4M2_S_1 / T4M2_W_1 are Calibre's rounding of
+  off-grid intersections and cannot be fixed.
 * Seal ring (`ics55_sealring.py`, 300 x 300 um test die): identical to Calibre on all 712 rules,
   SRCK_* included (a 2.1 um outer ring is caught by SRCK_4 / SRCK_5 in both tools). Again after the
   generator changes of 2026-12-06 (bend at 67.70, square AA / PP / SRINGBLK corners, SRINGBLK to
@@ -451,8 +514,9 @@ LVS
     swapped match) give the same verdict in KLayout and Calibre in 172 of 172.
   - Not exercised: BJT and varactor (no PCells; their programs are translated, BJT_PRO / VAR_PRO
     use only implemented functions), mom_3t, SRAM. `MOS_PRO` / `SRAM_PRO` also compute AD / AS /
-    PD / PS / NRD / NRS / SA / SB / SC* with DFM functions (ENCLOSURE_VECTOR, PERIMETER_INSIDE,
-    DFM_VEC_VAL, UNIT_LENGTH, TVF_NUM_FUN) that are not implemented: the program stops there and
+    PD / PS / NRD / NRS / SA / SB / SC* with DFM functions. ENCLOSURE_VECTOR and PERIMETER_INSIDE
+    are not implemented (DFM_VEC_VAL, UNIT_LENGTH and TVF_NUM_FUN are since 2026-12-06, see
+    "WPE / LOD"). Where a function is missing, the program stops there and
     W / L come from the fallback (gate area / half the source-drain contact length). None of those
     is traced, so the comparison is unaffected.
 * Parse errors of the LVS runset: 181 (counted per line since 2026-12-05: the error recovery used
@@ -461,7 +525,8 @@ LVS
   None affects the extraction, the comparison or the ERC:
   - 174: the `TVF FUNCTION device_function` block and the DFM WPE / LOD property layers after it
     (`DFM SPACE`, `VPROPERTY`, `NETPROPERTY`, `RANGE_XXY` ..., up to `#ENDCRYPT`), only used by
-    MOS_PRO for SA / SB / SC*, not traced (see "WPE / LOD" below).
+    MOS_PRO for SA / SB / SC*, not traced; the final DFM PROPERTY layers are replaced by
+    `sv_enc_meas` (see "WPE / LOD" below).
   - 1: the `#ENCRYPT` marker; 5: `HCELL var* var*` (cell correspondence for hierarchical Calibre
     LVS; the deck compares flat like Calibre's default).
   - 1: `Diff_r = (INT ... PARALLEL OPPOSITE REGION ...)` (NRD / NRS helper): the result
@@ -522,17 +587,49 @@ LVS
       is identical).
   - With the flat run mode (`hier=0`, `flat=1`) KLayout reads subcell labels as top labels;
     the ERC names nets from the top circuit's net names before flattening.
-* WPE / LOD (`#ENCRYPT` .. `#ENDCRYPT`, plain text in this runset): the Tcl `device_function`
-  (calc_lod_sasb, calc_sca/scb/scc_dfm, *_multi) computes SA / SB (length of diffusion) and
-  SCA / SCB / SCC (well proximity) from DFM measurement vectors (`DFM PROPERTY` with
-  `VPROPERTY` / `RANGE_XXY` / `SORT_M...` slices of the gate to diffusion / well edges,
-  `DFM_VEC_VAL`, `UNIT_LENGTH`). Not implemented (evaluated 2026-12-05): none of these
-  parameters is traced (`TRACE PROPERTY` only MOS W / L), so they cannot change an LVS verdict;
-  they only annotate the extracted netlist for simulation, and the Calibre `-spice` netlist of
-  this runset does not even write them. A faithful port needs Calibre's DFM vector measurement
-  semantics (edge slicing, orientation, the 5 um ENCLOSURE_VECTOR window), which cannot be
-  compared without SA / SC* values from Calibre. The generated deck still defines those layers
-  lazily; they are never evaluated.
+* WPE / LOD (2026-12-06): with `-rd RC_EXTRACT=TRUE`, the runset's extraction switch, the MOS
+  devices carry SA / SB (length of diffusion) and SCA / SCB / SCC (well proximity) as Calibre
+  computes them. These are the properties of DMACRO MOS_PRO. In the default LVS mode the runset
+  uses MOS_LVS, which computes W / L only, and neither tool computes these properties.
+  They are annotations only. They are not traced, so they never affect the LVS verdict. They
+  appear in the lvsdb and in `target_netlist`. With RC_EXTRACT, `target_netlist` is the device
+  level netlist before parallel / split-gate reduction, like Calibre's `-spice` netlist.
+  How it works:
+  - The runset's `device::enclosure_measurements` (TVF) expands into `COINCIDENT EDGE` /
+    `DFM SPACE ... BY ENC` / `DFM PROPERTY ... RANGE_XXY` / `VPROPERTY` statements.
+    `svrf2klayout_lvs.py enc_measurements` recognises the 13 expansions (`lod_PROP`,
+    `[n|p|dnwn]gate_wpe_{core,io1,io2}`, `ngate_wpe_nt_*`) and replaces each with
+    `sv_enc_meas(name, base, measurement, sd, max_per, max_par)`.
+  - `sv_enc_meas` computes, for every gate polygon, the vectors PER_1 / PER_2 and PAR_1 / PAR_2.
+    PER_1 / PER_2 are the gate edges on S/D. PAR_1 / PAR_2 are the gate ends. Each vector is
+    piecewise along the edge: the projection distance to the nearest enclosing edge of the
+    measurement layer, or the maximum where that edge is farther. The vectors have the same form
+    as Calibre's DFM RDB (`PER_1 <0 0.175> <1 0>`), checked on the test cells. The edges are
+    ordered by their lower-left point.
+  - The property program then calls `DFM_VEC_VAL` and `TVF_NUM_FUN`. `TVF_NUM_FUN` is a line by line
+    Ruby port (`SvWpe`) of the plain text Tcl functions `calc_lod_sasb` and
+    `calc_sca/scb/scc_dfm`.
+  - The device extractor sees normalised geometry: identical clusters are extracted once,
+    placement independent. The properties are therefore computed after the extraction
+    (`sv_wpe_annotate`). Each device's gate comes from `shapes_of_terminal` in top cell
+    coordinates. The gate selects the DEVICE statement and the vectors. The program runs again,
+    with the extracted W / L standing in.
+  - This needs the flat run mode: RC_EXTRACT makes it the default unless `run_mode` is given.
+    With `run_mode=deep` or a hierarchical compare (`hier=1` / `tapless`) the properties are not
+    computed, and a log line says so.
+  - Verified against Calibre (`tests/wpe/wpe_test.py`): the expanded runset with
+    `#DEFINE RC_EXTRACT TRUE` and `-spice`. On 14 devices in 8 cells all five values agree to 6
+    digits. The cells cover single and multi finger devices, NMOS / PMOS, a turned gate,
+    two-segment LOD, a stepped well, a well at the gate end, and one cell placed twice in
+    different surroundings.
+  - SA / SB can come out swapped versus Calibre on turned / mirrored placements (U4). Calibre
+    orders the sides in the orientation of the cell, KLayout in top cell coordinates. The model
+    treats SA and SB symmetrically, but the test compares them as an unordered pair.
+  - Limits: only axis-parallel gate edges (otherwise the properties stay undefined). A gate edge
+    that coincides with the enclosing edge (enclosure 0) gets the maximum instead of 0; for SCA
+    Calibre would divide by zero there. The `*_multi` functions are unused by the runset and not
+    ported. AS / AD / PS / PD of MOS_PRO (`perimeter_inside`, `ENCLOSURE_VECTOR`) stay
+    unimplemented, so they are written as 0.
 
 ## Notes on the demo data
 

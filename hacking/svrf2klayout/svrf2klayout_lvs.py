@@ -9,7 +9,10 @@ Run-time variables (klayout -rd):
   schematic             reference netlist (CDL/SPICE)
   report                .lvsdb output
   target_netlist        extracted netlist output (SPICE)
-  run_mode              deep (default) | flat
+  run_mode              deep (default) | flat (default with RC_EXTRACT=TRUE)
+  RC_EXTRACT=TRUE       the runset's extraction mode: MOS properties of MOS_PRO, incl. the
+                        WPE / LOD values SA SB SCA SCB SCC (annotated, not compared; in the
+                        lvsdb and target_netlist); needs the flat run mode and compare
   hier=1                compare hierarchically (default: flat, like Calibre)
   tapless=true          library regression of tap-less cells: implies hier=1 and ties
                         the wells to tapless_power (VDD) / tapless_ground (VSS) in each cell
@@ -183,7 +186,9 @@ end
 
 report_lvs($report) if $report
 
-$sv_flat = ($run_mode.to_s == "flat")
+# RC_EXTRACT=TRUE (MOS WPE / LOD properties, sv_enc_meas) needs the devices in top cell
+# coordinates: flat unless run_mode is given
+$sv_flat = ($run_mode.to_s == "flat") || ($run_mode.nil? && $RC_EXTRACT.to_s.upcase == "TRUE")
 if $sv_flat
   flat
 else
@@ -215,6 +220,19 @@ $sv_switches = {{}}
 
 POSTLUDE = r'''
 sv_lvs_extract
+# RC_EXTRACT=TRUE: MOS WPE / LOD properties (SA SB SCA SCB SCC) per placed device
+$sv_rc_extract = ($RC_EXTRACT.to_s.upcase == "TRUE")
+if $sv_rc_extract && $sv_flat && !(($hier.to_s == "1") || sv_bool_opt($tapless))
+  sv_wpe_annotate(netlist)
+  # target netlist: the device level (unreduced) extraction, like Calibre's -spice netlist
+  if $target_netlist
+    sv_tw = RBA::NetlistSpiceWriter::new
+    sv_tw.use_net_names = true
+    sv_tw.with_comments = false
+    netlist.write($target_netlist, sv_tw, "Extracted by KLayout with the ICS55 LVS deck (RC_EXTRACT, unreduced)")
+    $target_netlist = nil
+  end
+end
 
 if $schematic
   require 'tmpdir'
@@ -361,6 +379,41 @@ log("SVRF LVS: total runtime #{'%.1f' % (Time.now - $sv_exec_start)} s")
 '''
 
 
+def enc_measurements(svrf_text, out):
+    """The runset's TVF device::enclosure_measurements (WPE / LOD vectors of MOS_PRO), expanded
+    by Calibre into COINCIDENT EDGE / DFM SPACE ... BY ENC / DFM PROPERTY ... RANGE_XXY /
+    VPROPERTY statements the generic translation cannot express: the final DFM PROPERTY layer
+    becomes sv_enc_meas(name, base, measurement, sd, max_per, max_par) (svrf_lvs_runtime.rb)."""
+    orient = {m.group(1): (m.group(2), m.group(3)) for m in
+              re.finditer(r'^(\S+)\.side_orient\s*=\s*COINCIDENT EDGE\s+(\S+)\s+(\S+)\s*$', svrf_text, re.M)}
+    enc = {}
+    for m in re.finditer(r'^(\S+)\.(side|end)_enclosure\.dfmspace\s*=\s*DFM SPACE\s+\S+\s+(\S+)\s*<=\s*([0-9.]+)\s+BY ENC',
+                         svrf_text, re.M):
+        enc[(m.group(1), m.group(2))] = (m.group(3), float(m.group(4)))
+    repl = {}
+    for m in re.finditer(r'^(\S+)\s*=\s*DFM PROPERTY\s+(\S+)\s+(\S+)\.side\s+(\S+)\.end\s', svrf_text, re.M):
+        name, base, tp, tp2 = m.groups()
+        if tp != tp2 or tp not in orient or (tp, 'side') not in enc or (tp, 'end') not in enc:
+            continue
+        obase, sd = orient[tp]
+        meas, max_per = enc[(tp, 'side')]
+        meas2, max_par = enc[(tp, 'end')]
+        if obase.upper() != base.upper() or meas.upper() != meas2.upper():
+            continue
+        deps = sorted(set(x.upper() for x in (base, meas, sd)))
+        repl[name] = '$sv_G.define(%s, [%s]) { sv_enc_meas(%s, $sv_G[%s], $sv_G[%s], $sv_G[%s], %r, %r) }' % (
+            rb_str(name), ', '.join(rb_str(x) for x in deps), rb_str(name), rb_str(base), rb_str(meas), rb_str(sd),
+            max_per, max_par)
+    res = []
+    for line in out:
+        mm = re.match(r'\s*\$sv_G\.define\("([^"]+)"', line)
+        if mm and mm.group(1) in repl:
+            ind = line[:len(line) - len(line.lstrip())]
+            line = ind + repl.pop(mm.group(1))
+        res.append(line)
+    return res
+
+
 def generate(svrf, out, name='ICS55'):
     deck = P.Deck(svrf)
     g = LvsGen(deck)
@@ -385,7 +438,7 @@ def generate(svrf, out, name='ICS55'):
         except SP.PropError as ex:
             g.unsupported.append('property program %s: %s' % (pname, ex))
             text += '# property program %s not translated: %s\n' % (pname, ex)
-    text += '\n'.join(g.out) + '\n'
+    text += '\n'.join(enc_measurements(open(svrf, encoding='latin-1').read(), g.out)) + '\n'
     text += POSTLUDE
     open(out, 'w').write(text)
     return g, deck
