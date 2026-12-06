@@ -1,0 +1,20 @@
+// layer numbers as in the vendor deck: "LAYER SRINGBLK 354" would also read 354;12 in Calibre
+LAYER CHIPBLK 2240
+LAYER MAP 351 DATATYPE 12 2240
+LAYER SRINGBLK 2243
+LAYER MAP 354 DATATYPE 13 2243
+LAYER M1 2081
+LAYER MAP 81 DATATYPE 1 2081
+CHIPEDGE = CHIPBLK OR (HOLES CHIPBLK)
+CHIPEDGE_EN_1 {
+    @ chip-level (chip_level switch): enclosure of M1 by the chip border >= 0.37
+    ENC M1 CHIPEDGE < 0.37 ABUT<90 SINGULAR REGION
+}
+SRCK_5_M1 {
+    @ chip-level (chip_level switch): M1 width in the seal ring >= 2
+    INT (M1 AND SRINGBLK) < 2 ABUT<90 SINGULAR REGION
+}
+MET1_W_1 {
+    @ control rule, always runs: M1 width >= 0.09
+    INT M1 < 0.09 ABUT<90 SINGULAR REGION
+}

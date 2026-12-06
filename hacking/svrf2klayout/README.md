@@ -13,7 +13,7 @@ calibre -E ICsprout_CalLVS_expanded.svrf -lvs ../../icsprout55-pdk/pv/LVS/ICspro
 calibre -E ICsprout_CalANT_expanded.svrf -drc ../../icsprout55-pdk/pv/DRC/ICsprout_CalDRC_55LLULP1233_REV1_0_OS.ant
 # (they stop with "cannot open *.gds" after writing the expanded file - that is fine)
 
-python3 svrf2klayout.py     ICsprout_CalDRC_expanded.svrf ../../icsprout55/libs.tech/klayout/tech/ics55.drc
+python3 svrf2klayout.py     ICsprout_CalDRC_expanded.svrf ../../icsprout55/libs.tech/klayout/tech/ics55.drc --extra chip_rules.rb
 python3 svrf2klayout_lvs.py ICsprout_CalLVS_expanded.svrf ../../icsprout55/libs.tech/klayout/tech/ics55.lvs
 python3 svrf2klayout.py     ICsprout_CalANT_expanded.svrf ../../icsprout55/libs.tech/klayout/tech/ics55_antenna.drc --name ICS55_ANTENNA
 
@@ -32,6 +32,7 @@ The same files are copied to `../icsprout55-pdk/klayout/tech/` (the PDK fork).
 |---|---|
 | `svrf_parse.py` | SVRF parser (layers, derived layers, rule checks, `#IFDEF`, macros, CONNECT, DEVICE, ATTACH) |
 | `svrf2klayout.py` / `svrf_runtime.rb` | DRC code generator and the Ruby runtime implementing each SVRF operation |
+| `chip_rules.rb` | extra KLayout-only chip-level DRC rules (`--extra`, see "Chip-level rules") |
 | `svrf2klayout_lvs.py` / `svrf_lvs_runtime.rb` | LVS generator, generic seed/pin device extractor, CDL reader, split-gate reduction |
 | `svrf_props.py` | Calibre property programs (`DMACRO ... [PROPERTY]`) -> Ruby, run per device by the LVS runtime |
 | `flat_markers.py` | KLayout report (deep or flat) vs Calibre ASCII db per marker in top cell coordinates (`--merge-edges`) |
@@ -68,6 +69,44 @@ DRC (`klayout -b -r ics55.drc -rd ...`): `input`, `topcell`, `report`, `thr`/`th
 `flat=1`, `select=<regex>`, `unselect=<regex>`, `densityRules=False`, `dump=LAYER[,RULE:LAYER]`,
 `jobs=N`, `sv_verbose_flag=1` (time per rule and per slow layer), `log=<file>`, and any deck switch,
 e.g. `-rd OPEN_RECOMMENDED_ON=YES`.
+
+Chip-level rules: `chip_level=on|off|auto` (also forwarded to the `jobs=N` processes).
+
+| value | chip-level rules |
+|---|---|
+| `on` (default) | run, as in Calibre |
+| `off` | skipped: blocks / macros (`demo_counter`) |
+| `auto` | run only if the layout (top cell and below) has shapes on the seal ring marker SRINGBLK: 354;13 (the layer the deck reads) or 354;12 (DRM table datatype, also drawn by `ics55_sealring.py`); the decision is logged (`SVRF: chip_level=auto: ...`) |
+
+The rules (`CHIP_LEVEL_RX` in `svrf2klayout.py`, written into the deck as `$sv_chip_level_rules`):
+`CHIPEDGE_EN_1..3` (layout / DNW / seal ring metal enclosed by the chip border CHIPEDGE = CHIPBLK
+351;12; on a macro our PR boundary is CHIPBLK and the pins sit on it, `CHIPEDGE_EN_1` fires,
+Calibre too) and the 44 seal ring construction rules `SRCK_*` (they only see shapes inside
+SRINGBLK, so they are silent without a seal ring anyway). Not included: rules that use SRINGBLK /
+SRBLK / GRID only as an exclusion, and the dummy fill spacing to CHIPBLK (`AADUM_S_11`,
+`PODUM_S_9`, `M1DUM_S_12` .. `M8DUM_S_12`, `T4M2DUM_S_12`), which are fill rules. The vendor switch
+`CHIPEDGE_CHECK=NO` still removes the `CHIPEDGE_EN_*` rules (not the `SRCK_*`). Test:
+`tests/micro/chip_level_test.py [--calibre]` (on / off / auto, with and without the marker, `jobs=1`
+and `2`, invalid value rejected; `--calibre`: default = Calibre).
+
+Extra KLayout-only chip-level rules (`chip_rules.rb`, appended by `svrf2klayout.py --extra
+chip_rules.rb`; every `sv_rule` of an `--extra` file is added to `$sv_chip_level_rules`, so
+on / off / auto apply). They check design rule manual text that the vendor Calibre runset does not
+implement, so **there is no Calibre reference for them**: they are verified only against the
+expected markers of `tests/micro/chip_rules_test.py` (18 top cells, on / off / auto, `jobs=2`,
+`CHIPEDGE_CHECK=NO`). They read their layers flat from the layout (CHIPBLK 351;12, SRINGBLK
+354;13 and 354;12, frame 183;4; CHIPEDGE = CHIPBLK with its holes, as in the deck, but only the
+CHIPBLK of the top cell: the vendor library GDS has CHIPBLK in every cell as its boundary).
+
+| rule | DRM | flags |
+|---|---|---|
+| `SR_CORNER_1` | 3.3.46.4 (fab adds the seal ring) | only without any SRINGBLK (354;13 / 354;12): the parts of layout shapes (all layers but the marking layers 351..359 and 183) inside the right isosceles triangles with 35 um legs along the die edges at the 4 corners of the CHIPEDGE bounding box. A shape at (10, 10) from a corner is flagged, at (20, 20) not. With `chip_level=auto` it never runs (no marker = no ring = treated as a block): use `chip_level=on` for a chip whose ring the fab adds |
+| `CHIPEDGE_R_1` | CHIPEDGE-R.1[N] (designer seal ring) | only with SRINGBLK: CHIPEDGE XOR the seal ring window (SRINGBLK with its holes filled): CHIPBLK grown, shrunk, missing, or a marker with cut outer corners. Removed by `CHIPEDGE_CHECK=NO` like `CHIPEDGE_EN_*` |
+| `FRAME_R_1` | 3.2.1 / 3.3.46.1 (register frame 183;4) | frame XOR CHIPEDGE (missing frame, frame without CHIPBLK, frame grown), and the whole frame if it is not one rectangle after merging. Silent when neither CHIPBLK nor a frame exists (libraries, blocks without CHIPBLK) |
+
+`ics55_sealring.py` draws what these rules expect: SRINGBLK with a square outer corner over d
+0 - 20 (both datatypes), the frame 183;4 and, if the top cell has none, CHIPBLK, all equal to the
+die.
 
 Memory: `release=0` (keep every computed layer to the end, the former behaviour, for comparisons),
 `release_check=1` (check the static dependencies, see below), `mem_log=1` (resident memory and the
@@ -335,7 +374,12 @@ DRC
     does not build (SRAM / ESD / BJT / MOM / varactor markers, recommended switches, M6+ stack options,
     pad / RDL, density windows of chip size).
 * Seal ring (`ics55_sealring.py`, 300 x 300 um test die): identical to Calibre on all 712 rules,
-  SRCK_* included (a 2.1 um outer ring is caught by SRCK_4 / SRCK_5 in both tools).
+  SRCK_* included (a 2.1 um outer ring is caught by SRCK_4 / SRCK_5 in both tools). Again after the
+  generator changes of 2026-12-06 (bend at 67.70, square AA / PP / SRINGBLK corners, SRINGBLK to
+  d = 20, frame, corner plate), with and without the plate: 712 identical, no SRCK / CHIPEDGE marker,
+  the 3 KLayout-only rules 0. `demo_chip` with the new ring and fill: the 50 chip-level rules 0
+  markers with `chip_level=auto` (Calibre identical on its 47); Calibre full deck unchanged per rule
+  against the old ring.
 * Runtime fixes of 2026-11-17, each settled with Calibre on `tests/micro`:
   - `INTERACT` / `TOUCH` (no count): a contact in a single point (corner to corner, vertex on an
     edge) is no interaction in Calibre (`exp_pttouch`; NP_EN_3 was missed on XNOR2X0P5H7R, whose

@@ -71,7 +71,7 @@ $sv_overrides = {}
 $sv_switches = {}
 
 # options handed to the child processes of -rd jobs=N
-$sv_fwd_vars = %w[input topcell flat densityRules sv_verbose_flag strict break_points release release_check mem_log trim]
+$sv_fwd_vars = %w[input topcell flat densityRules chip_level sv_verbose_flag strict break_points release release_check mem_log trim]
 if $densityRules && $densityRules.to_s.downcase == "false"
   $sv_overrides["DENSITY_RULES"] = "NO"
 end
@@ -2847,10 +2847,48 @@ def sv_run_jobs(title)
   names.size
 end
 
+# -rd chip_level=on|off|auto: the chip-level rules (chip border / seal ring, the names the
+# generator lists in $sv_chip_level_rules) make no sense on a block / macro.
+#   on (default): run them (Calibre behaviour)   off: skip them
+#   auto: run them only if the layout has shapes on a seal ring marker layer
+#         ($sv_chip_level_markers, SRINGBLK), anywhere in the hierarchy below the top cell
+def sv_chip_level_mode
+  m = ($chip_level || "on").to_s.strip.downcase
+  m = { "1" => "on", "yes" => "on", "true" => "on", "0" => "off", "no" => "off", "false" => "off" }[m] || m
+  raise "chip_level must be on, off or auto (got '#{$chip_level}')" unless %w[on off auto].include?(m)
+  m
+end
+
+def sv_chip_level_marker_found
+  ly = source.layout
+  top = source.cell_obj
+  ($sv_chip_level_markers || []).any? do |l, d|
+    li = ly.find_layer(l, d)
+    li && !top.bbox_per_layer(li).empty?
+  end
+end
+
+# names of the chip-level rules to skip (decides "auto" from the layout: not in the jobs parent)
+def sv_chip_level_skip(can_read_layout = true)
+  names = $sv_chip_level_rules || []
+  return [] if names.empty?
+  mode = sv_chip_level_mode
+  return [] if mode == "on"
+  return [] if mode == "auto" && !can_read_layout   # the child processes decide
+  if mode == "auto"
+    found = sv_chip_level_marker_found
+    mk = ($sv_chip_level_markers || []).collect { |l, d| "#{l}/#{d}" }.join(" ")
+    log("SVRF: chip_level=auto: seal ring marker (#{mk}) #{found ? 'found: chip-level rules run' : 'not found: chip-level rules skipped'}")
+    return [] if found
+  end
+  names
+end
+
 def sv_selected_rules
   sel = $sv_select
   unsel = $sv_unselect
-  $sv_rules.collect { |r| r[0] }.select { |n| !(sel && !(n =~ sel)) && !(unsel && (n =~ unsel)) }
+  skip = sv_chip_level_skip(false)
+  $sv_rules.collect { |r| r[0] }.select { |n| !(sel && !(n =~ sel)) && !(unsel && (n =~ unsel)) && !skip.include?(n) }
 end
 
 def sv_run_rules
@@ -2864,6 +2902,12 @@ def sv_run_rules
   unsel = $sv_unselect
   run = $sv_rules.select do |name, desc, blk, deps|
     only ? only[name] : !(sel && !(name =~ sel)) && !(unsel && (name =~ unsel))
+  end
+  skip = sv_chip_level_skip
+  unless skip.empty?
+    nrun = run.size
+    run = run.reject { |r| skip.include?(r[0]) }
+    log("SVRF: chip_level=#{sv_chip_level_mode}: #{nrun - run.size} chip-level rules skipped") if nrun != run.size
   end
   # release: how many of the rules still to run look up each name directly
   release = $sv_release && run.all? { |r| r[3] }
@@ -3038,6 +3082,9 @@ def sv_mem_probe_end
   sv_mem_log("end, all caches dropped")
 end
 
+# chip-level rules (-rd chip_level=on|off|auto) and the seal ring marker layers for auto
+$sv_chip_level_rules = []
+$sv_chip_level_markers = []
 $sv_G = SvScope.new(self, nil, "GLOBAL")
 $sv_G.define("ACTi", []) { sv_input([[2, 1]]) }
 $sv_G.define("DGOX", []) { sv_input([[27, 1]]) }

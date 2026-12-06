@@ -18,6 +18,9 @@ Run-time variables (klayout -rd):
   release                         "0" keeps every computed layer to the end (default: release
                                   layers no later rule needs, README "Release of computed layers")
   release_check / mem_log         "1": check the static dependencies / log memory per rule
+  chip_level                      on (default) | off | auto: chip border / seal ring rules
+                                  (CHIP_LEVEL_RX and the --extra rules); auto runs them only
+                                  with SRINGBLK shapes
   <SWITCH>=<value>                override any #DEFINE switch (e.g. OPEN_RECOMMENDED_ON=YES)
 """
 
@@ -693,7 +696,7 @@ $sv_overrides = {{}}
 $sv_switches = {{}}
 {overrides}
 # options handed to the child processes of -rd jobs=N
-$sv_fwd_vars = %w[input topcell flat densityRules sv_verbose_flag strict break_points release release_check mem_log trim{fwd}]
+$sv_fwd_vars = %w[input topcell flat densityRules chip_level sv_verbose_flag strict break_points release release_check mem_log trim{fwd}]
 if $densityRules && $densityRules.to_s.downcase == "false"
   $sv_overrides["DENSITY_RULES"] = "NO"
 end
@@ -752,11 +755,30 @@ def _rewrite_s7(block):
     return block
 
 
+# Chip-level rules (-rd chip_level=on|off|auto, svrf_runtime.rb sv_chip_level_skip): checks of
+# the chip border and of the seal ring, meaningless on a block / macro.
+#   CHIPEDGE_EN_1..3: enclosure of the layout / DNW / seal ring metal by the chip border CHIPBLK
+#   (inside "#IFDEF CHIPEDGE_CHECK YES", the vendor's own switch, still honoured).
+#   SRCK_*: construction rules of a seal ring (only look at shapes inside SRINGBLK).
+# Not included: rules that use SRINGBLK / SRBLK only as an exclusion, and the dummy fill
+# spacing to CHIPBLK (AADUM_S_11, PODUM_S_9, MnDUM_S_12, T4M2DUM_S_12), which are fill rules.
+CHIP_LEVEL_RX = re.compile(r'^(CHIPEDGE_EN_\d+|SRCK_\w+)$')
+# "auto": the seal ring marker layers. SRINGBLK as the deck reads it (354;13) plus the DRM
+# layer table's datatype 354;12, which ics55_sealring.py also draws.
+CHIP_LEVEL_MARKER_LAYER = 'SRINGBLK'
+CHIP_LEVEL_EXTRA_MARKERS = [(354, 12)]
+
+
 def rewrite_svrf(text):
     return _S7_RX.sub(lambda m: _rewrite_s7(m.group(1)), text)
 
 
-def generate(svrf, out, name='ICS55', runtime=None):
+# Extra KLayout-only rules (Ruby, e.g. chip_rules.rb: checks of the design rule manual that the
+# Calibre deck lacks), appended after the translated rules. All of them are chip-level rules.
+EXTRA_RULE_RX = re.compile(r'^\s*sv_rule\("(\w+)"', re.M)
+
+
+def generate(svrf, out, name='ICS55', runtime=None, extra=None):
     raw = open(svrf, encoding='latin-1').read()
     new = rewrite_svrf(raw)
     if new != raw:
@@ -788,8 +810,22 @@ def generate(svrf, out, name='ICS55', runtime=None):
     fwd = ''.join(' ' + d for d in sorted(set(x.upper() for x in defines)))
     text = PRELUDE.format(name=name, src=os.path.basename(svrf), overrides='\n'.join(ov), fwd=fwd)
     text += rt + '\n'
+    chip = [n for n in g.rule_names if CHIP_LEVEL_RX.match(n)]
+    extra_text = ''
+    for e in extra or []:
+        t = open(e).read()
+        chip += [n for n in EXTRA_RULE_RX.findall(t) if n not in chip]
+        extra_text += '# ---- extra KLayout-only rules: %s\n%s\n' % (os.path.basename(e), t)
+    marks = []
+    if chip:
+        marks = g.layer_specs(CHIP_LEVEL_MARKER_LAYER)
+        marks += [m for m in CHIP_LEVEL_EXTRA_MARKERS if m not in marks]
+    text += '# chip-level rules (-rd chip_level=on|off|auto) and the seal ring marker layers for auto\n'
+    text += '$sv_chip_level_rules = [%s]\n' % ', '.join(rb_str(n) for n in chip)
+    text += '$sv_chip_level_markers = [%s]\n' % ', '.join('[%d, %d]' % tuple(m) for m in marks)
     text += '$sv_G = SvScope.new(self, nil, "GLOBAL")\n'
     text += '\n'.join(g.out) + '\n'
+    text += extra_text
     text += POSTLUDE.replace('{name}', name)
     with open(out, 'w') as f:
         f.write(text)
@@ -801,8 +837,10 @@ def main():
     ap.add_argument('svrf')
     ap.add_argument('out')
     ap.add_argument('--name', default='ICS55')
+    ap.add_argument('--extra', action='append', default=[],
+                    help='Ruby file with extra KLayout-only (chip-level) rules, e.g. chip_rules.rb')
     a = ap.parse_args()
-    g = generate(a.svrf, a.out, a.name)
+    g = generate(a.svrf, a.out, a.name, extra=a.extra)
     print('rules: %d, unsupported constructs: %d' % (len(g.rule_names), len(g.unsupported)))
     for u in g.unsupported:
         print('  unsupported:', u)

@@ -1,0 +1,15 @@
+// micro deck for the KLayout-only chip-level rules of chip_rules.rb (SR_CORNER_1, CHIPEDGE_R_1,
+// FRAME_R_1; chip_rules_test.py generates it with --extra chip_rules.rb). The rules read their
+// layers directly (CHIPBLK 351;12, SRINGBLK 354;13 / 354;12, frame 183;4); the deck only needs
+// SRINGBLK for chip_level=auto and the CHIPEDGE_CHECK switch.
+#DEFINE CHIPEDGE_CHECK YES
+LAYER CHIPBLK 2240
+LAYER MAP 351 DATATYPE 12 2240
+LAYER SRINGBLK 2243
+LAYER MAP 354 DATATYPE 13 2243
+LAYER M1 2081
+LAYER MAP 81 DATATYPE 1 2081
+MET1_W_1 {
+    @ control rule, always runs: M1 width >= 0.09
+    INT M1 < 0.09 ABUT<90 SINGULAR REGION
+}
