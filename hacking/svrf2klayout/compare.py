@@ -113,6 +113,7 @@ def main():
     ap.add_argument('--top', required=True)
     ap.add_argument('--work', required=True)
     ap.add_argument('--select')
+    ap.add_argument('--cal-select', help='Calibre DRC SELECT CHECK names (default: --select)')
     ap.add_argument('--skip-calibre', action='store_true')
     ap.add_argument('--skip-klayout', action='store_true')
     ap.add_argument('--tol', type=int, default=5)
@@ -123,7 +124,7 @@ def main():
     work = os.path.abspath(a.work)
     cdb = os.path.join(work, 'cal', 'out.db')
     if not a.skip_calibre:
-        txt = calibre_deck(open(a.svrf, encoding='latin-1').read(), a.gds, a.top, cdb)
+        txt = calibre_deck(open(a.svrf, encoding='latin-1').read(), a.gds, a.top, cdb, a.cal_select or a.select)
         C.run_calibre(txt, a.gds, a.top, workdir=os.path.join(work, 'cal'), header=False)
     _, cal = C.parse_ascii_db(cdb)
     kdb = os.path.join(work, 'kl.lyrdb')

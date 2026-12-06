@@ -16,6 +16,8 @@
   "//endcaps": "ICS55.TapEndcapInsertion closes the rows: FILLER1 at the row ends (ENDCAP_CELL) and the top / bottom row filled with fillers (ENDCAP_HORIZONTAL_CELLS)",
   "//decaps": "ICS55.FillInsertion places the library's decaps (ICS55_DECAP_CELLS) only where they do not conflict with the routing, then the fillers",
   "ERROR_ON_KLAYOUT_DRC": false,
+  "//chip_level": "A macro: chip_level off skips the chip border / seal ring rules (CHIPEDGE_EN_*, SRCK_*; the PR boundary is CHIPBLK and the pins sit on it). The dict replaces the PDK's KLAYOUT_DRC_DEFINES as a whole, so it repeats the PDK values (config.tcl, IO 1825 = default pad library ics55io)",
+  "KLAYOUT_DRC_DEFINES": {"densityRules": "False", "flat": "1", "jobs": "2", "IO": "1825", "chip_level": "off"},
   "//magic": "Magic DRC runs the translated subset of the Calibre deck and reports the same library-intrinsic findings (PO_A_1, NW1_W_1), see hacking/magic/README.md",
   "ERROR_ON_MAGIC_DRC": false,
 
