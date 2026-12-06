@@ -1,8 +1,8 @@
 # iocell_gen: generated IO cell libraries
 
-> **EXPERIMENTAL. Not silicon proven. Not ESD / latch-up qualified** (the ESD MOS rules
-> `ESDN_*` / `ESDP_*` of the DRC deck were not evaluated: they only apply under the ESD marker
-> ESDIOE, which the cells do not draw, see `hacking/io_gen/NOTES.md`). **No power-on control:
+> **EXPERIMENTAL. Not silicon proven. Not ESD / latch-up qualified** (the clamps and drivers are
+> ESD devices of the DRC deck and pass its ESD rules since 2026-12-07; robustness only estimated,
+> `hacking/io_gen/ESD_ESTIMATES.md`). **No power-on control:
 > VDD must be up before IOVDD, and IOVDD must go down before VDD** (power-on control is tracked as
 > SYMBI-91).
 

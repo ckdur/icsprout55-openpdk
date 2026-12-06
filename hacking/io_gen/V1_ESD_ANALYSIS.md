@@ -1,5 +1,11 @@
 # Vendor v1 IO (ICsprout_55LLULP1233_IO_251013): ESD structure and ESD rules (2026-12-06)
 
+**Status 2026-12-07:** the proposal of section 4 is implemented in ics55io (patch 0015,
+`ics55io/esd.py`, README "Step 5"; with ESD1, which the user chose as the closest available
+implant without foundry confirmation; rail clamp 28 x 38 um in one row instead of 2 x 18 x 30 um,
+which did not fit the cell height; pad arrays 6 x 30 / 10 x 31 um). Results: `ESD_ARRAY_LOG.md`,
+estimates: `ESD_ESTIMATES.md`. The text below is the analysis of 2026-12-06.
+
 **Analysis only, nothing changed in the PDK or in ics55io.** The vendor v1 IO library
 (`ICSIOA_N55_3P3_1P6M1TM.gds`, cells `P65_1233_*`, from `icsprout55-pdk/ICsprout_55LLULP1233_IO_251013_gds.tar.bz2`)
 is the only foundry IO with front-end layers. It was used here as a reference for the ESD devices of

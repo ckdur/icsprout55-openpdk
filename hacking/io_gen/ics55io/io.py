@@ -18,6 +18,7 @@ from c4m.flexio import (
 
 from . import tech as _tch
 from .rules import R
+from . import esd as _esd
 
 __all__ = ["IOFactory", "iofab", "iolib", "cell_width", "cell_height"]
 
@@ -43,6 +44,9 @@ class _IOStdCellFactory(_stdfab.StdCellFactory):
 
 
 _clamp_w = tuple(float(v) for v in os.environ.get("ICS55IO_CLAMP_W", "4.4,6.66").split(","))
+
+# iovdd / secondiovss track shift of the ESD arrays (see the track specification below)
+_trk_y = 5.0 if _esd.esd_enabled() else 0.0
 
 cell_width = 80.0   # GUESS (IHP port 80 um; vendor ICS55 IO pitch is 65 um)
 cell_height = 180.0  # GUESS (IHP port 180 um; vendor ICS55 IO is 130 um + 20 um pad region)
@@ -70,7 +74,8 @@ class IOFactory(_FlexIOFactory):
             # uses 0.5 / 0.5 .. 0.65 um). Finger W and counts: GUESS (IHP port), see NOTES.md
             # (experiments: ICS55IO_CLAMP_W="nmos_w,pmos_w" overrides the finger widths)
             clampnmos=None, clampnmos_w=_clamp_w[0], clampnmos_l=R("esd_n_l"), clampnmos_rows=1,
-            clamppmos=None, clamppmos_w=_clamp_w[1], clamppmos_l=R("esd_p_l"), clamppmos_rows=2,
+            clamppmos=None, clamppmos_w=_clamp_w[1], clamppmos_l=R("esd_p_l"),
+            clamppmos_rows=(1 if _esd.esd_enabled() else 2),  # ESD arrays: one row (esd.py)
             clampfingers=int(os.environ.get("ICS55IO_CLAMPFINGERS", "0")), clampfingers_analog=20,
             clampdrive={"4mA": 2, "16mA": 8, "30mA": 15},
             rcclampdrive=43, rcclamp_rows=4,
@@ -92,7 +97,11 @@ class IOFactory(_FlexIOFactory):
             levelup_core_space=1.0,
             # RC clamp (IOVdd cell): resistor 10 fingers x 20 sq x 725.7 = 145 kohm (IHP port:
             # 135 kohm), inverter and capacitor MOS: GUESS (IHP port)
-            resvdd_prim=rppo, resvdd_w=1.0, resvdd_lfinger=20.0, resvdd_fingers=10,
+            # ESD arrays: the 38 um rail clamp leaves ~15 um above it, so the same 200 squares
+            # are drawn as 20 fingers x 10 sq instead of 10 x 20 sq
+            resvdd_prim=rppo, resvdd_w=1.0,
+            resvdd_lfinger=(10.0 if _esd.esd_enabled() else 20.0),
+            resvdd_fingers=(20 if _esd.esd_enabled() else 10),
             resvdd_space=0.65,
             invvdd_n_mosfet=ionmos, invvdd_n_l=0.5, invvdd_n_w=9.0, invvdd_n_fingers=6,
             invvdd_n_rows=2,
@@ -127,8 +136,11 @@ class IOFactory(_FlexIOFactory):
             acttracksegment_maxpitch=12.0, acttracksegment_space=1.0,  # M1 on the taps <= 12 um
             track_specs=(
                 TrackSpecification(name="iovss", bottom=6.0, width=55.0),
-                TrackSpecification(name="iovdd", bottom=65.0, width=55.0),
-                TrackSpecification(name="secondiovss", bottom=125.0, width=10.0),
+                # ESD arrays (esd.py): the 30 um NMOS fingers plus the n diode above them need
+                # the iovdd track (and the P clamp placed at its bottom) 4 um higher than the IHP
+                # plan (65 / 125); ICS55IO_ESD=0 keeps the former positions
+                TrackSpecification(name="iovdd", bottom=_trk_y + 65.0, width=55.0),
+                TrackSpecification(name="secondiovss", bottom=_trk_y + 125.0, width=10.0),
                 # two segments only (c4m-flexio duotrack; the tab of the second metal into the
                 # other segment stays below the 12 um limit), centred on the vss / vdd tap rows of the core cells (y 157 / 167): the
                 # trackconn via stacks of a tap must land in the segment of its own net
@@ -159,6 +171,9 @@ class IOFactory(_FlexIOFactory):
         # with it): nmos, pmos width in um, ICS55IO_IOSTAGE_W="nw,pw" for experiments
         _w = os.environ.get("ICS55IO_IOSTAGE_W", "0.6,1.2").split(",")
         iospec.leveldown_iostage_nw, iospec.leveldown_iostage_pw = (float(v) for v in _w)
+        # patch 0015: ESD device arrays (ESDIOE, SAB drain ballast, ESD1) for every clamp and
+        # driver, sized in esd.py; ICS55IO_ESD=0 builds the former unballasted arrays
+        iospec.esd_array = _esd.esd_spec(_prims)
         super().__init__(
             lib=lib, cktfab=cktfab, layoutfab=layoutfab,
             spec=iospec, framespec=ioframespec,

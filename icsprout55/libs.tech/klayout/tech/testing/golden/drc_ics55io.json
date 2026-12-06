@@ -1,10 +1,4 @@
 {
- "ACT_D_1_max": {
-  "count": 1,
-  "cells": {
-   "C4MIO_Corner": 1
-  }
- },
  "ACT_D_1_min": {
   "count": 5,
   "cells": {
@@ -12,9 +6,9 @@
   }
  },
  "ACT_D_3": {
-  "count": 1,
+  "count": 2,
   "cells": {
-   "ALL": 1
+   "ALL": 2
   }
  },
  "M2_D_1_min": {
@@ -68,23 +62,17 @@
    "ALL": 1
   }
  },
- "MET1_D_1_max": {
-  "count": 1,
-  "cells": {
-   "C4MIO_Corner": 1
-  }
- },
  "MET1_D_1_min": {
-  "count": 5,
+  "count": 3,
   "cells": {
-   "ALL": 4,
+   "ALL": 2,
    "C4MIO_Bondpad|C4MIO_Corner": 1
   }
  },
  "MET1_D_3": {
-  "count": 1,
+  "count": 2,
   "cells": {
-   "ALL": 1
+   "ALL": 2
   }
  },
  "NW1_R_1": {
@@ -106,6 +94,12 @@
   }
  },
  "PO_D_2_min": {
+  "count": 1,
+  "cells": {
+   "ALL": 1
+  }
+ },
+ "PO_D_3": {
   "count": 1,
   "cells": {
    "ALL": 1

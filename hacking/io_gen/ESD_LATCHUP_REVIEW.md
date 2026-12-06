@@ -1,5 +1,13 @@
 # ics55io: ESD and latch-up review (2026-12-06)
 
+> **Update 2026-12-07:** fixes 5 (even finger counts, source edges) and 7 (ESD compliant clamps
+> and drivers: ESDIOE, SAB ballast, ESD1, 30 .. 40 um fingers, >= 150 / 300 um totals) and the
+> clamp width of fix 3 (1064 um per IOVDD / VDD cell) are implemented (patch 0015,
+> `ics55io/esd.py`, README "Step 5", results in `ESD_ARRAY_LOG.md`, estimates in
+> `ESD_ESTIMATES.md`). Findings D1..D8, S2, S5, S6 below describe the cells of 2026-12-06; their
+> status after the change is in the "Status 2026-12-07" column of the fixes table. Open: fixes 1,
+> 2, 4, 6, 8, 9.
+
 **Review only. Nothing here is a qualification.** The generated IO library `ics55io`
 (`iocell_gen/ics55io`, cells `C4MIO_*`) was checked with the ERC of the KLayout LVS deck, the ESD
 and latch-up rules of the DRC deck (KLayout and Calibre), and a static review of the protection
@@ -126,17 +134,17 @@ simulated).
 
 ## Fixes, ranked by value
 
-| rank | fix | class |
-|---|---|---|
-| 1 | Chip level (demo_chip and docs): more IOVDD / IOVSS pad pairs, at least one pair per side and one per ~8 signal pads, so that the clamp current, bus resistance (S9) and the belt bias (E7) stay local | rule-neutral, can implement now (chip config only) |
-| 2 | Power-on control (SYMBI-91): a POC cell on IOVDD that forces ngate low / pgate high (Hi-Z) while VDD is low; until then document the sequencing requirement in the library README (done in NOTES.md) | rule-neutral, can implement now (design work) |
-| 3 | Rail clamp: wider clamp (>= 1000 um per supply cell like the vendor, or extra RC clamps in the corner / wide fillers sharing one trigger) | rule-neutral, can implement now (floor plan work in the generator); target width needs foundry data |
-| 4 | Back-to-back diodes between VSS and IOVSS in IOPadVss (add the vss -> iovss direction) | rule-neutral, can implement now |
-| 5 | Even finger counts so that every clamp / driver array ends with a source (rcclampdrive 43 -> 42 or 44, 30 mA clampdrive 15 -> 14 or 16) in `ics55io/io.py`; also check the guard ring to drain distance for erc_nsdp2ptap (E3) | rule-neutral, can implement now (needs a generator run: `./run.sh fetch`, ~1.4 GB, then `regress.sh`, `views/mkviews.sh`) |
-| 6 | Real guard ring subcircuits in the CDL (one terminal tied to the ring net) so that LVS checks the guard ring bias, and an iovdd contact to the belt in every pad cell (or the Corner contacts) | rule-neutral, can implement now |
-| 7 | ESD compliant clamps and drivers: ESDIOE marker, SAB drain ballast (1.29 um SAB to gate, ESDN_4..8), ESD1 implant, source contact rules (ESDN_1/2), 30 .. 40 um unit fingers, >= 150 / 300 um totals; needs a new track / row plan (fingers > 6 um assert in `draw_trackconn`) | needs foundry data (the ESD implant / SAB recipe, TLP data, which devices the foundry wants under ESDIOE) |
-| 8 | Diode sizing from TLP data (It2 per um perimeter of dio_1p2_*), CDM review | needs foundry data |
-| 9 | KLayout deck: case-insensitive pad text match in `sv_with_text` (translator, not the generated deck) | rule-neutral, deck fix (not in this review's scope) |
+| rank | fix | class | status 2026-12-07 |
+|---|---|---|---|
+| 1 | Chip level (demo_chip and docs): more IOVDD / IOVSS pad pairs, at least one pair per side and one per ~8 signal pads, so that the clamp current, bus resistance (S9) and the belt bias (E7) stay local | rule-neutral, can implement now (chip config only) | open (chip config) |
+| 2 | Power-on control (SYMBI-91): a POC cell on IOVDD that forces ngate low / pgate high (Hi-Z) while VDD is low; until then document the sequencing requirement in the library README (done in NOTES.md) | rule-neutral, can implement now (design work) | open (SYMBI-91) |
+| 3 | Rail clamp: wider clamp (>= 1000 um per supply cell like the vendor, or extra RC clamps in the corner / wide fillers sharing one trigger) | rule-neutral, can implement now (floor plan work in the generator); target width needs foundry data | done in part: 1064 um ballasted rail clamp per IOVDD / VDD cell (was 757 um); no extra clamps in corners / fillers |
+| 4 | Back-to-back diodes between VSS and IOVSS in IOPadVss (add the vss -> iovss direction) | rule-neutral, can implement now | open (needs a p+ / n-well diode with the well on iovss or vss; not cheap in c4m-flexio) |
+| 5 | Even finger counts so that every clamp / driver array ends with a source (rcclampdrive 43 -> 42 or 44, 30 mA clampdrive 15 -> 14 or 16) in `ics55io/io.py`; also check the guard ring to drain distance for erc_nsdp2ptap (E3) | rule-neutral, can implement now (needs a generator run: `./run.sh fetch`, ~1.4 GB, then `regress.sh`, `views/mkviews.sh`) | done: every array has an even finger count and source diffusions at both ends |
+| 6 | Real guard ring subcircuits in the CDL (one terminal tied to the ring net) so that LVS checks the guard ring bias, and an iovdd contact to the belt in every pad cell (or the Corner contacts) | rule-neutral, can implement now | open |
+| 7 | ESD compliant clamps and drivers: ESDIOE marker, SAB drain ballast (1.29 um SAB to gate, ESDN_4..8), ESD1 implant, source contact rules (ESDN_1/2), 30 .. 40 um unit fingers, >= 150 / 300 um totals; needs a new track / row plan (fingers > 6 um assert in `draw_trackconn`) | needs foundry data (the ESD implant / SAB recipe, TLP data, which devices the foundry wants under ESDIOE) | done: ESD rules pass in KLayout and Calibre (ESD_ARRAY_LOG.md); robustness estimated only |
+| 8 | Diode sizing from TLP data (It2 per um perimeter of dio_1p2_*), CDM review | needs foundry data | open (no TLP data) |
+| 9 | KLayout deck: case-insensitive pad text match in `sv_with_text` (translator, not the generated deck) | rule-neutral, deck fix (not in this review's scope) | open |
 
 Not implemented here: no finding is a failure of a default-on DRC rule (the ESD rules do not apply
 without ESDIOE, the latch-up rules pass, E3 / E4 are DFM ERC checks that are off by default), and

@@ -85,7 +85,12 @@ class _ICS55(_tch.Technology):
         # 313/12: LVS only, the substrate inside is its own net (sub2Ring in the LVS deck);
         # no DRC rule reads it. Used for the iovss substrate of the IO cells, as the vendor IO.
         SUBCKTLVS = _prm.Auxiliary(name="SUBCKTLVS")
-        prims += (NW, NP, PP, TG, SAB, POLYres, DIODE, SUBCKTLVS)
+        # ESD devices (esd.py, patch 0015): ESD1 = ESD implant (55;1, NMOS drains; ESD_W_1 / S_1 /
+        # A_1 / A_2 and ESDN_9..11), ESDIOE = ESD device marker (232;12): the ESDN_* / ESDP_*
+        # rules apply inside it, SAB over the gate is allowed there (SAB_S_4 / S_5 / R_2 waivers)
+        ESD1 = _prm.Auxiliary(name="ESD1")
+        ESDIOE = _prm.Auxiliary(name="ESDIOE")
+        prims += (NW, NP, PP, TG, SAB, POLYres, DIODE, SUBCKTLVS, ESD1, ESDIOE)
 
         ACT = _prm.WaferWire(
             name="ACT", pin=pin_prims["ACT"], blockage=obs_prims["ACT"],
@@ -307,7 +312,8 @@ gds_layers: GDSLayerSpecDict = {
     "MET1": (81, 1), "MET2": (82, 1), "MET3": (83, 1), "MET4": (84, 1), "MET5": (85, 1),
     "VIA1": (91, 1), "VIA2": (92, 1), "VIA3": (93, 1), "VIA4": (94, 1),
     "T4V2": (113, 1), "T4M2": (103, 1), "CB": (121, 1), "ALPAD": (122, 1),
-    "DIODE": (191, 12), "SUBCKTLVS": (313, 12), "prBoundary": (351, 12),
+    "DIODE": (191, 12), "SUBCKTLVS": (313, 12),
+    "ESD1": (55, 1), "ESDIOE": (232, 12), "prBoundary": (351, 12),
     # TEXT: free text without electrical meaning, a layer no deck reads
     "TEXT": (63, 0),
 }

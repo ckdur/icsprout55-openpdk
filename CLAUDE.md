@@ -336,12 +336,15 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
   `golden/*.json`; known remaining findings are explained in `testing/README.md`.
 - `ics55io` — generated IO library (c4m-flexio port, `hacking/io_gen`; views committed in
   `iocell_gen/ics55io`, installed by install.sh; the only IO library and the default, the vendor IO is excluded).
-  **Experimental: not silicon proven, not ESD / latch-up qualified (ESD MOS rules ESDN_* / ESDP_*
-  not evaluated), no power-on control: VDD up before IOVDD, IOVDD down before VDD (SYMBI-91).**
+  **Experimental: not silicon proven, not ESD / latch-up qualified, no power-on control: VDD up before IOVDD, IOVDD down before VDD (SYMBI-91).**
   IO devices `nmod3p3_lp` / `pmod3p3_lp` (v2 OD): deck switches `IO=1825` / `TGOX_25`, set by the
   PDK config.tcl when `PAD_CELL_LIBRARY` is ics55io. Cells `C4MIO_*` 80 x 180 um, separate bond
   pad cell (`place_bondpad`, `PAD_EDGE_SPACING` 85), corner, fillers 1 .. 50 um (site 1 um: chip
-  configs need `PAD_SPACING_MULTIPLE 2`). Input stage on IOVDD (patch 0014): threshold 1.41 ..
+  configs need `PAD_SPACING_MULTIPLE 2`). ESD arrays (2026-12-07, patch 0015, `hacking/io_gen/ics55io/esd.py`,
+  switch `ICS55IO_ESD=0`): every clamp / driver under ESDIOE with SAB drain ballast and ESD1, rail clamp
+  28 x 38 um, pads 6 x 30 N / 10 x 31 P (one footprint for all drive strengths); ESDN_* / ESDP_* / ESD_*
+  pass in KLayout and Calibre; iovdd track 5 um higher; HBM only estimated (`ESD_ESTIMATES.md`, ~2 kV
+  under stated assumptions, not qualified). Input stage on IOVDD (patch 0014): threshold 1.41 ..
   1.75 V. Liberty: ngspice characterization of the schematic (pre-layout, `sim/char.py`), 5
   corners. Ring settings `libs.tech/librelane/ics55io/config.tcl`; views rebuilt by
   `hacking/io_gen/views/mkviews.sh`; regression testcases `drc_ics55io` / `lvs_ics55io`.

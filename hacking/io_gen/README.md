@@ -1,10 +1,9 @@
 # Generated IO cells for ICS55 (experimental)
 
-> **ESD MOS rules not evaluated.** The ESD rules of the deck (ESDN_* / ESDP_*: finger width
-> 30 .. 40 um, total width, SAB drain ballast, ESD implant, source contact enclosure, L) only
-> act inside the ESDIOE marker, which is not drawn on these cells. "DRC clean" below does not
-> include them. Drawn on the clamps (experiment, NOTES.md), the clamps fail several of them by
-> construction.
+> **ESD devices: rule compliant, not qualified.** Since 2026-12-07 every clamp and driver array
+> is an ESD device of the DRC deck (ESDIOE, SAB drain ballast, ESD1 on the NMOS drains; section
+> "Step 5"), and the ESD rules ESDN_* / ESDP_* / ESD_* pass in KLayout and Calibre. No TLP or HBM
+> data exist; `ESD_ESTIMATES.md` has the netlist based estimates and their assumptions.
 
 Goal: our own IO library for ICS55, made with [c4m-flexio](https://gitlab.com/Chips4Makers/c4m-flexio)
 (Chips4Makers, PDKMaster framework). Reason: the ICS55 v2 vendor IO GDS
@@ -199,3 +198,41 @@ Results (run `work/out/lib` = the library, `work/out/v3` = before the supply stu
 - Regression testcases `drc_ics55io` (53 markers: NW1_R_1 18 on standalone corner / fillers,
   density) and `lvs_ics55io` (23 / 23 match) in `libs.tech/klayout/tech/testing`.
 - Chip (`demo_chip`): see the chip section of `../../iocell_gen/ics55io/README.md`.
+
+## Step 5: ESD device arrays (2026-12-07; ESD_ARRAY_LOG.md, ESD_ESTIMATES.md)
+
+Patch 0015 (`patches/0015-esd-array.patch`) extends c4m-flexio's clamp helper; the parameters are
+in `ics55io/esd.py` (one dataclass, `EsdArraySpec`), nothing else sizes the arrays. Every array of
+the library is drawn as an ESD device of the deck:
+
+| item | value | rule |
+|---|---|---|
+| marker | ESDIOE (232;12) over the array (+0.5 um) | the ESDN / ESDP rules apply only inside it |
+| unit finger | NMOS pad 30 um, PMOS pad 31 um, rail clamp 38 um | ESDN_12 / ESDP_9 (30 .. 40) |
+| L | 0.5 um (N and P) | ESDN_3, ESDP_3 (0.4 .. 0.5), PO_W_2f |
+| finger counts (even, source at both ends) | pad N 6 (180 um), pad P 10 (310 um), rail 28 (1064 um) | ESDN_13_R >= 150, ESDP_10_R >= 300 |
+| drain | SAB ring 0.06 um over each gate, silicided window 1.30 um from the gate, 1.0 um inside the active ends, drain CT 0.21 inside the window (drain 3.11 um) | ESDN_4 (and the SAB_S_4 waiver at exactly 0.06), ESDN_5..8 |
+| ESD implant | ESD1 (55;1) on the NMOS drains, 0.45 um from gate and active ends | ESDN_9..11, ESD_W/S/A |
+| source | CT 0.20 um from gate and active edges | ESDN_1, ESDN_2 |
+| gate poly ends | CT 0.45 um from the active, ring 0.6 um from the poly | SAB_S_6, NP_EN_3 / PP_EN_3 |
+| off fingers | gate to the source rail through re_ppo_sab 9.5 um wide (~2.2 kohm) | DRM ESD guide 4.4 (2 kohm); SAB_EX_4_R (SAB <= 10 um) |
+
+Use: the RC rail clamp of IOPadIOVdd / IOPadVdd (28 x 38 um, RC trigger and inverter
+unchanged); the drivers of every IOPadOut / TriOut / InOut (one footprint for all strengths:
+driven N / P fingers 1 / 1 (4 mA), 3 / 4 (16 mA), 5 / 7 (30 mA), the rest gate-off); IOPadAnalog
+(all fingers gate-off, before 20 + 20 small fingers). IOPadIn has no array (pad diodes only).
+Floor plan changes: the iovdd and secondiovss tracks are 5 um higher (iovdd 70 .. 125,
+secondiovss 130 .. 140; the 30 um NMOS array and the n diode above it need the room), the RC
+resistor is drawn as 20 x 10 squares (was 10 x 20, same 145 kohm), cells stay 80 x 180 um.
+Switch: `ICS55IO_ESD=0` builds the former unballasted arrays and track positions (layout XOR 0
+and identical CDL against the 2026-11-28 build, checked on IOPadOut4mA / IOPadIOVdd);
+`ICS55IO_ESD_SET="ballast=1.2,w_n=29"` overrides fields (negative controls),
+`ICS55IO_ESD_NOIMPLANT=1` drops ESD1.
+
+```bash
+./run.sh gen /work/out/lib $(cat views/cells.txt) PadRow
+JOBS=2 RING=1 ./regress.sh lib $(cat views/cells.txt) PadRow
+python3 sim/esd_sim.py work/out/lib        # HBM / diode estimates (ESD_ESTIMATES.md)
+```
+
+Results: see `ESD_ARRAY_LOG.md` (DRC KLayout / Calibre per cell, LVS, ERC, simulation).

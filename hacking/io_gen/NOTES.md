@@ -1,10 +1,9 @@
 # ICS55 port of c4m-flexio: decisions, guesses, findings
 
-> **ESD MOS rules not evaluated.** The ESD rules of the deck (ESDN_* / ESDP_*: finger width
-> 30 .. 40 um, total width, SAB drain ballast, ESD implant, source contact enclosure, L) only
-> act inside the ESDIOE marker, which is not drawn on these cells. "DRC clean" below does not
-> include them. Drawn on the clamps (experiment, NOTES.md), the clamps fail several of them by
-> construction.
+> **ESD devices since 2026-12-07** (README "Step 5", patch 0015, `ics55io/esd.py`): every clamp /
+> driver array is drawn under ESDIOE with SAB drain ballast and ESD1 and passes ESDN_* / ESDP_* /
+> ESD_*. Sections below that describe the unballasted arrays (ESD table, "ESD MOS rules on the
+> clamps") are the state before, which `ICS55IO_ESD=0` still builds.
 
 **Nothing here is silicon proven, ESD qualified or latch-up qualified.** DRC clean and LVS
 match say nothing about ESD robustness. Commands and results: README.md.
@@ -70,8 +69,10 @@ match say nothing about ESD robustness. Commands and results: README.md.
 | SUBCKTLVS | 313/12 | LVS only: the substrate of the iovss domain of IO pads, fillers and corners (y < cells_y = 148.5 um) is its own net (sub2Ring in the LVS deck), as in the vendor IO | no DRC rule reads 313/12 |
 | prBoundary | 351/12 | cell boundary (CHIPBLK, the PR boundary layer of the libraries) | CHIPEDGE / CHIPEDGE_EN_* (chip border rules); not reported on any of the generated cells |
 
-Not drawn: ESDIOE, NODRC, SRAMALL, LATCHUP, DEUPAD or any other waiver marker. Without ESDIOE
-the ESD MOS rules (ESDN_* / ESDP_*) are not checked; their values are used as guidance only.
+| ESDIOE | 232/12 | ESD device marker over every clamp / driver array (since 2026-12-07) | ESDN_* / ESDP_* apply inside; SAB_S_4 / SAB_S_5 / SAB_R_2 / PO_L_1 are waived inside (SAB over the gate, 0.06 um) |
+| ESD1 | 55/1 | ESD implant on the NMOS drains of the arrays (DRM ESD NMOS device; foundry recipe for the OD devices not confirmed) | ESD_W/S/A_*, ESDN_9..11 |
+
+Not drawn: NODRC, SRAMALL, LATCHUP, DEUPAD or any other waiver marker.
 
 Why SUBCKTLVS: in a single cell the LVS deck's bulk (cell extent + 0.1 um) wraps around the
 n-well rows at the cell edges and joins the iovss substrate (clamps, diodes) with the core vss
@@ -123,6 +124,7 @@ below) for the latch-up rules to see them as power pads.
 | 0012 | IOPadIOVss pad fingers only up to the first track segment (metal density) |
 | 0013 | guard ring contacts >= 0.07 um from the ring ends (rings of abutted cells merge: CT_S_1) |
 | 0014 | LevelDown: IOVDD powered input stage (two OD inverters on iovdd / vss in the empty IO row of the cell, in front of the hv inverter), circuit and layout; see "IOVDD input stage" below |
+| 0015 | ESD device arrays (ESDIOE, SAB drain ring with silicided window, ESD1, source contact spacing, per-array finger count / width, ~2 kohm gate tie-off), plus two tap segment fixes in `draw_trackconn` for tall clamps / the moved iovdd track; parameters in `ics55io/esd.py`, see README "Step 5" |
 
 Each patch is enabled or tuned by an attribute set on the IOSpecification in ics55io/io.py;
 without it the code behaves as upstream.
@@ -140,6 +142,8 @@ poly without implant, NP_S_1, PP_R_1, NP_EN_3). Checked by DRC (ACT_R_1, NP/PP r
 on every cell.
 
 ## ESD (nothing is qualified; sizes partly guessed)
+
+The table below is the state before the ESD arrays (2026-12-07: README "Step 5", ESD_ESTIMATES.md).
 
 Protection scheme of c4m-flexio as used here (pad at the cell bottom): every signal pad has a
 dual diode (pad -> iovdd p+/n-well diode, iovss -> pad n+/p-sub diode, `DCPDiode` /

@@ -76,7 +76,7 @@ complete rule set; nothing is relaxed or waived. Markers of the goldens (KLayout
 |----------|---------|-------|----------------------|
 | `drc_stdcell_9T{S,H,L}VT` | 24033 / 24034 / 24034 | 13 / 14 / 14 | LU_S_2_NTAP 12532, LU_S_2_PTAP 10774, NW1_R_1 717, density minima (identical to Calibre per marker, `golden/README.md`) |
 | `drc_abut_9T{S,H,L}VT` | 23024 (SVT); HVT / LVT goldens still 23167 (update run stopped, see `golden/README.md`) | 8 | LU_S_2_NTAP 11794, LU_S_2_PTAP 10406, NW1_R_1 819, density minima |
-| `drc_ics55io` | 53 | 19 | NW1_R_1 18 (wells of the standalone Corner / fillers, tapped by the ring neighbours in a pad ring), density minima / gradients (`*_D_*`) |
+| `drc_ics55io` | 52 | 18 | NW1_R_1 18 (wells of the standalone Corner / fillers, tapped by the ring neighbours in a pad ring), density minima / gradients (`*_D_*`; 2026-12-07: the ESD arrays changed the AA / M1 / PO density windows only) |
 
 - Standard cells: only latch-up (`LU_S_2_*`, the wrapped cells have no taps), untapped wells
   (`NW1_R_1`) and density minima (`*_D_*_min`, not a filled chip).

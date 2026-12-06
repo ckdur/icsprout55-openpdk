@@ -1,0 +1,355 @@
+c4m-flexio: ESD device arrays (ICS55 port, spec.esd_array from ics55io/esd.py). Every clamp /
+driver array drawn by _helpers.clamp gets ESDIOE over the array, a SAB ring over each drain
+(0.06 um over the gate, silicided contact window >= 1.29 um from the gate and >= 1 um inside the
+drain active ends), the ESD implant ESD1 in the NMOS drains and source contacts >= 0.15 um from
+gate and active edges (rules ESDN_1 .. 12 / ESDP_1 .. 9). Finger counts / width per array
+(fab.clamp(w=...), add_nclamp_inst(kind="pad" | "rail")) and a wider gate tie-off resistor of
+the off fingers. Without spec.esd_array the code behaves as before.
+
+--- a/c4m/flexio/cell.py	2026-12-06 23:15:29.949908134 +0900
++++ b/c4m/flexio/cell.py	2026-12-06 23:41:19.424962288 +0900
+@@ -426,6 +426,9 @@
+                 if pclamp_actbb is None:
+                     # This is now for _PadIOVdd and no track is to be drawn now
+                     continue
++                # ICS55 port: tall (ESD) clamps cover whole segments, nothing to draw there
++                if (seg.top - _geo.epsilon) < nclamp_actbb.top:
++                    continue
+                 if ndio_actbb is None:
+                     if (seg.bottom -_geo.epsilon) < nclamp_actbb.top:
+                         if (seg.top + _geo.epsilon) > nclamp_actbb.top:
+@@ -636,14 +639,21 @@
+         )
+ 
+         for seg in acttrack_segs[:-1]:
++            # ICS55 port: a segment starting less than 0.6 um above the p diode keeps 0.6 um
++            # (MET1_S_3 / ACT_S_1 to the diode guard ring; with the ESD arrays the iovdd track
++            # moved and a segment started 0.01 um above it)
++            if (pdio_actbb is not None) and (0.0 < (seg.bottom - pdio_actbb.top) < 0.6):
++                seg = _spec._SegmentSpecification(bottom=(pdio_actbb.top + 0.6), top=seg.top)
+             if pclamp_actbb is None:
+                 if pdio_actbb is None:
+                     # _PadIOVdd only has top seg at the moment
+                     continue
+                 else:
+                     # pdio is on left
++                    # ICS55 port: a segment remainder above the diode thinner than 1 um is
++                    # not drawn as a full width strip (0.01 um slivers: ACT_S_1, MET1_S_*)
+                     if (seg.bottom -_geo.epsilon) < pdio_actbb.top:
+-                        if (seg.top - _geo.epsilon) < pdio_actbb.top:
++                        if (seg.top - 1.0) < pdio_actbb.top:
+                             shape = _geo.Rect(
+                                 left=pdio_actbb.right, bottom=seg.bottom,
+                                 right=cell_width, top=seg.top,
+@@ -1792,14 +1802,22 @@
+ 
+     def add_nclamp_inst(self, *,
+         ckt: _ckt.CircuitT, n_trans: int, n_drive: int, rows: Optional[int]=None,
+-        pad: _ckt.CircuitNetT,
++        pad: _ckt.CircuitNetT, kind: str="pad",
+     ) -> None:
+         fab = self.fab
+         nets = ckt.nets
+ 
+         if (n_trans != 0) or (n_drive != 0):
++            # ICS55 port: ESD arrays (spec.esd_array, ics55io/esd.py) set their own finger
++            # counts and width; kind: "pad" (driver / pad clamp) or "rail" (RC rail clamp)
++            w = None
++            esd = getattr(fab.spec, "esd_array", None)
++            if esd is not None:
++                n_trans, n_drive, rows, w = esd.clamp_params(
++                    type_="n", n_trans=n_trans, n_drive=n_drive, kind=kind,
++                )
+             c_clamp = fab.clamp(
+-                type_="n", n_trans=max(n_trans, n_drive), n_drive=n_drive, rows=rows,
++                type_="n", n_trans=max(n_trans, n_drive), n_drive=n_drive, rows=rows, w=w,
+             )
+             i_clamp = ckt.instantiate(c_clamp, name="nclamp")
+             nets["iovdd"].childports += i_clamp.ports["iovdd"]
+@@ -1816,7 +1834,17 @@
+         nets = ckt.nets
+ 
+         if (n_trans != 0) or  (n_drive != 0):
+-            c_clamp = fab.clamp(type_="p", n_trans=max(n_trans, n_drive), n_drive=n_drive)
++            # ICS55 port: ESD arrays, see add_nclamp_inst
++            w = None
++            rows = None
++            esd = getattr(fab.spec, "esd_array", None)
++            if esd is not None:
++                n_trans, n_drive, rows, w = esd.clamp_params(
++                    type_="p", n_trans=n_trans, n_drive=n_drive, kind="pad",
++                )
++            c_clamp = fab.clamp(
++                type_="p", n_trans=max(n_trans, n_drive), n_drive=n_drive, rows=rows, w=w,
++            )
+             i_clamp = ckt.instantiate(c_clamp, name="pclamp")
+             nets["iovdd"].childports += i_clamp.ports["iovdd"]
+             nets["iovss"].childports += i_clamp.ports["iovss"]
+@@ -1910,7 +1938,7 @@
+         self.add_clamp_nets(ckt=ckt, add_p=False)
+         self.add_nclamp_inst(
+             ckt=ckt, n_trans=spec.clampcount, n_drive=spec.rcclampdrive, rows=spec.rcclamp_rows,
+-            pad=pad,
++            pad=pad, kind="rail",
+         )
+         ngate = nets["ngate"]
+ 
+--- a/c4m/flexio/factory.py	2026-12-06 23:15:29.950036843 +0900
++++ b/c4m/flexio/factory.py	2026-12-06 23:21:38.210657476 +0900
+@@ -172,7 +172,7 @@
+ class _Clamp(_cell.FactoryCellT):
+     def __init__(self, *,
+         name: str, fab: "IOFactory", type_: str, n_trans: int, n_drive: int,
+-        rows: int,
++        rows: int, w: Optional[float]=None,
+     ):
+         assert (
+             (type_ in ("n", "p")) and (n_trans > 0) and (0 <= n_drive <= n_trans)
+@@ -221,7 +221,7 @@
+ 
+         _l_clamp = _hlp.clamp(
+             fab=fab, ckt=ckt, type_=type_, rows=rows,
+-            source_net=source, drain_net=pad, gate_nets=gate_nets,
++            source_net=source, drain_net=pad, gate_nets=gate_nets, w=w,
+         )
+         clampact_bounds = _l_clamp.bounds(mask=active.mask)
+         clamppoly_bounds = _l_clamp.bounds(mask=poly.mask)
+@@ -249,6 +249,15 @@
+                     clampox_bounds.height + 2*s + 2*comp.guardring_width,
+                 )
+ 
++        # ICS55 port: ESD arrays, gate poly ends further from the inner ring (room for the
++        # NP / PP border between the gate implant and the ring tap implant, NP_EN_3 / PP_EN_3)
++        esd = getattr(spec, "esd_array", None)
++        if esd is not None:
++            innerguardring_height = max(
++                innerguardring_height,
++                clamppoly_bounds.height + 2*esd.ring_poly_s + 2*comp.guardring_width,
++            )
++
+         innerguardring_width = (spec.monocell_width - 2*comp.guardring_pitch)
+         outerguardring_height = innerguardring_height + 2*comp.guardring_pitch
+ 
+@@ -374,6 +383,10 @@
+             assert off is not None
+             res = spec.nres if type_ == "n" else spec.pres
+             w = max(res.min_width, comp.minwidth4ext_polywithcontact)
++            # ICS55 port: ESD array, gate tie-off of the off fingers ~2 kohm (DRM ESD guide)
++            esd = getattr(spec, "esd_array", None)
++            if esd is not None:
++                w = max(w, esd.roff_w)
+             # Make resistor poly as high as the active of the clamp transistor
+             assert res.min_contact_space is not None
+             h = (
+@@ -5848,7 +5861,7 @@
+ 
+     def clamp(self, *,
+         type_: str, n_trans: int, n_drive: int, rows: Optional[int]=None,
+-        create_cb: Optional[Callable[[ClampT], None]]=None,
++        create_cb: Optional[Callable[[ClampT], None]]=None, w: Optional[float]=None,
+     ) -> ClampT:
+         s = "Clamp_{}{}N{}D".format(
+             type_.upper(),
+@@ -5859,10 +5872,13 @@
+             rows = self.spec.clampnmos_rows if type_ == "n" else self.spec.clamppmos_rows
+         else:
+             s += f"{rows}R"
++        if w is not None:
++            # ICS55 port: finger width in the name (ESD arrays, e.g. W38 = 38 um)
++            s += "W{}".format(f"{w:g}".replace(".", "p"))
+ 
+         return self.getcreate_cell(
+             name=s, cell_class=_Clamp, create_cb=create_cb,
+-            type_=type_, n_trans=n_trans, n_drive=n_drive, rows=rows,
++            type_=type_, n_trans=n_trans, n_drive=n_drive, rows=rows, w=w,
+         )
+ 
+     def filler(self, *,
+--- a/c4m/flexio/_helpers.py	2026-12-06 23:15:29.950427560 +0900
++++ b/c4m/flexio/_helpers.py	2026-12-06 23:17:17.324043359 +0900
+@@ -28,8 +28,14 @@
+     name: str="clamp", fab: "_fab.IOFactory", ckt: _ckt._Circuit, type_: str,
+     rows: int, source_net: _ckt._CircuitNet, drain_net: _ckt._CircuitNet,
+     gate_nets: Collection[_ckt._CircuitNet], bulk_net: Optional[_ckt._CircuitNet]=None,
++    w: Optional[float]=None,
+ ):
+     spec = fab.spec
++    # ICS55 port: ESD device array (spec.esd_array, ics55io/esd.py): ESDIOE marker, SAB drain
++    # ballast ring with a silicided contact window per drain, ESD implant on the NMOS drains,
++    # source contacts away from gate and active ends; finger width per array (w)
++    esd = getattr(spec, "esd_array", None)
++    w_override = w
+     comp = fab.computed
+     layoutfab = fab.layoutfab
+     tech = fab.tech
+@@ -44,7 +50,7 @@
+     layout = layoutfab.new_layout()
+     if type_ == "n":
+         mos = spec.clampnmos
+-        w = spec.clampnmos_w
++        w = spec.clampnmos_w if w_override is None else w_override
+         l = spec.clampnmos_l
+         implant = ionimplant
+         tapimplant = spec.clamppmos.implant[0] if spec.clamppmos.implant else None
+@@ -53,7 +59,7 @@
+         ch_well_args = {}
+     elif type_ == "p":
+         mos = spec.clamppmos
+-        w = spec.clamppmos_w
++        w = spec.clamppmos_w if w_override is None else w_override
+         l = spec.clamppmos_l
+         implant = iopimplant
+         tapimplant = spec.clampnmos.implant[0] if spec.clampnmos.implant else None
+@@ -64,12 +70,28 @@
+         raise AssertionError("Internal error: clamp mos type")
+     if bulk_net is None:
+         bulk_net = source_net
++    if esd is not None:
++        assert rows == 1, "ESD array: one row of fingers"
++        assert not spec.add_clampsourcetap, "ESD array: no source taps"
++        gatecont_space = esd.gate_ct_s
++        sourcecont_space = esd.src_ct_s
++        draincont_space = esd.ballast + esd.win_ct_enc
++        src_enc = _prp.Enclosure((esd.src_ct_s, esd.src_ct_s))
++        drn_enc = _prp.Enclosure((
++            cont.min_bottom_enclosure[cont.bottom.index(active)].max(),
++            esd.win_aa_enc + esd.win_ct_enc,
++        ))
++    else:
++        gatecont_space = spec.clampgate_gatecont_space
++        sourcecont_space = spec.clampgate_sourcecont_space
++        draincont_space = spec.clampgate_draincont_space
++        src_enc = drn_enc = None
+ 
+     # Compupte row placement for the transistor
+     polypad_width = max(tech.computed.min_width(poly, up=True, min_enclosure=False), l)
+     polypad_height = tech.computed.min_width(poly, up=True, min_enclosure=True)
+ 
+-    row_pitch = w + 2*spec.clampgate_gatecont_space + cont.width
++    row_pitch = w + 2*gatecont_space + cont.width
+     trans_height = rows*row_pitch
+ 
+     # Create cont shapes to add
+@@ -78,6 +100,7 @@
+             portnets={"conn": source_net}, prim=cont, **ch_well_args,
+             bottom=active, bottom_implant=implant, bottom_implant_enclosure=sd_enc,
+             bottom_height=w, columns=1,
++            **({} if src_enc is None else {"bottom_enclosure": src_enc}),
+         )
+     else:
+         impl_masks: list[_msk.DesignMask] = []
+@@ -188,6 +211,7 @@
+         portnets={"conn": drain_net}, prim=cont, **ch_well_args,
+         bottom=active, bottom_implant=implant, bottom_implant_enclosure=sd_enc,
+         bottom_height=w, columns=spec.clampdrain_contcolumns,
++        **({} if drn_enc is None else {"bottom_enclosure": drn_enc}),
+     )
+     drnchch_bounds = _l_drnch.bounds(mask=cont.mask)
+ 
+@@ -195,8 +219,8 @@
+     ngates = len(gate_nets)
+     ch_pitch = cont.width + cont.min_space
+     gate_pitch = ( # Average gate patch; actually pitch of middle of source/drain area
+-        0.5*srcchch_bounds.width + spec.clampgate_sourcecont_space
+-        + l + spec.clampgate_draincont_space
++        0.5*srcchch_bounds.width + sourcecont_space
++        + l + draincont_space
+         + 0.5*drnchch_bounds.width
+     )
+ 
+@@ -220,7 +244,7 @@
+         if (i % 2) == 0: # source
+             ch_net = sd1_net = source_net
+             sd2_net = drain_net
+-            x_trans = x_ch + 0.5*srcchch_bounds.width + spec.clampgate_sourcecont_space + 0.5*l
++            x_trans = x_ch + 0.5*srcchch_bounds.width + sourcecont_space + 0.5*l
+             if spec.clampgate_clampdrain_overlap is not None:
+                 assert spec.clampdrain_gatecont_space is not None
+                 clampdrain_left = x_trans + 0.5*l - spec.clampgate_clampdrain_overlap
+@@ -231,7 +255,7 @@
+         else: # drain
+             ch_net = sd1_net = drain_net
+             sd2_net = source_net
+-            x_trans = x_ch + 0.5*drnchch_bounds.width + spec.clampgate_draincont_space + 0.5*l
++            x_trans = x_ch + 0.5*drnchch_bounds.width + draincont_space + 0.5*l
+             if spec.clampgate_clampdrain_overlap is not None:
+                 assert spec.clampdrain_gatecont_space is not None
+                 clampdrain_left = (
+@@ -285,6 +309,12 @@
+                 right=actmos_bounds.left, top=actmos_bounds.top,
+             )
+             layout.add_shape(net=ch_net, layer=active, shape=rect)
++            if (esd is not None) and (ch_net == drain_net):
++                _esd_drain(
++                    layout=layout, esd=esd, type_=type_, x=x_ch,
++                    half=(0.5*drnchch_bounds.width + draincont_space),
++                    bottom=(y_trans - 0.5*w), top=(y_trans + 0.5*w),
++                )
+             if spec.clamp_clampdrain is not None:
+                 assert clampdrain_left is not None
+                 assert clampdrain_bottom is not None
+@@ -356,6 +386,12 @@
+         )
+         # Only add shape, implants may clash with tap implant.
+         layout.add_shape(net=ch_net, layer=active, shape=rect)
++        if (esd is not None) and (ch_net == drain_net):
++            _esd_drain(
++                layout=layout, esd=esd, type_=type_, x=x_ch,
++                half=(0.5*drnchch_bounds.width + draincont_space),
++                bottom=(y_trans - 0.5*w), top=(y_trans + 0.5*w),
++            )
+     assert active_right is not None
+ 
+     # ICS55 port: with an implant for both transistor types the gaps between the implant
+@@ -398,9 +434,51 @@
+         for extra in l_extra:
+             layout.add_shape(layer=extra, net=None, shape=r)
+ 
++    if esd is not None:
++        assert active_left is not None
++        poly_bb = layout.bounds(mask=poly.mask)
++        enc = esd.esdioe_enc
++        r = _geo.Rect(
++            left=min(active_left, poly_bb.left) - enc,
++            bottom=min(active_bottom - esd.sab_aa_ext, poly_bb.bottom) - enc,
++            right=max(active_right, poly_bb.right) + enc,
++            top=max(active_top + esd.sab_aa_ext, poly_bb.top) + enc,
++        )
++        layout.add_shape(layer=esd.esdioe, net=None, shape=r)
++
+     return layout
+ 
+ 
++def _esd_drain(*, layout, esd, type_: str, x: float, half: float, bottom: float, top: float):
++    """SAB ring with the silicided contact window and (NMOS) the ESD implant over one drain.
++
++    x: drain contact column centre; half: distance centre .. gate edge; bottom / top: drain
++    active ends (finger ends)."""
++    gl = x - half  # gate edges of the drain
++    gr = x + half
++    sl = gl - esd.sab_gate_ovl
++    sr = gr + esd.sab_gate_ovl
++    sb = bottom - esd.sab_aa_ext
++    st = top + esd.sab_aa_ext
++    wl = gl + esd.ballast
++    wr = gr - esd.ballast
++    wb = bottom + esd.win_aa_enc
++    wt = top - esd.win_aa_enc
++    assert (wr - wl) > 0.0 and (wt - wb) > 0.0, "ESD array: no drain window"
++    for r in (
++        _geo.Rect(left=sl, bottom=sb, right=wl, top=st),
++        _geo.Rect(left=wr, bottom=sb, right=sr, top=st),
++        _geo.Rect(left=wl, bottom=sb, right=wr, top=wb),
++        _geo.Rect(left=wl, bottom=wt, right=wr, top=st),
++    ):
++        layout.add_shape(layer=esd.sab, net=None, shape=r)
++    if (type_ == "n") and (esd.esd_implant is not None):
++        layout.add_shape(layer=esd.esd_implant, net=None, shape=_geo.Rect(
++            left=(gl + esd.esd1_gate_s), bottom=(bottom + esd.esd1_aa_enc),
++            right=(gr - esd.esd1_gate_s), top=(top - esd.esd1_aa_enc),
++        ))
++
++
+ def diamondvia(*,
+     fab, net, via, width, height, space, enclosure, center_via, corner_distance,
+ ):
