@@ -37,7 +37,7 @@ test design, own OpenROAD flow: `cd adpll_gen && make PDK=ics55`).
   Timing derate, uncertainty and output load are not validated.
 - State: `demo_counter` passes (Netgen + KLayout LVS, KLayout DRC only `CHIPEDGE_EN_1` unless `chip_level off`, see below); `adpll_gen` routes with
   0 violations, both LVS match, KLayout DRC = Calibre (density, CHIPEDGE), setup timing not met in its 1 GHz
-  digital paths. `demo_antenna` (4 mm die) and `demo_sim` use 9-track cells. `demo_chip` (since 2026-12-06): small `ics55io` chip, 0.9 x 0.9 mm, 16 pads (one IOVDD / IOVSS pair per side), seal ring + fill; Netgen and full-chip KLayout LVS match, KLayout DRC (deep, `chip_level auto`) 0 markers, density 25, see Known gaps. The former 1.6 mm run is kept as `demo_chip/runs/ics55io_1p6mm`. The regression (`testing/`) has 9-track and new IO testcases only.
+  digital paths. `demo_antenna` (4 mm die) and `demo_sim` use 9-track cells. `demo_chip` (since 2026-12-06): small `ics55io` chip, 0.9 x 0.9 mm, 16 pads (one IOVDD / IOVSS pair per side), seal ring + fill; Netgen and full-chip KLayout LVS match, KLayout DRC (deep, `chip_level auto`) 0 markers, density 25, see Known gaps; Calibre full deck: the same 25 density markers (identical boxes), 0 else (KLayout flat: OOM at 14 GB). The former 1.6 mm run is kept as `demo_chip/runs/ics55io_1p6mm`. The regression (`testing/`) has 9-track and new IO testcases only.
 - **The generated `ics55io` is the only IO library** (default since 2026-12-03). **The vendor v2 IO
   `IC055L_GPIO3P3V_CDG` is excluded from our PDK by decision of 2026-12-06** (SYMBI-94): its GDS has no active (2/1)
   and no drawn gate poly (41/1) layers, so no IO transistor can be extracted (LVS gave `no_layout_devices`, never a

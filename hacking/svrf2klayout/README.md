@@ -443,6 +443,14 @@ DRC
   the 3 KLayout-only rules 0. `demo_chip` with the new ring and fill: the 50 chip-level rules 0
   markers with `chip_level=auto` (Calibre identical on its 47); Calibre full deck unchanged per rule
   against the old ring.
+* Small `demo_chip` (0.9 mm, `runs/ics55io` final GDS with ring and fill, 2026-12-06): Calibre full
+  deck flat (`IO 1825`, `CHIPEDGE_CHECK YES`, density on; 713 checks, 32 s, LVHEAP 79 MB) gives 25
+  markers, all density: ACT_D_1_max 6, ACT_D_1_min 2, ACT_D_3 1, PO_D_1_min 1, PO_D_2_min 1,
+  MET1_D_1_max 4, MET1_D_3 1, M2_D_1_min 4, M2_D_3 1, M3_D_3 1, M4_D_3 1, M5_D_3 1, T4M2_D_3 1.
+  The flow's KLayout.Density (flat, `select _D_.`) has the same 25 with identical boxes; KLayout
+  DRC deep (`densityRules False`, `chip_level auto`) 0 markers = Calibre's 0 outside the density
+  rules (SRCK_* / CHIPEDGE_* included). KLayout flat did not fit in 14 GB: OOM (exit 137) after
+  832 s in the net extraction of the DRC connectivity (1.56 M contacts), 156 rules done.
 * Runtime fixes of 2026-11-17, each settled with Calibre on `tests/micro`:
   - `INTERACT` / `TOUCH` (no count): a contact in a single point (corner to corner, vertex on an
     edge) is no interaction in Calibre (`exp_pttouch`; NP_EN_3 was missed on XNOR2X0P5H7R, whose
