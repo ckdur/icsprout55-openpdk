@@ -37,7 +37,7 @@ test design, own OpenROAD flow: `cd adpll_gen && make PDK=ics55`).
   Timing derate, uncertainty and output load are not validated.
 - State: `demo_counter` passes (Netgen + KLayout LVS, KLayout DRC only `CHIPEDGE_EN_1` unless `chip_level off`, see below); `adpll_gen` routes with
   0 violations, both LVS match, KLayout DRC = Calibre (density, CHIPEDGE), setup timing not met in its 1 GHz
-  digital paths. `demo_antenna` (4 mm die) and `demo_sim` use 9-track cells. `demo_chip` (since 2026-12-06): small `ics55io` chip, 0.9 x 0.9 mm, 16 pads (one IOVDD / IOVSS pair per side), seal ring + fill; Netgen and full-chip KLayout LVS match, KLayout DRC (flat and deep, `chip_level auto`) 0 markers, KLayout / Calibre / OpenROAD antenna 0, density 29 (2026-12-07, rebuilt ics55io), see Known gaps; Calibre full deck of the 2026-12-06 chip: the same 25 density markers it had then (identical boxes), 0 else. The former 1.6 mm run is kept as `demo_chip/runs/ics55io_1p6mm`. The regression (`testing/`) has 9-track and new IO testcases only.
+  digital paths. `demo_antenna` (4 mm die) and `demo_sim` use 9-track cells. `demo_chip` (since 2026-12-06): small `ics55io` chip, 0.9 x 0.9 mm, 16 pads (one IOVDD / IOVSS pair per side), seal ring + fill; Netgen and full-chip KLayout LVS match, KLayout DRC (flat and deep, `chip_level auto`) 0 markers, KLayout / Calibre / OpenROAD antenna 0, density 7 with the density aware fill (29 before; run `ics55io_fill`, flow resumed from KLayout.Filler: KLayout DRC flat 0, Netgen + KLayout LVS match, all 7 IO / std cell intrinsic, see WP4), see Known gaps; Calibre full deck of the 2026-12-06 chip: the same 25 density markers it had then (identical boxes), 0 else. The former 1.6 mm run is kept as `demo_chip/runs/ics55io_1p6mm`. The regression (`testing/`) has 9-track and new IO testcases only.
 - **The generated `ics55io` is the only IO library** (default since 2026-12-03). **The vendor v2 IO
   `IC055L_GPIO3P3V_CDG` is excluded from our PDK by decision of 2026-12-06** (SYMBI-94): its GDS has no active (2/1)
   and no drawn gate poly (41/1) layers, so no IO transistor can be extracted (LVS gave `no_layout_devices`, never a
@@ -187,7 +187,20 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
   gives only netlist ports (`IOVDD`, `IOVSS`) a bond pad terminal; without one PSM has no source on VDD / VSS
   (`PSM-0025`, counted by `Checker.PowerGridViolations`). No `VSRC_LOC_FILES` needed.
 - WP4 (Chip flow): `KLAYOUT_FILLER_SCRIPT` = `libs.tech/klayout/tech/ics55_fill.py` (dummy AA / PO / MET1-5 /
-  T4M2 per the AADUM / PODUM / MnDUM / T4M2DUM rules; IO cells only get T4M2 fill), `KLAYOUT_DENSITY_RUNSET` =
+  T4M2 per the AADUM / PODUM / MnDUM / T4M2DUM rules incl. 0.4 from 45 degree metal). Density aware since
+  2026-12-07: measures every layer on the deck's density windows (D_1 / D_2 / D_3 gradient / global, same window
+  construction) before and after, generates all legal dummies, then thins them per 10 um bin to a per layer
+  `target` (AA 0.05 = only its minimum, PO all it can get, M1 0.40, M2 0.45, M3-T4M2 0.50) corrected window by window
+  (`max_margin` 0.03, `min_margin` 0.02, `grad_margin` 0.03; gradient pairs the drawn layout breaks beyond repair are
+  left alone, for AA / PO the whole gradient rule then). AA 1x1 and PO 0.92 share one 1.6 um lattice, AA first, so
+  PO gets the free sites (PO_D_1 >= 14 % is the binding rule with ics55io). IO cells are no longer kept out (fill in
+  the top cell, never in their hierarchy; under the bond pads and in the free parts of the pad ring; `exclude_layers`
+  restores the blanket keep-out). Ideas (not code) from the IHP SG13G2 filler, Apache-2.0. `demo_chip`: density
+  markers 29 -> 7, KLayout = Calibre (identical boxes), all IO / std cell intrinsic: ACT_D_1_max / MET1_D_1_max (drawn
+  AA 83 % / M1 84 % in the IOPadVss / IOPadOut16mA window), ACT_D_3 / MET1_D_3 (IO cells 67-83 % next to windows that
+  reach 45-62 % with full fill), PO_D_2_min (IO cells 6 % PO between 60 % AA, core rows 10-19 % without dummies or
+  poly in the 9-track fillers, edge windows with 20 um of PO-free seal ring); ~110 s instead of 21 s. An earlier
+  fill of the top cell is removed first (`--from KLayout.Filler` resumes refill cleanly). `KLAYOUT_DENSITY_RUNSET` =
   `ics55.drc` with `select _D_[0-9]` (the DRC step runs with `densityRules False`; the former `densityRules 0`
   had no effect), `KLAYOUT_SEALRING_SCRIPT` = `ics55_sealring.py` (DRM 3.3.46 / SRCK_*, drawn on the die edge,
   `PAD_EDGE_SPACING 20`; the deck reads SRINGBLK from 354;13, the DRM table says 354;12, both drawn). All three
@@ -390,8 +403,10 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
   `py_dict`): put every key of a `*_DEFINES` dict into one `dict create`, without brackets. (Fixed
   2026-11-28 for `KLAYOUT_DENSITY_DEFINES select`: it never reached KLayout.Density, which then ran the
   whole deck, ~4 h on the 1.6 mm ics55io chip. The run time with the filter is not measured yet.)
-- `ics55_fill.py` excludes only `^P65_1233_` (v1 IO) by default; the PDK config sets
-  `KLAYOUT_FILLER_DEFINES exclude_cells ^C4MIO_` (ics55io, the only IO library), a standalone run needs it too.
+- `ics55_fill.py`: `exclude_cells` (PDK config `^C4MIO_`) only matters with `exclude_layers` (empty by default
+  since the density control, 2026-12-07); the 7 remaining `demo_chip` density markers come from the ics55io cells
+  (AA / M1 up to 83 %, PO 6 %) and the PO-free 9-track filler rows, not from the fill (see WP4). The dummy block
+  rules `*_D_2` are not modelled (no L;3 blocks in the flow).
 
 Open work is tracked in the SymbioticEDA Plane tracker (bugs.ckdur.dev, workspace `symbioticeda`, label
 `icsprout55`, titles `[ICS55] ...`; SYMBI-47 is the umbrella ticket). Keep it in sync with this list.
