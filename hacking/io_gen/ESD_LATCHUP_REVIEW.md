@@ -191,3 +191,16 @@ The flat KLayout DRC of the whole 1.6 mm ring with the ESD / LU rules does not f
 | IOPadOut30mA, IOPadAnalog | identical, only `erc_nWell_not_to_power` 4 (E7, n-well belt) | identical |
 
 So the arrays add no new ERC class; E3 is closed, E7 / E9 / E4 stay.
+
+### Decision 2026-12-07: IOVDD ramp residual accepted
+
+The pulse while IOVDD ramps with VDD off (pad up to ~1.2 V for ~0.1 us, < 1 mA) is accepted: below the 2.0 V input-high level of a
+3.3 V receiver, no fix planned. The ics55io cells are considered usable as they are; open points are foundry data (SYMBI-97 seal ring,
+SYMBI-98 ESD assumptions) and SYMBI-96 (parasitics), all in Backlog. SYMBI-91 is Done.
+
+### Update 2026-12-07: IOPadIn has ESD arrays (patch 0017)
+
+IOPadIn now carries the pad arrays of the other pads (6 x 30 um N, 10 x 31 um P, ESDIOE / SAB / ESD1). Rows E9 and D9 above describe the
+earlier IOPadIn: it now matches standalone LVS in both tools (the array's p-tap ring joins the split iovss), and D9 no longer applies (it
+has MOS in the iovss region, ESD rules 0). Standalone non-matching cells: IOPadIOVdd, IOPadVdd, IOPadVss (goldens 20 match / 3 do not).
+IOPadIn HBM estimate ~2 kV like the analog pad (`ESD_ESTIMATES.md`), not qualified; "IOPadIn weakest" is closed.

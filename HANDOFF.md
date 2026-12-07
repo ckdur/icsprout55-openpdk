@@ -32,9 +32,22 @@ Uncommitted in the main repo (working tree):
   README), uncommitted there too; upstream's own `make unzip` still fetches the IO GDS into `IP/IO`.
 - SYMBI-96 (parasitic extraction correlation against foundry data) parked in Backlog by decision: accepted risk.
 
+2026-12-07 (uncommitted): full `demo_chip` flow with the rebuilt ics55io views (ESD arrays, power-on control,
+IOPadIn array), run `demo_chip/runs/ics55io_esd`, every step on: 0 route DRC / antenna / power grid, Netgen +
+KLayout LVS match, Magic DRC 0, KLayout antenna 0 (Calibre antenna runset on the final GDS 0, OpenROAD 0), KLayout
+DRC 0 (deep in the flow 35.6 min / 3.5 GB; flat 37 min / 5.3 GB), density 29 (was 25: new IO cell AA, explained in
+CLAUDE.md Known gaps), setup WS 8.47 ns (was 6.69: faster pad fall delay in the new liberty), hold 0.10 ns. Flat
+KLayout DRC of the chip fits now: generator change in `hacking/svrf2klayout/svrf_runtime.rb` (one netter per
+independent CONNECT group, `sv_split_netters`; big connectivity polygons registered as broken copies,
+`sv_conn_layer`), decks regenerated (`FINAL=1 /opt/ext/claude-scratch/diffclose/regen.sh`) and copied to the fork,
+regression drc_stdcell_9TSVT / lvs_stdcell_9TSVT / drc_ics55io / lvs_ics55io / ant_vehicle PASS. `demo_chip/config.yaml`
+switched to flat KLayout DRC (`flat: "1"`, `jobs: "1"`), checked in LibreLane (step rerun `78-klayout-drc`:
+37 min, 5.2 GB in an 8 GB container, 0 markers). Scratch: `/opt/ext/claude-scratch/chipfull`.
+
 Open:
-- `CT_EN_4a_4b_4c` memory on the pad contacts (ENC CT M1 OPPOSITE: 0.5 -> 5.5 GB alone) so the chip DRC fits the
-  8 GB flow; KLayout antenna runtime on a full chip.
+- Calibre full DRC deck on the new `demo_chip` GDS (`/opt/ext/claude-scratch/chipfull/chip_top.gds`) not re-run.
+- Density minima at the die edge (ACT_D_1_min, 19.4 - 19.9 %): the outer strip of the new IO cells has little AA;
+  fill under the bond pads or AA in the IO cells' outer strip would fix it (not done).
 - ESD review fixes for ics55io (`ESD_LATCHUP_REVIEW.md`): SYMBI-91 power-on control, more rail clamps.
 - Ask the foundry for the reference seal ring GDS (`SealRing_55nm_20231030_v1.1.gds`) and the NOSHRINK handling.
 - 28 remaining Calibre-vs-KLayout patterns (mostly count-only).

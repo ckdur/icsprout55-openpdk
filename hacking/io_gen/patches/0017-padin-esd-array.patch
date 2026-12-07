@@ -1,0 +1,29 @@
+c4m-flexio: ESD arrays on the input pad (ICS55 port, spec.esd_array.in_arrays from ics55io/esd.py).
+IOPadIn gets the pad NMOS / PMOS arrays of patch 0015 with every finger gate-off (as IOPadAnalog;
+finger counts and width from esd.clamp_params, kind "pad"); before, the ICS55 port had no clamp in
+IOPadIn (clampfingers 0), only the pad diodes. c4m-flexio's IOPadIn layout already handles a P
+clamp (pad M2 of the LevelDown joined to the clamp's pad M2). Without spec.esd_array, or with
+in_arrays 0, the cell is as before.
+
+--- a/c4m/flexio/factory.py	2026-12-07 10:00:31.115053001 +0900
++++ b/c4m/flexio/factory.py	2026-12-07 10:00:46.270966762 +0900
+@@ -5266,11 +5266,17 @@
+         pad = ckt.new_net(name="pad", external=True)
+ 
+         frame.add_pad_inst(ckt=ckt, net=pad)
++        # ICS55 port: with ESD arrays (spec.esd_array, esd.in_arrays) the input pad gets the
++        # gate-off pad arrays of the analog pad (finger counts / width from esd.clamp_params)
++        n_trans = spec.clampcount
++        esd = getattr(spec, "esd_array", None)
++        if (esd is not None) and esd.in_arrays:
++            n_trans = max(n_trans, 1)
+         frame.add_nclamp_inst(
+-            ckt=ckt, n_trans=spec.clampcount, n_drive=0, pad=pad,
++            ckt=ckt, n_trans=n_trans, n_drive=0, pad=pad,
+         )
+         frame.add_pclamp_inst(
+-            ckt=ckt, n_trans=spec.clampcount, n_drive=0, pad=pad,
++            ckt=ckt, n_trans=n_trans, n_drive=0, pad=pad,
+         )
+ 
+         frame.add_dcdiodes_inst(ckt=ckt, pad=pad)

@@ -220,7 +220,8 @@ the library is drawn as an ESD device of the deck:
 Use: the RC rail clamp of IOPadIOVdd / IOPadVdd (28 x 38 um, RC trigger and inverter
 unchanged); the drivers of every IOPadOut / TriOut / InOut (one footprint for all strengths:
 driven N / P fingers 1 / 1 (4 mA), 3 / 4 (16 mA), 5 / 7 (30 mA), the rest gate-off); IOPadAnalog
-(all fingers gate-off, before 20 + 20 small fingers). IOPadIn has no array (pad diodes only).
+(all fingers gate-off, before 20 + 20 small fingers); IOPadIn (all fingers gate-off, patch 0017;
+before: pad diodes only, see Step 7).
 Floor plan changes: the iovdd and secondiovss tracks are 5 um higher (iovdd 70 .. 125,
 secondiovss 130 .. 140; the 30 um NMOS array and the n diode above it need the room), the RC
 resistor is drawn as 20 x 10 squares (was 10 x 20, same 145 kohm), cells stay 80 x 180 um.
@@ -276,3 +277,46 @@ Results (run `work/out/poc`):
 - Simulation: `sim_results_v5.md` (VDD off: all four latch states, pad open / 0 V / 3.3 V; VDD
   ramps up / down; detector threshold and current at 9 corners; normal operation as v4).
 - Liberty re-characterized (the c2p -> pad / c2p_en -> pad arcs change by the delay above).
+
+## Step 7: ESD arrays on the input pad (2026-12-07; patch 0017, ESD_ESTIMATES.md)
+
+Patch 0017 (`patches/0017-padin-esd-array.patch`) gives IOPadIn the pad arrays of Step 5 with every
+finger gate-off, as IOPadAnalog: 6 x 30 um NMOS + 10 x 31 um PMOS (ESDIOE, SAB ballast, ESD1 on
+the N drains), sizes from `ics55io/esd.py` (`in_arrays`; `ICS55IO_ESD_SET="in_arrays=0"` drops them).
+Pad diodes, secondary protection (726 ohm + diodes), the LevelDown input stage, pins and the
+80 x 180 um footprint are unchanged; nothing else in the library changes (XOR 0 and identical CDL
+on the other 22 cells; `ICS55IO_ESD=0` IOPadIn XOR 0 / same CDL against `work/out/base`,
+`in_arrays=0` against `work/out/poc`). IOPadInOut* already have the driver arrays on the same pad
+(gate-off fingers included), so their input path needs nothing.
+
+```bash
+./run.sh gen /work/out/padin $(cat views/cells.txt) PadRow
+JOBS=2 RING=1 ./regress.sh padin IOPadVss IOPadIn IOPadVdd IOPadOut4mA IOPadIOVss IOPadTriOut4mA IOPadIOVdd IOPadAnalog Corner Bondpad PadRow
+python3 sim/esd_sim.py work/out/padin; JOBS=2 python3 sim/run_sim.py work/out/padin vin
+views/mkviews.sh out/padin ../../iocell_gen/ics55io
+```
+
+Results (run `work/out/padin`):
+- KLayout DRC (flat, IO=1825): IOPadIn density windows only (M2_D_1_min, PO_D_1_min, PO_D_2_min,
+  as before); with chip_level off and the recommended rules: no ESD* / LU* / SAB* marker. PadRow
+  clean except density; PadRing density windows 52 -> 55 (ACT_D_1_min, MET1_D_1_min, M2_D_3 +1).
+  Antenna PadRing 0.
+- Calibre (whole deck flat, IO=1825, chip_level off, recommended on): IOPadIn 751 rules, ESD* /
+  LU* / SAB* 0, same count as KLayout on every rule except the known V1_2a_R_2b_R (recommended,
+  frame vias, Calibre +10, as on every pad cell of Step 5). PadRow: the same (37 rules with
+  markers, density windows identical, V1_2a_R_2b_R Calibre +90 as before).
+- KLayout LVS: IOPadIn now **matches standalone** (the N array's p-tap ring on iovss joins the
+  secondiovss return that was split before: no SOFTCHK conflict), 4 + 4 OD MOS, 3 resistors;
+  PadRow / PadRing match; negative controls fail. Calibre LVS (`calibre_lvs.sh`, TGOX_25):
+  IOPadIn CORRECT (was INCORRECT, same split). Library: 20 match, 3 do not (IOPadIOVdd /
+  IOPadVdd / IOPadVss, iovss split as before).
+- ngspice: input threshold and pad -> p2c delay (ideal pad source) unchanged in all corners
+  (1.41 .. 1.75 V; tplh / tphl within 0.01 ps); pad leakage 0.01 -> 0.2 nA (tt), worst
+  11.6 nA (ff 125 C, as the Hi-Z output pads). HBM estimate as IOPadAnalog (ESD_ESTIMATES.md).
+- Liberty: only IOPadIn changes (pad pin capacitance 0.61 -> 0.85 pF incl. the 0.52 pF bond pad
+  estimate, as the InOut / analog pads; pad -> p2c tables within 0.1 ps).
+- Testing regression (libs.tech/klayout/tech/testing, goldens updated): `lvs_ics55io` 20 match /
+  3 do not (IOPadIn now matches); `drc_ics55io` 52 -> 54 markers, MET1_D_3 (density gradient) 2 -> 4.
+- Magic + netgen (`hacking/magic/testing/lvs_lib.py ics55io`): 15 match, 8 empty, once
+  `C4MIO_PowerOnDetect` (patch 0016) is in the flattened subcells (lvs_lib.py and
+  `libs.tech/librelane/ics55io/config.tcl`); Magic DRC (`drc_lib.py ics55io`): NW1_R_1 only, as before.

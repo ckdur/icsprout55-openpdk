@@ -1,4 +1,4 @@
-# ics55io: ESD robustness estimates of the ESD device arrays (2026-12-07)
+# ics55io: ESD robustness estimates of the ESD device arrays (2026-12-07; IOPadIn arrays: patch 0017)
 
 **Estimates, not a qualification.** No TLP, HBM, CDM or latch-up measurement of any ICS55 device or
 of these cells exists, and the foundry cannot be asked. Everything below is derived from the
@@ -8,7 +8,8 @@ whether the chip will pass.
 
 Harness: `sim/esd_sim.py OUTDIR` (ngspice in the tools container, tt models, 25 C), results of
 the library build in `work/out/lib/esd/results.txt`; the former unballasted cells
-(`ICS55IO_ESD=0`) in `work/out/noesd/esd/results.txt`.
+(`ICS55IO_ESD=0`) in `work/out/noesd/esd/results.txt`; with the IOPadIn arrays (patch 0017, also
+power-on control) in `work/out/padin/esd/results.txt`.
 
 ## Structures
 
@@ -16,8 +17,9 @@ the library build in `work/out/lib/esd/results.txt`; the former unballasted cell
 |---|---|---|---|
 | rail clamp | IOPadIOVdd (iovdd -> iovss), IOPadVdd (vdd -> iovss) | RC trigger (145 kohm, MOS capacitor ~7.3 pF, tau ~1.1 us) + inverter driving **28 x 38 um = 1064 um** `nmod3p3_lp`, L 0.5, ESDIOE, SAB ballast 1.30 um, ESD1 | main discharge path IOVDD -> IOVSS (active clamp; also a ballasted snapback device) |
 | digital pad driver | IOPadOut / TriOut / InOut 4, 16, 30 mA | **6 x 30 = 180 um NMOS** + **10 x 31 = 310 um PMOS** on the pad, all ballasted (ESDIOE, SAB, ESD1 on N); 1 / 3 / 5 N and 1 / 4 / 7 P fingers driven, the rest gate-off through a ~2.2 kohm poly resistor | secondary path: drain junction diodes (forward), snapback of the N array (PS) |
+| input pad (patch 0017) | IOPadIn | same 180 / 310 um arrays, all fingers gate-off, 726 ohm + secondary diodes before the input stage | as the analog pad |
 | analog pad | IOPadAnalog | same 180 / 310 um arrays, all fingers gate-off (gates via ~2.2 kohm to the source rail), 726 ohm + secondary diodes to the core side | as above |
-| pad diodes | every signal pad | DCPDiode pad -> iovdd (p+ / n-well), DCNDiode iovss -> pad (n+ / p-sub), 1.2 V types, 70 um2 / 116 um perimeter each | primary diodes of IOPadIn; in parallel to the array junctions elsewhere |
+| pad diodes | every signal pad | DCPDiode pad -> iovdd (p+ / n-well), DCNDiode iovss -> pad (n+ / p-sub), 1.2 V types, 70 um2 / 116 um perimeter each | in parallel to the array junctions (IOPadIn before patch 0017: the only primary diodes) |
 | VSS / IOVSS | IOPadVss | n+ diode iovss -> vss, p+ diode vss -> iovdd | unchanged (one direction only, see "left open") |
 
 ## Assumptions (all of them)
@@ -53,7 +55,8 @@ Pad diodes and array junctions, forward DC (pad -> iovdd / iovss -> pad):
 
 | cell | V at 10 mA | V at 100 mA | I at 1.5 V | I at 2.0 V |
 |---|---|---|---|---|
-| IOPadIn (pad diodes only, assumption 2) | 0.92 V | 1.10 V | 0.39 A | 0.76 A |
+| IOPadIn before patch 0017 (pad diodes only, assumption 2) | 0.92 V | 1.10 V | 0.39 A | 0.76 A |
+| IOPadIn with the arrays (patch 0017) | 0.65 V | 0.72 V | 29 A up / 17 A down | 49 / 29 A |
 | IOPadOut30mA / IOPadAnalog (diodes + 180 / 310 um array junctions, BSIM) | 0.65 V | 0.72 V | 29 A up / 17 A down | 49 / 29 A |
 
 The big array junctions dominate on the output / analog pads (the BSIM junction current has no
@@ -68,8 +71,9 @@ HBM, peak voltages (rail clamp in one IOPadIOVdd, RBUS 0.37 ohm per rail):
 | IOPadOut30mA PS (pad+ vs IOVSS) | 4.5 V | **7.5 V** | 10.8 V | 10.0 V |
 | IOPadOut30mA NS (pad- vs IOVSS) | -0.78 V | -0.81 V | -0.86 V | |
 | IOPadOut30mA PD (pad+ vs IOVDD) | 0.77 V | 0.78 V | 0.82 V | |
-| IOPadOut30mA ND (pad- vs IOVDD) | -4.7 V | **-8.5 V** (iovss at -7.7 V) | -9.8 V | |
-| IOPadIn PS / NS / PD / ND | | 10.6 / -2.6 / 2.6 / -10.1 V | | 11.3 V (PS) |
+| IOPadOut30mA ND (pad- vs IOVDD) | -4.7 V | **-8.5 V** (iovss at -7.7 V; -8.8 V with the power-on control, `work/out/padin`) | -9.8 V | |
+| IOPadIn PS / NS / PD / ND, pad diodes only (before patch 0017) | | 10.6 / -2.6 / 2.6 / -10.1 V | | 11.3 V (PS) |
+| IOPadIn PS / NS / PD / ND, with the arrays (patch 0017) | | **8.8** / -0.81 / 0.78 / **-8.8** V | | |
 | IOPadAnalog PS / NS / PD / ND | | 8.8 / -0.81 / 0.78 / -8.8 V | | 10.7 V (PS) |
 
 The clamp gate is driven to the bus voltage by the RC inverter within the first ns
@@ -97,17 +101,24 @@ The rail clamp conducts 1.2 A at 7.1 V as an active transistor (1.15 mA/um at Vg
   so whatever conduction that gives is included in the 7.5 V, but the trigger behaviour of
   those fingers in snapback is not known. ND relies on the rail clamp in
   the other direction (iovdd -> clamp -> iovss -> n diode / NMOS junction -> pad).
-- **IOPadIn** (no array): pad diodes + rail clamp only: PS 10.6 V at 2 kV, i.e. about 3 V above
-  the output pads because the 1.2 V pad diodes (1.3 ohm each, assumption 2) carry the whole
-  current. The input gates sit behind the 726 ohm secondary protection (secondary diodes clamp
-  them). Estimated 1 .. 2 kV; it is the weakest pad type now. A gate-off 180 um NMOS array (the
-  analog pad's) would bring it to the output pads' level (not done, space: see README).
+- **IOPadIn**: before patch 0017 pad diodes + rail clamp only: PS 10.6 V at 2 kV, about 3 V above
+  the output pads, because the 1.2 V pad diodes (1.3 ohm each, assumption 2) carried the whole
+  current; estimated 1 .. 2 kV, the weakest pad type. Patch 0017 adds the analog pad's gate-off
+  arrays (180 um N + 310 um P, ballasted, ESD1 on N; same footprint, the cell stays 80 x 180 um):
+  the cell now behaves exactly like IOPadAnalog in all four zaps (PS 8.8 V, NS -0.81 V, PD 0.78 V,
+  ND -8.8 V at 2 kV; the forward paths now go through the array junctions, < 0.9 V). PS / ND
+  reach the assumed Vt1 of the 180 um N array, which then snaps back in parallel to the clamp
+  path as on the analog / output pads. The input gates sit behind the 726 ohm secondary
+  protection (secondary diodes to iovdd / secondiovss clamp them), unchanged. Estimate: **~2 kV,
+  like the analog pad**, under the same assumptions. The pads with output drivers come out
+  ~1.3 V lower on PS (7.5 V) because the driven fingers couple to the pre-driver; the gate-off
+  arrays do not have that.
 - **IOPadAnalog**: 8.8 V PS at 2 kV (the arrays are gate-off and only add junctions; the
   difference to the output pads is the gate coupling of the driven fingers, which the analog pad
   does not have). Snapback of its 180 um N array covers PS as for the output pads.
 
 **Conclusion (estimate):** under assumptions 1 .. 6, **~2 kV HBM is plausible** for the output /
-bidirectional / analog pads and the rail, **1 .. 2 kV** for IOPadIn; before (unballasted 757 um
+bidirectional / analog / input pads and the rail (IOPadIn since patch 0017; before it 1 .. 2 kV); before (unballasted 757 um
 clamp, 4.4 / 6.66 um silicided fingers) the review estimated 0.5 .. 1 kV. This rests on snapback
 of ballasted devices whose Vt1 / Vh / It2 we do not know and on a 2-ohm-class diode assumption;
 **not qualified**. CDM is not analysed.
@@ -118,5 +129,5 @@ of ballasted devices whose Vt1 / Vh / It2 we do not know and on a 2-ohm-class di
   foundry accepts ESD1 on the v2 OD devices (DRM device table lists ESD NMOS = TGOX + NP + ESD1 +
   SAB + ESDIOE for the 3.3 V TG devices).
 - VSS <-> IOVSS back-to-back diodes (only iovss -> vss today).
-- A clamp array in IOPadIn, more supply pad pairs in a ring (ESD_LATCHUP_REVIEW.md fix 1).
+- More supply pad pairs in a ring (ESD_LATCHUP_REVIEW.md fix 1). (The IOPadIn array is done, patch 0017.)
 - CDM, power-on control (SYMBI-91).

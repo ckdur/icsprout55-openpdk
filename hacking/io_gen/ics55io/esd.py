@@ -45,6 +45,9 @@ class EsdArraySpec:
     # (NMOS, PMOS) fingers driven by the pre-driver, the others are gate-off (gate to the source
     # rail through roff). Before: NMOS 8.8 / 35 / 66 um, PMOS 26.6 / 106 / 200 um.
     drive: dict = field(default_factory=lambda: {2: (1, 1), 8: (3, 4), 15: (5, 7)})
+    # IOPadIn: the same pad arrays as the output pads, all fingers gate-off (patch 0017; the
+    # input pad had the pad diodes only). ICS55IO_ESD_SET="in_arrays=0" drops them again
+    in_arrays: int = 1
     # gate tie-off resistor of the off fingers (P+ poly with SAB, re_ppo_sab_2t 725.7 ohm/sq):
     # width; the length is set by the finger height (~29 um): ~2 kohm (DRM ESD guide 4.4)
     roff_w: float = 9.5          # SAB 9.9 um wide: SAB_EX_4_R applies to SAB > 10 um

@@ -37,7 +37,7 @@ test design, own OpenROAD flow: `cd adpll_gen && make PDK=ics55`).
   Timing derate, uncertainty and output load are not validated.
 - State: `demo_counter` passes (Netgen + KLayout LVS, KLayout DRC only `CHIPEDGE_EN_1` unless `chip_level off`, see below); `adpll_gen` routes with
   0 violations, both LVS match, KLayout DRC = Calibre (density, CHIPEDGE), setup timing not met in its 1 GHz
-  digital paths. `demo_antenna` (4 mm die) and `demo_sim` use 9-track cells. `demo_chip` (since 2026-12-06): small `ics55io` chip, 0.9 x 0.9 mm, 16 pads (one IOVDD / IOVSS pair per side), seal ring + fill; Netgen and full-chip KLayout LVS match, KLayout DRC (deep, `chip_level auto`) 0 markers, density 25, see Known gaps; Calibre full deck: the same 25 density markers (identical boxes), 0 else (KLayout flat: OOM at 14 GB). The former 1.6 mm run is kept as `demo_chip/runs/ics55io_1p6mm`. The regression (`testing/`) has 9-track and new IO testcases only.
+  digital paths. `demo_antenna` (4 mm die) and `demo_sim` use 9-track cells. `demo_chip` (since 2026-12-06): small `ics55io` chip, 0.9 x 0.9 mm, 16 pads (one IOVDD / IOVSS pair per side), seal ring + fill; Netgen and full-chip KLayout LVS match, KLayout DRC (flat and deep, `chip_level auto`) 0 markers, KLayout / Calibre / OpenROAD antenna 0, density 29 (2026-12-07, rebuilt ics55io), see Known gaps; Calibre full deck of the 2026-12-06 chip: the same 25 density markers it had then (identical boxes), 0 else. The former 1.6 mm run is kept as `demo_chip/runs/ics55io_1p6mm`. The regression (`testing/`) has 9-track and new IO testcases only.
 - **The generated `ics55io` is the only IO library** (default since 2026-12-03). **The vendor v2 IO
   `IC055L_GPIO3P3V_CDG` is excluded from our PDK by decision of 2026-12-06** (SYMBI-94): its GDS has no active (2/1)
   and no drawn gate poly (41/1) layers, so no IO transistor can be extracted (LVS gave `no_layout_devices`, never a
@@ -52,7 +52,7 @@ other programs). The PDK uses `jobs 2`; run one big job at a time with a contain
 decks release every derived layer after its last use (`release=0` off, `release_check=1`, `mem_log=1`, see
 `hacking/svrf2klayout/README.md`) and two quadratic region copies are fixed (`sv_conn_region`, `sv_enc_ray`; PO_S_14
 alone peaked at 2.2 GB on the PLL). Peak per process on 4000 cell designs and the PLL 2.0 - 2.3 GB -> 0.7 - 0.8 GB,
-mostly from the copy fix; the layer cache held 0.2 - 0.5 GB there. **Not measured on a filled full chip.** Compare
+mostly from the copy fix; the layer cache held 0.2 - 0.5 GB there. Filled small `demo_chip` (2026-12-07): flat 5.3 GB peak with one netter per independent CONNECT group (`sv_split_netters`; one flat netter for all 62 CONNECTs went past 14 GB), deep 3.5 GB. Compare
 reports with `hacking/svrf2klayout/lyrdb_diff.py`.
 
 ## Environment
@@ -304,7 +304,7 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
     Calibre. ERC checks of the runset are not translated (not part of the LVS verdict).
   - Since 2026-12-04 `SCONNECT` is a soft connection resolved like Calibre (SOFTCHK conflicts logged, a
     split texted net fails; `-rd soft_connect=hard` = former behaviour): the standalone ics55io pads
-    IOPadIn / IOPadIOVdd / IOPadVdd / IOPadVss do not match, as in Calibre (split `iovss`). SIZE follows
+    IOPadIOVdd / IOPadVdd / IOPadVss do not match, as in Calibre (split `iovss`; IOPadIn matches since its ESD arrays, patch 0017). SIZE follows
     Calibre's corner / BEVEL / STEP rules (LU_S_2_* = Calibre in flat mode; deep mode still differs on the
     9T container cell). `hacking/svrf2klayout/fuzz_drc.py` compares random windows per rule with
     Calibre (`tests/results/fuzz_rules.txt`: 319 agree, 88 count-only, 47 differ in a few pathological
@@ -315,7 +315,7 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
   - `ics55_antenna.drc`: the vendor antenna runset (`pv/DRC/*.ant`) through the same generator (incremental
     connectivity, per gate `ACCUMULATE`, diode allowance; runs flat). LibreLane `KLAYOUT_ANTENNA_RUNSET`.
     Semantics settled on `hacking/svrf2klayout/tests/antenna` (identical to Calibre on all 23 firing rules).
-    demo_chip (0.9 mm, flat): 5.5 - 7 min, 3.6 GB since 2026-12-06 (via stages without extraction, via arrays, diode copies; KLayout.Antenna enabled there).
+    demo_chip (0.9 mm, flat): 4 min 50 s, 2 GB, 0 markers on 2026-12-07 (Calibre antenna runset on the same GDS: 0, 4 s; OpenROAD 0) since 2026-12-06 (via stages without extraction, via arrays, diode copies; KLayout.Antenna enabled there).
   - Via array spacing (`V1_S_2`..`V4_S_2`, `CT_S_1a`): `hacking/svrf2klayout/cutspacing2lef.py` writes them into the
     tech LEFs as cut layer `SPACING s ADJACENTCUTS 3 WITHIN d` (also re-run after `itf2lef.py`); pdngen honours it
     (4 x 4 arrays at 0.13) but ignores the VIARULE GENERATE pitch.
@@ -336,13 +336,14 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
   `golden/*.json`; known remaining findings are explained in `testing/README.md`.
 - `ics55io` — generated IO library (c4m-flexio port, `hacking/io_gen`; views committed in
   `iocell_gen/ics55io`, installed by install.sh; the only IO library and the default, the vendor IO is excluded).
-  **Experimental: not silicon proven, not ESD / latch-up qualified, power-on control since 2026-12-07 (patch 0016, forces Hi-Z while VDD is off; residual pulse while IOVDD ramps with VDD off, bring VDD up first).**
+  **Experimental: not silicon proven, not ESD / latch-up qualified, power-on control since 2026-12-07 (patch 0016, forces Hi-Z while VDD is off; residual pulse while IOVDD ramps with VDD off accepted, bring VDD up first; the cells are usable, open points are foundry data, SYMBI-96..98).**
   IO devices `nmod3p3_lp` / `pmod3p3_lp` (v2 OD): deck switches `IO=1825` / `TGOX_25`, set by the
   PDK config.tcl when `PAD_CELL_LIBRARY` is ics55io. Cells `C4MIO_*` 80 x 180 um, separate bond
   pad cell (`place_bondpad`, `PAD_EDGE_SPACING` 85), corner, fillers 1 .. 50 um (site 1 um: chip
   configs need `PAD_SPACING_MULTIPLE 2`). ESD arrays (2026-12-07, patch 0015, `hacking/io_gen/ics55io/esd.py`,
   switch `ICS55IO_ESD=0`): every clamp / driver under ESDIOE with SAB drain ballast and ESD1, rail clamp
-  28 x 38 um, pads 6 x 30 N / 10 x 31 P (one footprint for all drive strengths); ESDN_* / ESDP_* / ESD_*
+  28 x 38 um, pads 6 x 30 N / 10 x 31 P (one footprint for all drive strengths; IOPadIn gate-off since
+  patch 0017, pad cap 0.61 -> 0.85 pF incl. bond pad); ESDN_* / ESDP_* / ESD_*
   pass in KLayout and Calibre; iovdd track 5 um higher; HBM only estimated (`ESD_ESTIMATES.md`, ~2 kV
   under stated assumptions, not qualified). Input stage on IOVDD (patch 0014): threshold 1.41 ..
   1.75 V. Liberty: ngspice characterization of the schematic (pre-layout, `sim/char.py`), 5
@@ -395,19 +396,24 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
 Open work is tracked in the SymbioticEDA Plane tracker (bugs.ckdur.dev, workspace `symbioticeda`, label
 `icsprout55`, titles `[ICS55] ...`; SYMBI-47 is the umbrella ticket). Keep it in sync with this list.
 
-- Full-chip KLayout LVS runs on the small `demo_chip` (2026-12-06: 0.9 mm, 16 ics55io pads, two counter macros,
-  fill and seal ring; `ICS55.KLayoutLVS` next to Netgen): match, 8 min 34 s, ~2.1 GB (deep); Netgen match. Flow
-  without KLayout DRC 12.5 min (8 GB container); route DRC / antenna / power grid 0, setup / hold WS 6.7 / 0.10
-  ns, IR drop 2.9 mV, Magic DRC (abstracts) 0, density 25 window markers (ACT / PO / MET1 / M2 / D_3 gradients).
-  KLayout DRC of that chip does **not** fit in 8 GB flat (~1.5 M contacts in the pad ring: the flat net
-  extraction of the DRC connectivity went past 7 GB, OOM with `jobs 1` and `jobs 2`); the chip runs it deep
-  (`flat 0`, `jobs 1`, `KLAYOUT_DRC_THREADS 4`): 39 min, **0 markers** with `chip_level auto` (all chip-level rules
-  ran), peak 7.3 GB RSS in `CT_EN_4a_4b_4c` (its `Y` = ENC CT M1 < 0.04 OPPOSITE on the pad contacts: 0.5 -> 5.5
-  GB alone, 207 s; `PO_S_14`, the deep net extraction, 471 s). Inside LibreLane in an 8 GB container it was
-  OOM-killed (and standalone with 32 threads): give the flow ~10 GB or `--skip KLayout.DRC`. Deep is not the
-  Calibre-verified mode (flat), no Calibre run of this chip yet. `KLayout.Antenna` (flat) is skipped there:
-  still running after 75 min. 9-track row pieces next to a macro halo shorter than a tap cell get no tap
-  (counter_2 at x 468: 132 `NW1_R_1`; at 452 clean).
+- Small `demo_chip` (0.9 mm, 16 ics55io pads, two counter macros, fill and seal ring), full flow with every step
+  on, rebuilt ics55io (ESD arrays, power-on control, IOPadIn array; run `runs/ics55io_esd`, 2026-12-07): 52.7 min
+  in a 16 GB container, peak 3.5 GB. Route DRC / OpenROAD antenna / power grid 0, Netgen + full-chip KLayout LVS
+  match (7 min 48 s), Magic DRC (abstracts) 0, KLayout antenna 0 (4 min 50 s, 2 GB; Calibre antenna runset on the
+  final GDS 0 as well), KLayout DRC 0 markers with `chip_level auto` (deep 35.6 min in the flow; flat, now the
+  demo_chip setting: 37 min, 5.2 GB peak in an 8 GB LibreLane container, 681 rules), IR drop 2.97 mV, setup / hold WS 8.47 / 0.10 ns, density 29
+  window markers. Against the 2026-12-06 run (old IO cells): setup WS 6.69 -> 8.47 ns (the worst path ends in
+  the 4 mA pad; its c2p -> pad fall delay at 10 pF, ss 125 C, went 7.14 -> 3.30 ns with the new driver
+  arrays, the path is now the rising edge, 5.48 ns); density 25 -> 29: ACT_D_1_max 6 -> 1 / MET1_D_1_max 4 -> 1
+  (the IO cell windows are below 80 % AA now) but ACT_D_1_min 2 -> 5 (the outer 15 um of the IO cells has 23 %
+  instead of 56 % AA, the edge windows over seal ring + bond pad + that strip drop to 19.4 - 19.9 %), and the
+  M3 / M5 / T4M2 D_3 gradient markers split from one ring-wide region into four (count only). Same instance count,
+  wire length, hold WS. Calibre full DRC deck not re-run on the new chip (the 2026-12-06 chip: 25 density, 0
+  else). Flat KLayout DRC used to OOM at 14 GB on this chip: the deck put all 62 CONNECT statements (main front
+  end, a second front-end copy `CT_1` / `*_EMPTY5`, the ESD copy `E*_EMPTY`, the seal ring) into one flat
+  netter; one netter per independent group (34) fixes it (`hacking/svrf2klayout/README.md`, "Flat
+  connectivity"). 9-track row pieces next to a macro halo shorter than a tap cell get no tap (counter_2 at x 468:
+  132 `NW1_R_1`; at 452 clean).
 - With the container's LibreLane 3.0.16, `Odb.CustomIOPlacement` makes the IO pins span the whole die (default pin
   length from the layer min AREA comes out ~10^6 too long when `IO_PIN_H_LENGTH` / `IO_PIN_V_LENGTH` are unset):
   `OpenROAD.IRDropReport` then fails with `PSM-0069` and `KLayout.Render` writes a zero-height image.

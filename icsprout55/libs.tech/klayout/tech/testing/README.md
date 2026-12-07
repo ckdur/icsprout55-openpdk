@@ -76,7 +76,7 @@ complete rule set; nothing is relaxed or waived. Markers of the goldens (KLayout
 |----------|---------|-------|----------------------|
 | `drc_stdcell_9T{S,H,L}VT` | 24033 / 24034 / 24034 | 13 / 14 / 14 | LU_S_2_NTAP 12532, LU_S_2_PTAP 10774, NW1_R_1 717, density minima (identical to Calibre per marker, `golden/README.md`) |
 | `drc_abut_9T{S,H,L}VT` | 23024 (SVT); HVT / LVT goldens still 23167 (update run stopped, see `golden/README.md`) | 8 | LU_S_2_NTAP 11794, LU_S_2_PTAP 10406, NW1_R_1 819, density minima |
-| `drc_ics55io` | 52 | 18 | NW1_R_1 18 (wells of the standalone Corner / fillers, tapped by the ring neighbours in a pad ring), density minima / gradients (`*_D_*`; 2026-12-07: the ESD arrays changed the AA / M1 / PO density windows only) |
+| `drc_ics55io` | 54 | 18 | NW1_R_1 18 (wells of the standalone Corner / fillers, tapped by the ring neighbours in a pad ring), density minima / gradients (`*_D_*`; 2026-12-07: the ESD arrays changed the AA / M1 / PO density windows only; IOPadIn arrays, patch 0017: MET1_D_3 2 -> 4) |
 
 - Standard cells: only latch-up (`LU_S_2_*`, the wrapped cells have no taps), untapped wells
   (`NW1_R_1`) and density minima (`*_D_*_min`, not a filled chip).
@@ -90,14 +90,15 @@ deep mode runs; since 2026-12-04 the `drc_stdcell_9T*` and `drc_abut_9TSVT` gold
 2026-12-04 (`results/status_2026-12-04.md`, flat, Calibre vs KLayout vs Magic / Netgen): identical on
 `drc_abut_9TSVT`, `drc_ics55io`, `demo_counter`, `adpll_gen` and in LVS verdict on every 9TSVT cell. The
 `drc_stdcell_9TSVT` container cell differs on `LU_S_2_PTAP`: Calibre has 10774 markers, KLayout 10734.
-The cause is `SIZE ... STEP ... BEVEL` (BEVEL is ignored). Calibre LVS of 4 ics55io pad cells is INCORRECT
+The cause is `SIZE ... STEP ... BEVEL` (BEVEL is ignored). Calibre LVS of 4 ics55io pad cells (3 since the IOPadIn ESD arrays of 2026-12-07) is INCORRECT
 with the default `SOFT_CHECK TRUE`: their `iovss` is split and joined only through the substrate. The KLayout
 deck makes `SCONNECT` a hard connect, so it matches. The pad ring of `demo_chip` is CORRECT in Calibre.
 
 ### LVS
 
 9-track: all 711 cells with devices match in each of SVT / HVT / LVT (the 8 `FILL*` cells have none).
-ics55io (`lvs_ics55io`, the 23 library cells of `ics55io/cell_list`): all match; the 15 IO pad cells
+ics55io (`lvs_ics55io`, the 23 library cells of `ics55io/cell_list`): 20 match, IOPadIOVdd / IOPadVdd /
+IOPadVss do not (split `iovss`, soft connection, as Calibre; IOPadIn matches since its ESD arrays, 2026-12-07); the 15 IO pad cells
 with devices extracted (the 8 corner / filler / bond pad cells have none). The subcells are not run
 alone: the generator's implant fix is drawn flat in each library cell, so a subcell by itself has no
 NP / PP and no devices. Calibre (DRC, the same `IO=1825`) gives the same counts per rule on the cells

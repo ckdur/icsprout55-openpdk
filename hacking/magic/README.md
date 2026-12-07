@@ -140,7 +140,7 @@ Results (2026-12-03, ICS55 v2):
 | check | result |
 |---|---|
 | LVS ICsprout55_9TSVT_basic | 711 match, 8 empty (fillers); without the reduction 677 / 34 mismatch (AND2X4, AOI21X2, DFFRNQX4, the X4 AO / OA, TBUFX6 / 8, ...) |
-| LVS ics55io | 15 match (every cell with devices), 8 empty (fillers, corner, bond pad) |
+| LVS ics55io | 15 match (every cell with devices), 8 empty (fillers, corner, bond pad); 2026-12-07 re-run with the ESD arrays, power-on control and IOPadIn arrays: the same after adding `C4MIO_PowerOnDetect` to the flattened subcells (without it the 9 output cells mismatched: its 4 OD MOS were not extracted) |
 | DRC stdcell_9TSVT / abut_9TSVT / ics55io | 0 Magic markers, KLayout 0 on the translated rules (its goldens only hold untranslated rules: LU_S_2, density, NW1_R_1) |
 | demo_counter (9TSVT, Classic flow) | Magic StreamOut, Magic DRC 0, Netgen LVS match (878 devices); KLayout DRC / LVS as before |
 | demo_counter, `MAGIC_EXT_USE_GDS: true` + `ICS55.SpiceExtraction` | Netgen LVS match (well pins tied in 15 subcircuits) |

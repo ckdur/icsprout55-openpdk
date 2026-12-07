@@ -35,7 +35,8 @@ REF = os.path.join(PDK, 'libs.ref')
 # the library cells. Magic derives device types per cell from the GDS, so these subcells are
 # flattened while reading (as libs.tech/librelane/ics55io/config.tcl does for LibreLane)
 ICS55IO_FLATGLOB = ['C4MIO_GuardRing_*', 'C4MIO_Level*', 'C4MIO_sc_*', 'C4MIO_SecondaryProtection',
-                    'C4MIO_Gate*', 'C4MIO_Clamp_*', 'C4MIO_RCClamp*', 'C4MIO_DC*']
+                    'C4MIO_Gate*', 'C4MIO_Clamp_*', 'C4MIO_RCClamp*', 'C4MIO_DC*',
+                    'C4MIO_PowerOnDetect']
 
 LIBS = {
     'ics55_LLSC_H7CR': dict(gds='ics55_LLSC_H7CR/gds/ics55_LLSC_H7CR_M2.gds',

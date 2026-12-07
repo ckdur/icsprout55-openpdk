@@ -160,6 +160,29 @@ the connectivity of the whole chip, 470 s, kept to the last `@CONN` rule, plus ~
 layers, CT / CT_1 / CTI ~1 M shapes each); the largest transients on top are `CT_S_2` (+0.95 GB,
 NOT CONNECTED space of CT) and `SAB_S_6` (+0.7 GB).
 
+### Flat connectivity (2026-12-07)
+
+Flat DRC of the filled small `demo_chip` ran out of 14 GB in its first net extraction (`PO_S_14`,
+memory growing ~1.2 GB/min). Measured on that chip (`/opt/ext/claude-scratch/chipfull/nx`): a plain
+flat netter of M1..T4M2 + CT + PO + SD takes 121 s / 1.2 GB; the deck's main CONNECT group (26 of the
+62 CONNECT statements, with the via parts and the CT / CTi pair) 310 s / 4.4 GB; the deck's copy of the
+front end (`CT_1`, `M1i_EMPTY5`, `PO_1` ..., another 1.33 M contacts, Calibre's separate node set) alone
+3.1 GB (224 s); the ESD copy (`E*_EMPTY`) 1.3 GB (peak RSS, each with the `PO_S_14` inputs). All 62 in one netter did not finish in 14 GB. The CONNECT
+statements form 34 independent layer groups; `sv_split_netters` gives each its own netter (flat only,
+`-rd conn_split=0`: one netter as before), extracted when a rule first asks for its nets. Net ids
+are prefixed with the group index (ids of different netters collide). An empty layer of a group
+(the floating rest of a via layer whose vias all join) returns an empty result (its netlist has no top
+circuit). Chip, full deck flat: 37 min, peak 5.3 GB, 0 markers.
+
+Also in flat runs, polygons over 512 points (`-rd break_points`) of a connectivity layer are
+registered as a broken copy (`sv_conn_layer`, not in place as in the antenna deck: the checks keep
+the drawn polygons); `sv_layer_nets` ANDs the copy's nets with the drawn layer, which merges the pieces
+per net again (`-rd conn_break=0`: off). On the chip that is ~100 polygons (pad ring guard rings,
+fill blocks), it did not change the memory on its own (the netter split did). Checks: the 17 rules
+with `@CONN` on the fuzz layout `fz_a1` (218 markers, 10 rules) identical to the former deck flat;
+with `break_points=32` / `8` one NW1_S_2 marker moves a vertex by 1 dbu on a skew edge (the re-merged
+pieces), same count; `drc_ics55io` / `drc_abut_9TSVT` flat identical (0 such markers).
+
 A use after release (a missing dependency) computes the layer again and logs a warning;
 `release_check=1` stops instead, and checks every global lookup against the dependencies of the
 rule / layer making it.
@@ -475,7 +498,11 @@ DRC
   The flow's KLayout.Density (flat, `select _D_.`) has the same 25 with identical boxes; KLayout
   DRC deep (`densityRules False`, `chip_level auto`) 0 markers = Calibre's 0 outside the density
   rules (SRCK_* / CHIPEDGE_* included). KLayout flat did not fit in 14 GB: OOM (exit 137) after
-  832 s in the net extraction of the DRC connectivity (1.56 M contacts), 156 rules done.
+  832 s in the net extraction of the DRC connectivity (1.56 M contacts), 156 rules done. Since
+  2026-12-07 (one netter per connectivity group, see "Flat connectivity" above) flat fits: the
+  chip with the rebuilt ics55io (ESD arrays, 1.33 M contacts) runs all rules flat in 37 min, peak
+  5.3 GB, 0 markers (`chip_level auto`, `densityRules False`), the same as deep (35.6 min, 3.5 GB in
+  the flow) and as Calibre's 0 outside the density rules.
 * Runtime fixes of 2026-11-17, each settled with Calibre on `tests/micro`:
   - `INTERACT` / `TOUCH` (no count): a contact in a single point (corner to corner, vertex on an
     edge) is no interaction in Calibre (`exp_pttouch`; NP_EN_3 was missed on XNOR2X0P5H7R, whose

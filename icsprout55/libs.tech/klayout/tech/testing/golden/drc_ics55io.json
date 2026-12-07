@@ -70,9 +70,10 @@
   }
  },
  "MET1_D_3": {
-  "count": 2,
+  "count": 4,
   "cells": {
-   "ALL": 2
+   "ALL": 3,
+   "C4MIO_IOPadInOut30mA|C4MIO_IOPadInOut4mA": 1
   }
  },
  "NW1_R_1": {

@@ -39,3 +39,12 @@ Calibre and KLayout; see V1_ESD_ANALYSIS.md section 4).
   IOPadIn INCORRECT (iovss split, as before, README of testing/); standalone PadRing INCORRECT on
   port count only (8 vs 13; nets / instances equal), identical on the baseline ring.
 - Not done: ERC 24-check comparison (scripts ready: /opt/ext/claude-scratch/esdarray/erc_chain.sh).
+- IOPadIn arrays (patch 0017, `esd.in_arrays`, run work/out/padin): the gate-off 180 / 310 um pad arrays
+  of IOPadAnalog fit the 80 x 180 um cell without floor plan changes (c4m-flexio's IOPadIn already
+  joins the LevelDown pad M2 to the P clamp). Other 22 cells XOR 0 / same CDL; ESD=0 and
+  in_arrays=0 reproduce the former IOPadIn (XOR 0, same CDL). KLayout DRC: density only; Calibre
+  whole deck on IOPadIn and PadRow = KLayout except the known V1_2a_R_2b_R; ESD* / LU* / SAB* 0.
+  LVS: IOPadIn now matches standalone (KLayout and Calibre), PadRow / PadRing match. HBM 2 kV:
+  PS 10.6 -> 8.8 V, NS -2.6 -> -0.81, PD 2.6 -> 0.78, ND -10.1 -> -8.8 V (= IOPadAnalog).
+  Input threshold / delay unchanged; liberty pad cap 0.61 -> 0.85 pF. Goldens: lvs_ics55io 20 / 3,
+  drc_ics55io 52 -> 54 (MET1_D_3 2 -> 4).

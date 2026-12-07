@@ -16,12 +16,13 @@ meta:
     # Magic reports some overlaps which can be ignored
     Checker.IllegalOverlap: null
 
-    # KLayout DRC (deep mode, chip_level auto: the seal ring of KLayout.SealRing is drawn, so
+    # KLayout DRC (flat, chip_level auto: the seal ring of KLayout.SealRing is drawn, so
     # the chip edge / seal ring rules run) and KLayout.Density run on this small chip. Run one
     # such flow at a time (memory, see KLAYOUT_DRC_DEFINES below and CLAUDE.md).
     # KLayout.Antenna runs (flat, KLAYOUT_ANTENNA_DEFINES of the PDK): ~7 min, 3.6 GB on this
     # chip since the via stage / via array / diode copy shortcuts of the deck (2026-12-06; it did
-    # not finish in 75 min before). OpenROAD's antenna check (CheckAntennas) runs as well.
+    # not finish in 75 min before; 2026-12-07 with the rebuilt ics55io: 4 min 50 s, 2 GB, 0, Calibre's
+    # antenna runset 0 as well). OpenROAD's antenna check (CheckAntennas) runs as well.
 
     # Magic DRC (translated subset of the Calibre deck, on the routing over the
     # cell abstracts, MAGIC_DRC_USE_GDS below) and Magic extraction + Netgen LVS
@@ -179,22 +180,19 @@ MACROS:
 
 # KLayout DRC: report, but do not fail (IO cell intrinsic findings, see CLAUDE.md).
 ERROR_ON_KLAYOUT_DRC: false
-# Density: report, but do not fail (25 window markers with the KLayout fill on this chip)
+# Density: report, but do not fail (29 window markers with the KLayout fill on this chip, 2026-12-07)
 ERROR_ON_KLAYOUT_DENSITY: false
 # chip_level auto: the chip border / seal ring rules run because SRINGBLK is drawn. The dict
 # replaces the PDK's value as a whole (repeat its keys; IO 1825 = ics55io devices).
-# Deep mode, 1 job: flat (the Calibre-verified mode) did not fit in 8 GB on this chip, the
-# ~1.5 M contacts of the pad ring make the flat net extraction of the DRC connectivity exceed it
-# (also with 1 job); deep mode peaks at 7.5 GB (CT_EN_4a_4b_4c) and takes ~37 min (2026-12-06).
-# The peak is the region of CT_EN_4a_4b_4c:Y (ENC CT M1 < 0.04 OPPOSITE on the ~1 M pad ring
-# contacts, alone 0.5 -> 5.5 GB, 207 s). Inside LibreLane that is too much for an 8 GB container
-# (OOM in CT_EN_4a_4b_4c; with 32 threads also standalone): give the flow ~10 GB, or run it with
-# `--skip KLayout.DRC --skip Checker.KLayoutDRC` and the deck by hand.
+# Flat (the Calibre-verified mode), 1 job: ~37 min, peak 5.3 GB, 0 markers (2026-12-07, since the
+# deck runs one netter per independent CONNECT group; before, the one flat netter of the ~1.3 M
+# pad ring contacts and their copies went past 14 GB). Deep (`flat: "0"`) also gives 0 markers:
+# 35.6 min, 3.5 GB in the flow. Give the container >= 8 GB; one such flow at a time.
 # 4 threads (the deck's default; LibreLane passes the number of CPUs otherwise)
 KLAYOUT_DRC_THREADS: 4
 KLAYOUT_DRC_DEFINES:
   densityRules: "False"
-  flat: "0"
+  flat: "1"
   jobs: "1"
   IO: "1825"
   chip_level: auto
