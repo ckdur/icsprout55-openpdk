@@ -236,3 +236,43 @@ python3 sim/esd_sim.py work/out/lib        # HBM / diode estimates (ESD_ESTIMATE
 ```
 
 Results: see `ESD_ARRAY_LOG.md` (DRC KLayout / Calibre per cell, LVS, ERC, simulation).
+
+## Step 6: power-on control (2026-12-07; SYMBI-91, NOTES.md "Power-on control", `sim_results_v5.md`)
+
+Patch 0016 (`patches/0016-power-on-control.patch`) adds a VDD detector on IOVDD
+(`C4MIO_PowerOnDetect`, between the two LevelUp shifters of GateDecode / GateLevelUpInv) and
+one forcing transistor per LevelUp (`LevelUpPOCN` / `LevelUpPOCP`, `LevelUpInvPOCN` /
+`LevelUpInvPOCP`): while VDD is below 0.45 .. 0.86 V (corners) every Out / TriOut / InOut pad is
+Hi-Z (ngate 0, pgate IOVDD), whatever state the latches hold. All new devices are OD 3.3 V; vdd
+only drives OD gates. Same cells, same 80 x 180 um footprint and pins; the change is inside the
+gate decoder (LevelUp rows), the ESD arrays are not touched. Parameters on the
+IOSpecification in `ics55io/io.py` (`poc*`); switch `ICS55IO_POC=0` builds the cells of Step 5
+(layout XOR 0 and identical CDL on all 23 library cells and PadRow).
+
+| | before (Step 5) | with power-on control |
+|---|---|---|
+| I(IOVDD), VDD off, worst latch state (4 mA / 30 mA cells) | 6.9 / 52 mA (crowbar or drive high into 0 V) | < 2.4 nA (all states end Hi-Z within 9 ns) |
+| I(IOVDD) static, VDD on, per output cell | < 0.01 uA | 0.31 .. 1.35 uA (tt 0.69 uA) |
+| output tpd into 10 pF | | +0.01 .. +0.07 ns (worst +2 %) |
+| supply order | VDD first, IOVDD last | free; residual: pad pulse to ~1.2 V for ~0.1 us during an IOVDD ramp below ~1.2 V |
+
+```bash
+./run.sh gen /work/out/poc $(cat views/cells.txt) PadRow
+JOBS=2 RING=1 ./regress.sh poc
+JOBS=2 python3 sim/run_sim.py work/out/poc      # 580 runs: drive hiz vin seq latch poc
+python3 sim/summarize.py work/out/poc/sim/results.txt   # tables of sim_results_v5.md
+views/mkviews.sh out/poc ../../iocell_gen/ics55io
+```
+
+Results (run `work/out/poc`):
+- KLayout DRC (IO=1825): every pad cell, PadRow and PadRing clean except density windows
+  (PadRow / PadRing same rules as Step 5); NW1_R_1 on the standalone corner / fillers as before.
+  Calibre (full deck, IO=1825) on IOPadOut4mA / 30mA, IOPadTriOut16mA, IOPadInOut4mA / 30mA and
+  PadRow: same count as KLayout on every rule (density only); ESD* / LU* / SAB* 0 in both.
+- KLayout LVS (TGOX_25): same verdicts as Step 5 (19 match, IOPadIOVdd / IOPadVdd / IOPadVss /
+  IOPadIn do not: iovss split, soft connect), PadRow / PadRing match, negative controls fail.
+  Calibre LVS (`calibre_lvs.sh`, TGOX_25): IOPadOut4mA / 30mA, IOPadTriOut16mA, IOPadInOut4mA /
+  30mA CORRECT.
+- Simulation: `sim_results_v5.md` (VDD off: all four latch states, pad open / 0 V / 3.3 V; VDD
+  ramps up / down; detector threshold and current at 9 corners; normal operation as v4).
+- Liberty re-characterized (the c2p -> pad / c2p_en -> pad arcs change by the delay above).

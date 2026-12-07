@@ -153,7 +153,7 @@ and no gate poly layers, so it cannot be checked by LVS or by the front-end DRC 
 (`ICsprout_55LLULP1233_IO_251013`) is deprecated and not installed either.
 
 `ics55io` is not silicon proven and **not ESD or latch-up qualified** (the ESD MOS layout rules are not
-evaluated on it). It has **no power-on control: VDD must be up before IOVDD, and IOVDD down before VDD.** Its
+evaluated on it). It has a power-on control (outputs Hi-Z while VDD is off); **bring VDD up before IOVDD** to avoid a short pulse while IOVDD ramps. Its
 output drive differs from the cell names and its liberty has no power data. Read `iocell_gen/ics55io/README.md`
 before using it. `demo_chip` is a chip with these pads.
 

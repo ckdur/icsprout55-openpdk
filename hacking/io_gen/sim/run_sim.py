@@ -12,7 +12,12 @@ LVS only shows layout == generator netlist; this checks that the netlist works. 
   seq     power sequencing: one supply at 0 V, static currents and pad current (pad 0 / 0.8 /
           2.0 / 3.3 V; with IOVDD off the pad is driven through 1 kohm)
   latch   VDD = 0 with IOVDD on: LevelUp latch state of the DC operating point, current per
-          forced latch state (.ic), supply ramps in both orders (up and down)
+          forced latch state (.ic; with the power-on control the state must end in Hi-Z), supply
+          ramps in both orders (up and down)
+  poc     power-on control (patch 0016): from each forced latch state with VDD = 0 (pad open /
+          0 V / 3.3 V) through a VDD ramp 0 -> VDD (gates must be Hi-Z before, follow the core
+          after), VDD ramp down with the output driving, VDD threshold of the Hi-Z forcing and
+          the static IOVDD current with VDD on (detector) at every corner
   vin also runs the input delay pad -> p2c (vdel_*) and extra supply combinations (VIN_EXTRA)
 Corners: tt / ss / ff / fnsp / snfp mos (with matching dio / res), -40 / 25 / 125 C, supplies
 nominal (1.2 / 3.3 V), low (1.08 / 2.97, with ss) and high (1.32 / 3.63, with ff).
@@ -27,7 +32,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 here = os.path.dirname(os.path.abspath(__file__))
 out = os.path.abspath(sys.argv[1])
-tests = sys.argv[2:] or ["drive", "hiz", "vin", "seq", "latch"]
+tests = sys.argv[2:] or ["drive", "hiz", "vin", "seq", "latch", "poc"]
 pdk = os.environ.get("PDK_NGSPICE",
                      "/home/ckdur/claude-fill/openpdk-v2/icsprout55/libs.tech/ngspice")
 jobs = int(os.environ.get("JOBS", "4"))
@@ -281,8 +286,10 @@ def deck_latchop(cell, mos, dr, vdd, vio, temp):
 
 
 def deck_latchic(cell, mos, dr, vdd, vio, temp, state, padv):
-    """VDD = 0, IOVDD on, LevelUp latches forced into one state with .ic (transient with uic,
-    the latch keeps the state on its own); pad open (1 Gohm), at 0 V or at IOVDD."""
+    """VDD = 0, IOVDD on, LevelUp latches forced into one state with .ic (transient with uic;
+    without power-on control the latch keeps the state on its own, with it every state ends in
+    Hi-Z); pad open (1 Gohm), at 0 V or at IOVDD. Values at 9.99 us, I(IOVDD) averaged over
+    9 .. 10 us; gates also at 0.2 us."""
     h, ports = header(cell, mos, dr, temp)
     ng, pg = GSTATES[state]
     ic = []
@@ -294,21 +301,28 @@ def deck_latchic(cell, mos, dr, vdd, vio, temp, state, padv):
     pad = "Rpad pad 0 1e9\n" if padv is None else f"Vpad pad 0 {padv}\n"
     d = h + supplies_off_vdd(ports, vio) + pad + inst(cell, ports, {})
     d += ".ic " + " ".join(ic) + "\n"
-    d += f""".tran 1n 2u uic
+    d += f""".tran 1n 10u uic
 .control
 run
-meas tran iio find i(Vio) at=1.99u
-meas tran ng find v(xdut.ngate) at=1.99u
-meas tran pg find v(xdut.pgate) at=1.99u
-meas tran vp find v(pad) at=1.99u
+meas tran iio avg i(Vio) from=9u to=10u
+meas tran ng find v(xdut.ngate) at=9.99u
+meas tran pg find v(xdut.pgate) at=9.99u
+meas tran ng0 find v(xdut.ngate) at=0.2u
+meas tran pg0 find v(xdut.pgate) at=0.2u
+meas tran vp find v(pad) at=9.99u
+meas tran ipk min i(Vio) from=1n to=10u
 let a = -iio
+let b = -ipk
 echo "RES iio $&a"
+echo "RES iio_peak $&b"
 echo "RES ngate $&ng"
 echo "RES pgate $&pg"
+echo "RES ngate_0u2 $&ng0"
+echo "RES pgate_0u2 $&pg0"
 echo "RES vpad $&vp"
 """
     if padv is not None:
-        d += 'meas tran ip find i(Vpad) at=1.99u\nlet b = -ip\necho "RES ipad_into_pad $&b"\n'
+        d += 'meas tran ip avg i(Vpad) from=9u to=10u\nlet b = -ip\necho "RES ipad_into_pad $&b"\n'
     d += ".endc\n.end\n"
     return d
 
@@ -358,6 +372,123 @@ meas tran ngf find v(xdut.ngate) at=4.9u
 meas tran pgf find v(xdut.pgate) at=4.9u
 echo "RES end_ngate $&ngf"
 echo "RES end_pgate $&pgf"
+.endc
+.end
+"""
+    return d
+
+
+def deck_pocup(cell, mos, dr, vdd, vio, temp, state, padv):
+    """Power-on control: IOVDD on, VDD = 0 until 3 us with the LevelUp latches forced into one
+    state (.ic), VDD (and c2p_en with it) ramps 3 -> 4 us, c2p 0 until 6 us then VDD (pad
+    drives low, then high). Gates must be Hi-Z before the ramp and follow the core after it."""
+    h, ports = header(cell, mos, dr, temp)
+    ng, pg = GSTATES[state]
+    ic = []
+    for k, hi in (("ngate", ng), ("pgate", pg)):
+        n = lu_nodes(cell)[k]
+        ic += [f"v({n}.lvld_n)={0 if hi else vio}", f"v({n}.lvld)={vio if hi else 0}",
+               f"v(xdut.{k})={vio if hi else 0}"]
+    srcs = (f"Vvdd vdd 0 PWL(0 0 3u 0 4u {vdd})\nVio iovdd 0 {vio}\nVss vss 0 0\n"
+            "Viovss iovss 0 0\n")
+    if "c2p_en" in ports:
+        srcs += f"Ven c2p_en 0 PWL(0 0 3u 0 4u {vdd})\n"
+    srcs += f"Vc2p c2p 0 PWL(0 0 6u 0 6.1u {vdd})\n"
+    pad = "Rpad pad 0 1e9\n" if padv is None else f"Vpad pad 0 {padv}\n"
+    d = h + srcs + pad + inst(cell, ports, {}) + ".ic " + " ".join(ic) + "\n"
+    d += f""".tran 2n 8u uic
+.control
+run
+meas tran ngoff find v(xdut.ngate) at=2.9u
+meas tran pgoff find v(xdut.pgate) at=2.9u
+meas tran ioff avg i(Vio) from=2.5u to=2.9u
+meas tran nglow find v(xdut.ngate) at=5.9u
+meas tran pglow find v(xdut.pgate) at=5.9u
+meas tran nghigh find v(xdut.ngate) at=7.9u
+meas tran pghigh find v(xdut.pgate) at=7.9u
+meas tran vrel find v(vdd) when v(xdut.ngate)={vio/2} rise=1 from=3u
+meas tran ipk min i(Vio) from=3u to=5.9u
+let a = -ioff
+let b = -ipk
+echo "RES off_ngate $&ngoff"
+echo "RES off_pgate $&pgoff"
+echo "RES off_iio $&a"
+echo "RES low_ngate $&nglow"
+echo "RES low_pgate $&pglow"
+echo "RES high_ngate $&nghigh"
+echo "RES high_pgate $&pghigh"
+echo "RES vdd_release $&vrel"
+echo "RES ramp_peak_iio $&b"
+"""
+    if padv is not None:
+        d += 'meas tran ip avg i(Vpad) from=2.5u to=2.9u\nlet c = -ip\necho "RES off_ipad $&c"\n'
+    d += ".endc\n.end\n"
+    return d
+
+
+def deck_pocdown(cell, mos, dr, vdd, vio, temp, drive):
+    """Power-on control: both supplies on, output driving (drive = "high" / "low"), VDD (and
+    the core outputs with it) ramps down 2 -> 3 us with IOVDD on; pad 10 pF + 100 kohm to
+    IOVSS. The output must end in Hi-Z; VDD where the driver is released."""
+    h, ports = header(cell, mos, dr, temp)
+    ramp = f"PWL(0 {vdd} 2u {vdd} 3u 0)"
+    srcs = f"Vvdd vdd 0 {ramp}\nVio iovdd 0 {vio}\nVss vss 0 0\nViovss iovss 0 0\n"
+    if "c2p_en" in ports:
+        srcs += f"Ven c2p_en 0 {ramp}\n"
+    srcs += f"Vc2p c2p 0 {ramp if drive == 'high' else 0}\n"
+    d = h + srcs + "Cpad pad 0 10p\nRpad pad 0 100k\n" + inst(cell, ports, {})
+    g, edge = ("pgate", "rise") if drive == "high" else ("ngate", "fall")
+    d += f""".tran 2n 6u
+.control
+run
+meas tran ngon find v(xdut.ngate) at=1.9u
+meas tran pgon find v(xdut.pgate) at=1.9u
+meas tran ngoff find v(xdut.ngate) at=5.9u
+meas tran pgoff find v(xdut.pgate) at=5.9u
+meas tran vpoff find v(pad) at=5.9u
+meas tran ioff avg i(Vio) from=5u to=5.9u
+meas tran vrel find v(vdd) when v(xdut.{g})={vio/2} {edge}=1 from=2u
+meas tran ipk min i(Vio) from=2u to=5.9u
+let a = -ioff
+let b = -ipk
+echo "RES on_ngate $&ngon"
+echo "RES on_pgate $&pgon"
+echo "RES off_ngate $&ngoff"
+echo "RES off_pgate $&pgoff"
+echo "RES off_vpad $&vpoff"
+echo "RES off_iio $&a"
+echo "RES vdd_release $&vrel"
+echo "RES ramp_peak_iio $&b"
+.endc
+.end
+"""
+    return d
+
+
+def deck_pocthr(cell, mos, dr, vdd, vio, temp, drive):
+    """Power-on control, DC: static I(IOVDD) with VDD on (pad open, output driving low / high;
+    includes the VDD detector), then VDD swept down to 0 V (core inputs follow VDD): VDD where
+    the driving gate is forced off (ngate for drive low, pgate for drive high)."""
+    h, ports = header(cell, mos, dr, temp)
+    srcs = f"Vvdd vdd 0 {vdd}\nVio iovdd 0 {vio}\nVss vss 0 0\nViovss iovss 0 0\n"
+    if "c2p_en" in ports:
+        srcs += "Een c2p_en 0 vdd 0 1\n"
+    srcs += "Ec2p c2p 0 vdd 0 1\n" if drive == "high" else "Vc2p c2p 0 0\n"
+    d = h + srcs + "Rpad pad 0 1e9\n" + inst(cell, ports, {})
+    g, edge = ("pgate", "rise") if drive == "high" else ("ngate", "fall")
+    d += f""".control
+op
+let a = -i(Vio)
+let b = -i(Vvdd)
+let ng = v(xdut.ngate)
+let pg = v(xdut.pgate)
+echo "RES on_iio $&a"
+echo "RES on_ivdd $&b"
+echo "RES on_ngate $&ng"
+echo "RES on_pgate $&pg"
+dc Vvdd {vdd} 0 -0.002
+meas dc vthr when v(xdut.{g})={vio/2} {edge}=1
+echo "RES vdd_thr $&vthr"
 .endc
 .end
 """
@@ -417,6 +548,21 @@ if "latch" in tests:
                              (c, "tt", "tt", 1.2, 3.3, 25, st, pv)))
         for order in ("up_vdd_first", "up_iovdd_first", "down_vdd_first", "down_iovdd_first"):
             todo.append((f"ramp_{c}_{order}", deck_ramp, (c, "tt", "tt", 1.2, 3.3, 25, order)))
+
+if "poc" in tests:
+    for c in LATCH_CELLS:
+        for st in GSTATES:
+            for pv, pt in ((None, "open"), (0.0, "pad0"), (3.3, "padhigh")):
+                todo.append((f"pocup_{c}_{st}_{pt}", deck_pocup,
+                             (c, "tt", "tt", 1.2, 3.3, 25, st, pv)))
+        for drv in ("high", "low"):
+            todo.append((f"pocdown_{c}_{drv}", deck_pocdown, (c, "tt", "tt", 1.2, 3.3, 25, drv)))
+    for mos, dr, vdd, vio, temps in CORNERS:
+        for temp in temps:
+            for c in OUTS:
+                for drv in ("high", "low"):
+                    todo.append((f"pocthr_{c}_{mos}_{temp}_{drv}", deck_pocthr,
+                                 (c, mos, dr, vdd, vio, temp, drv)))
 
 flt = os.environ.get("FILTER")
 if flt:

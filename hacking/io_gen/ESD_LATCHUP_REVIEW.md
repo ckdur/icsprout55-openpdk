@@ -5,8 +5,9 @@
 > clamp width of fix 3 (1064 um per IOVDD / VDD cell) are implemented (patch 0015,
 > `ics55io/esd.py`, README "Step 5", results in `ESD_ARRAY_LOG.md`, estimates in
 > `ESD_ESTIMATES.md`). Findings D1..D8, S2, S5, S6 below describe the cells of 2026-12-06; their
-> status after the change is in the "Status 2026-12-07" column of the fixes table. Open: fixes 1,
-> 2, 4, 6, 8, 9.
+> status after the change is in the "Status 2026-12-07" column of the fixes table. Fix 2
+> (power-on control, SYMBI-91) is implemented as well (patch 0016, README "Step 6", NOTES.md
+> "Power-on control"). Open: fixes 1, 4, 6, 8, 9.
 
 **Review only. Nothing here is a qualification.** The generated IO library `ics55io`
 (`iocell_gen/ics55io`, cells `C4MIO_*`) was checked with the ERC of the KLayout LVS deck, the ESD
@@ -30,7 +31,7 @@ pads, 4 corners, 115 fillers; no core, no fill). Scratch and reports:
 | ESD MOS rules (ESDN_* / ESDP_*) | **Never apply**: ESDIOE (232;12), ESD1 implant (55;1) and drain SAB are not drawn. With ESDIOE drawn as a probe, every clamp and driver fails ESDN_1 / ESDN_2 / ESDN_12 / ESDP_9 (KLayout = Calibre). |
 | Latch-up rules (LU_*) on the ring | 0 markers (Calibre, full ring; KLayout, north side clip). Also with CONNECT_ALL_RESISTOR=1. |
 | HBM estimate | 0.5 .. 1 kV plausible, **2 kV (the DRM target) not supported** by the sizes; assumptions below. |
-| Power-on control (SYMBI-91) | still open; the outputs can drive or crowbar while VDD is off. |
+| Power-on control (SYMBI-91) | done 2026-12-07 (patch 0016): with VDD off every output is Hi-Z; residual ~1.2 V pulse during an IOVDD ramp below ~1.2 V (see below). |
 
 ## Findings
 
@@ -123,6 +124,15 @@ No TLP or foundry ESD data were available for any of these numbers.
 
 ### Power-on control (SYMBI-91)
 
+**Status 2026-12-07: implemented** (patch 0016, NOTES.md "Power-on control", `sim_results_v5.md`).
+A VDD detector on IOVDD per output pad forces both LevelUp shifters to Hi-Z while VDD is below
+0.45 .. 0.86 V (corners): I(IOVDD) with VDD off 0.03 .. 2.4 nA per cell from every latch state
+(was up to 6.9 / 52 mA), < 9 ns to clear a crowbar start state; cost with VDD on 0.31 .. 1.35 uA
+IOVDD per output cell and +0.01 .. 0.07 ns output delay. Residual: during an IOVDD ramp below
+~1.2 V a latch can drive the pad high for ~0.1 us (pad up to ~1.2 V, < 1 mA). The ESD arrays are
+not touched (the change is in the LevelUp rows of the gate decoder; ESD* / LU* rule results in
+README "Step 6"). The paragraph below is the state before:
+
 Unchanged (NOTES.md "Supply sequencing requirement"): VDD must rise before IOVDD and fall after
 it. With IOVDD on and VDD off the LevelUp latches keep an arbitrary state: drive high / low into
 the board (up to 52 mA for 30 mA cells into a grounded pad) or crowbar IOVDD -> IOVSS (34 mA per
@@ -137,7 +147,7 @@ simulated).
 | rank | fix | class | status 2026-12-07 |
 |---|---|---|---|
 | 1 | Chip level (demo_chip and docs): more IOVDD / IOVSS pad pairs, at least one pair per side and one per ~8 signal pads, so that the clamp current, bus resistance (S9) and the belt bias (E7) stay local | rule-neutral, can implement now (chip config only) | open (chip config) |
-| 2 | Power-on control (SYMBI-91): a POC cell on IOVDD that forces ngate low / pgate high (Hi-Z) while VDD is low; until then document the sequencing requirement in the library README (done in NOTES.md) | rule-neutral, can implement now (design work) | open (SYMBI-91) |
+| 2 | Power-on control (SYMBI-91): a POC cell on IOVDD that forces ngate low / pgate high (Hi-Z) while VDD is low; until then document the sequencing requirement in the library README (done in NOTES.md) | rule-neutral, can implement now (design work) | done (patch 0016): VDD detector per output pad, Hi-Z with VDD off from every latch state; residual pulse below IOVDD ~1.2 V |
 | 3 | Rail clamp: wider clamp (>= 1000 um per supply cell like the vendor, or extra RC clamps in the corner / wide fillers sharing one trigger) | rule-neutral, can implement now (floor plan work in the generator); target width needs foundry data | done in part: 1064 um ballasted rail clamp per IOVDD / VDD cell (was 757 um); no extra clamps in corners / fillers |
 | 4 | Back-to-back diodes between VSS and IOVSS in IOPadVss (add the vss -> iovss direction) | rule-neutral, can implement now | open (needs a p+ / n-well diode with the well on iovss or vss; not cheap in c4m-flexio) |
 | 5 | Even finger counts so that every clamp / driver array ends with a source (rcclampdrive 43 -> 42 or 44, 30 mA clampdrive 15 -> 14 or 16) in `ics55io/io.py`; also check the guard ring to drain distance for erc_nsdp2ptap (E3) | rule-neutral, can implement now (needs a generator run: `./run.sh fetch`, ~1.4 GB, then `regress.sh`, `views/mkviews.sh`) | done: every array has an even finger count and source diffusions at both ends |
@@ -168,3 +178,16 @@ klayout -b -r icsprout55/libs.tech/klayout/tech/ics55.drc -rd flat=1 -rd IO=1825
 The flat KLayout DRC of the whole 1.6 mm ring with the ESD / LU rules does not fit in 4 GB
 (killed); the ring was checked with Calibre (2 s) and with KLayout on the north side (10 pads,
 2 corners). The ring ERC (flat LVS extraction) takes 7.5 min in KLayout.
+
+## ERC re-run on the ESD array cells (2026-12-07)
+
+24 checks, all switches on, KLayout vs Calibre (`run_erc_compare.py`), new cells (`lib`) and the
+2026-11-28 cells without arrays (`base`): C4MIO_PadRing, IOPadIOVdd, IOPadOut30mA, IOPadAnalog.
+
+| cell | new (ESD arrays) | before |
+|---|---|---|
+| PadRing | KLayout = Calibre. erc_nsdp2ptap **0** (E3 fixed by the even finger counts), erc_padmw 17 (was 14, more pad metal pieces), erc_gate_floating 32 / erc_pathcheck_bad 1 (core removed, artefact), PATHCHK POWER && !GROUND 43 (was 21: more inner RC / clamp nodes, by design) | same, nsdp2ptap 2 |
+| IOPadIOVdd (single) | only difference: `erc_pWell_not_to_ground` / `erc_ptap_outside_dnw_non_ground` 1 (Calibre) / 0 (KLayout), the known split-iovss net naming (E9) | the same plus nsdp2ptap 0 / 1 |
+| IOPadOut30mA, IOPadAnalog | identical, only `erc_nWell_not_to_power` 4 (E7, n-well belt) | identical |
+
+So the arrays add no new ERC class; E3 is closed, E7 / E9 / E4 stay.

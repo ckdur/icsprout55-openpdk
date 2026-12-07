@@ -1,0 +1,817 @@
+c4m-flexio: power-on control of the output stages (ICS55 port, spec.poc; SYMBI-91). A VDD
+detector on IOVDD (new cell PowerOnDetect: long PMOS with gate vdd against an NMOS with gate
+vdd, plus an inverter) sits between the two level shifters of GateDecode / GateLevelUpInv;
+the level shifters become LevelUp[Inv]POCN / POCP with one extra device on lvld_n (PMOS to
+iovdd in the ngate shifter, NMOS to vss in the pgate shifter) that forces ngate = 0 and
+pgate = IOVDD (driver Hi-Z) while VDD is off. Without spec.poc the code behaves as before.
+
+--- a/c4m/flexio/factory.py	2026-12-07 08:49:45.729183848 +0900
++++ b/c4m/flexio/factory.py	2026-12-07 08:58:03.185175835 +0900
+@@ -1415,6 +1415,496 @@
+ PadT = _Pad
+ 
+ 
++# ICS55 port: power-on control (spec.poc, ics55io/io.py). With VDD off and IOVDD on the level
++# shifters keep an arbitrary state; a VDD detector on IOVDD (PowerOnDetect) gives vddoff
++# (IOVDD while VDD is off, 0 V while VDD is on) and vddoff_n, and one device per LevelUp
++# forces lvld_n while VDD is off: PMOS to iovdd in the ngate level shifter (o = 0: driver
++# NMOS off), NMOS to vss in the pgate level shifter (o = IOVDD: driver PMOS off). With VDD
++# on both devices are off (only their gate-drain overlap is added to lvld_n).
++def _poc_mode(cell) -> Optional[str]:
++    return getattr(cell, "poc_mode", None)
++
++
++def _poc_circuit(cell, circuit) -> None:
++    mode = _poc_mode(cell)
++    if mode is None:
++        return
++    fab = cell.fab
++    spec = fab.spec
++    comp = fab.computed
++    nets = circuit.nets
++    if mode == "n":
++        w = max(spec.iopmos.computed.min_w, comp.minwidth4ext_activewithcontact)
++        t = circuit.instantiate(spec.iopmos, name="p_poc", w=w)
++        nets["iovdd"].childports += t.ports["sourcedrain2"]
++        nets["iovdd"].childports += t.ports["bulk"]
++    else:
++        t = circuit.instantiate(spec.ionmos, name="n_poc", w=comp.maxionmos_w)
++        nets["vss"].childports += t.ports["sourcedrain2"]
++        nets["vss"].childports += t.ports["bulk"]
++    nets["lvld_n"].childports += t.ports["sourcedrain1"]
++    circuit.new_net(name="poc", external=True, childports=(t.ports["gate"],))
++
++
++def _poc_devices(cell, layouter, *, nch_lay, pch_lay):
++    """Forcing device right of the lvld_n contacts (N row for "p", P row for "n") and its
++    source contact; returns (transistor layout, contact layout) or None."""
++    mode = _poc_mode(cell)
++    if mode is None:
++        return None
++    fab = cell.fab
++    spec = fab.spec
++    comp = fab.computed
++    insts = cell.circuit.instances
++    nets = cell.circuit.nets
++    active = comp.active
++    poly = comp.poly
++    contact = comp.contact
++    metal1 = contact.top[0]
++    if mode == "p":
++        mos = spec.ionmos
++        inst = insts["n_poc"]
++        y = comp.maxionmos_y
++        ref = nch_lay
++        h = comp.maxionmos_w
++        net = nets["vss"]
++        kw = dict(bottom_implant=comp.ionimplant)
++    else:
++        mos = spec.iopmos
++        inst = insts["p_poc"]
++        y = comp.maxiopmos_y
++        ref = pch_lay
++        h = max(spec.iopmos.computed.min_w, comp.minwidth4ext_activewithcontact)
++        net = nets["iovdd"]
++        kw = dict(bottom_implant=comp.iopimplant, bottom_well=comp.nwell, well_net=net)
++    chb = ref.bounds(mask=contact.mask)
++    _l = layouter.inst_layout(inst=inst, sd_width=0.5*mos.computed.min_gate_space)
++    _pb = _l.bounds(mask=poly.mask)
++    l_t = layouter.place(_l, x=(chb.right + mos.computed.min_contactgate_space - _pb.left), y=y)
++    pb = l_t.bounds(mask=poly.mask)
++    _lc = layouter.wire_layout(net=net, wire=contact, bottom=active, bottom_height=h, **kw)
++    _cb = _lc.bounds(mask=contact.mask)
++    l_c = layouter.place(_lc, x=(pb.right + mos.computed.min_contactgate_space - _cb.left), y=y)
++    m1 = l_c.bounds(mask=metal1.mask)
++    if mode == "p":
++        layouter.add_wire(net=net, wire=metal1, shape=_geo.Rect.from_rect(
++            rect=m1, top=spec.iorow_height,
++        ))
++    else:
++        layouter.add_wire(net=net, wire=metal1, shape=_geo.Rect.from_rect(rect=m1, bottom=0.0))
++    return l_t, l_c
++
++
++def _poc_gate(cell, layouter, *, devs, nactbottom, pacttop, m1_keepout_bottom, m1_keepout_left):
++    """Gate pad of the forcing device and its M2 pin poc: "p" (NMOS) pad below the N active,
++    pin down to spec.poc_xband; "n" (PMOS) pad above the P active, pin up to spec.poc_yband."""
++    mode = _poc_mode(cell)
++    if mode is None:
++        return
++    fab = cell.fab
++    spec = fab.spec
++    tech = fab.tech
++    comp = fab.computed
++    nets = cell.circuit.nets
++    poly = comp.poly
++    contact = comp.contact
++    metal1 = contact.top[0]
++    via1 = comp.vias[1]
++    metal2 = via1.top[0]
++    net = nets["poc"]
++    l_t, _ = devs
++    pb = l_t.bounds(mask=poly.mask)
++    min_actpoly_space = tech.computed.min_space(comp.active, poly)
++    try:
++        min_actch_space = tech.computed.min_space(comp.active, contact)
++    except AttributeError:
++        min_actch_space = 0.0
++    _lp = layouter.wire_layout(
++        net=net, wire=contact, bottom=poly, bottom_enclosure="wide", top_enclosure="tall",
++    )
++    _ppb = _lp.bounds(mask=poly.mask)
++    _pcb = _lp.bounds(mask=contact.mask)
++    _pmb = _lp.bounds(mask=metal1.mask)
++    x = tech.on_grid(pb.center.x - _ppb.center.x)
++    _lv = layouter.wire_layout(net=net, wire=via1, rows=2)
++    _vm1 = _lv.bounds(mask=metal1.mask)
++    if mode == "p":
++        y = min(
++            nactbottom - min_actpoly_space - _ppb.top,
++            nactbottom - min_actch_space - _pcb.top,
++            m1_keepout_bottom - metal1.min_space - _pmb.top,
++        )
++        l_p = layouter.place(_lp, x=x, y=y)
++        ppb = l_p.bounds(mask=poly.mask)
++        pmb = l_p.bounds(mask=metal1.mask)
++        layouter.add_wire(net=net, wire=poly, shape=_geo.Rect.from_rect(rect=pb, bottom=ppb.bottom))
++        # via stack hanging below the pad
++        l_v = layouter.place(_lv, x=(pmb.center.x - _vm1.center.x), y=(pmb.top - _vm1.top))
++        vm2 = l_v.bounds(mask=metal2.mask)
++        layouter.add_wire(net=net, wire=metal2, pin=metal2.pin, shape=_geo.Rect.from_rect(
++            rect=vm2, bottom=spec.poc_xband[0],
++        ))
++    else:
++        y = max(
++            pacttop + min_actpoly_space - _ppb.bottom,
++            pacttop + min_actch_space - _pcb.bottom,
++        )
++        l_p = layouter.place(_lp, x=x, y=y)
++        ppb = l_p.bounds(mask=poly.mask)
++        pmb = l_p.bounds(mask=metal1.mask)
++        layouter.add_wire(net=net, wire=poly, shape=_geo.Rect.from_rect(rect=pb, top=ppb.top))
++        # via stack on top of the pad
++        l_v = layouter.place(_lv, x=(pmb.center.x - _vm1.center.x), y=(pmb.bottom - _vm1.bottom))
++        vm1 = l_v.bounds(mask=metal1.mask)
++        assert vm1.top + metal1.min_space <= m1_keepout_bottom + _geo.epsilon, (vm1, m1_keepout_bottom)
++        vm2 = l_v.bounds(mask=metal2.mask)
++        layouter.add_wire(net=net, wire=metal2, pin=metal2.pin, shape=_geo.Rect.from_rect(
++            rect=vm2, top=spec.poc_yband[1],
++        ))
++    assert pmb.left >= m1_keepout_left + metal1.min_space - _geo.epsilon, (pmb, m1_keepout_left)
++
++
++class _PowerOnDetect(_cell._FactoryOnDemandCell):
++    """ICS55 port: VDD detector on IOVDD for the power-on control (spec.poc).
++
++    vddoff: weak long PMOS (gate vdd) from iovdd against an NMOS (gate vdd) to vss: IOVDD
++    while VDD is below ~0.5 V, ~0 V with VDD on (static IOVDD current: the PMOS with
++    |Vgs| = IOVDD - VDD). vddoff_n = vddoff inverted (on iovdd). Same rows and rails as
++    LevelUp (IO row with iovdd / vss taps, core row with the vdd tap), placed between the two
++    LevelUps of GateDecode / GateLevelUpInv. M2: vddoff on spec.poc_xband (to the right
++    edge), vddoff_n pin up to spec.poc_yband (left side)."""
++    def __init__(self, *, name: str, fab: "IOFactory"):
++        super().__init__(fab=fab, name=name)
++
++    def _create_circuit_(self):
++        fab = self.fab
++        spec = fab.spec
++        comp = fab.computed
++        ckt = self.new_circuit()
++        wp = max(spec.iopmos.computed.min_w, comp.minwidth4ext_activewithcontact)
++        p_inv = ckt.instantiate(spec.iopmos, name="p_inv", w=wp)
++        n_inv = ckt.instantiate(spec.ionmos, name="n_inv", w=spec.poc_inv_nw)
++        p_det = ckt.instantiate(spec.iopmos, name="p_det", w=wp, l=spec.poc_det_pl)
++        n_det = ckt.instantiate(spec.ionmos, name="n_det", w=comp.maxionmos_w)
++        ckt.new_net(name="vdd", external=True, childports=(
++            p_det.ports["gate"], n_det.ports["gate"],
++        ))
++        ckt.new_net(name="iovdd", external=True, childports=(
++            p_inv.ports["sourcedrain2"], p_inv.ports["bulk"],
++            p_det.ports["sourcedrain1"], p_det.ports["bulk"],
++        ))
++        ckt.new_net(name="vss", external=True, childports=(
++            n_inv.ports["sourcedrain2"], n_inv.ports["bulk"],
++            n_det.ports["sourcedrain1"], n_det.ports["bulk"],
++        ))
++        ckt.new_net(name="vddoff", external=True, childports=(
++            p_det.ports["sourcedrain2"], n_det.ports["sourcedrain2"],
++            p_inv.ports["gate"], n_inv.ports["gate"],
++        ))
++        ckt.new_net(name="vddoff_n", external=True, childports=(
++            p_inv.ports["sourcedrain1"], n_inv.ports["sourcedrain1"],
++        ))
++
++    def _create_layout_(self):
++        fab = self.fab
++        spec = fab.spec
++        tech = fab.tech
++        comp = fab.computed
++        ckt = self.circuit
++        insts = ckt.instances
++        nets = ckt.nets
++
++        active = comp.active
++        nimplant = comp.nimplant
++        pimplant = comp.pimplant
++        ionimplant = comp.ionimplant
++        iopimplant = comp.iopimplant
++        nwell = comp.nwell
++        poly = comp.poly
++        contact = comp.contact
++        metal1 = contact.top[0]
++        metal1pin = metal1.pin
++        via1 = comp.vias[1]
++        metal2 = via1.top[0]
++        m2w = comp.metal[2].minwidth4ext_updown
++
++        layouter = self.new_circuitlayouter()
++        layout = self.layout
++
++        wp = max(spec.iopmos.computed.min_w, comp.minwidth4ext_activewithcontact)
++        rows = {
++            "n": dict(y=comp.maxionmos_y, h=comp.maxionmos_w, mos=spec.ionmos, kw=dict(
++                bottom_implant=ionimplant,
++            )),
++            "p": dict(y=comp.maxiopmos_y, h=wp, mos=spec.iopmos, kw=dict(
++                bottom_implant=iopimplant, bottom_well=nwell, well_net=nets["iovdd"],
++            )),
++        }
++        def ch(net, row, *, actleft=None, after=None, chleft=None):
++            r = rows[row]
++            _l = layouter.wire_layout(
++                net=net, wire=contact, bottom=active, bottom_height=r["h"], **r["kw"],
++            )
++            if actleft is not None:
++                x = actleft - _l.bounds(mask=active.mask).left
++            elif after is not None:
++                x = after.right + r["mos"].computed.min_contactgate_space - _l.bounds(mask=contact.mask).left
++            else:
++                x = chleft - _l.bounds(mask=contact.mask).left
++            return layouter.place(_l, x=x, y=r["y"])
++        def mos(name, row, polyleft):
++            r = rows[row]
++            _l = layouter.inst_layout(inst=insts[name], sd_width=0.5*r["mos"].computed.min_gate_space)
++            return layouter.place(_l, x=(polyleft - _l.bounds(mask=poly.mask).left), y=r["y"])
++        cgs_n = spec.ionmos.computed.min_contactgate_space
++        cgs_p = spec.iopmos.computed.min_contactgate_space
++
++        actleft = 0.5*comp.min_oxactive_space
++        # inverter: [vddoff_n | gate vddoff | vss / iovdd]
++        l_yn = ch(nets["vddoff_n"], "n", actleft=actleft)
++        l_yp = ch(nets["vddoff_n"], "p", actleft=actleft)
++        polyleft = max(
++            l_yn.bounds(mask=contact.mask).right + cgs_n,
++            l_yp.bounds(mask=contact.mask).right + cgs_p,
++        )
++        l_ninv = mos("n_inv", "n", polyleft)
++        l_pinv = mos("p_inv", "p", polyleft)
++        l_vss1 = ch(nets["vss"], "n", after=l_ninv.bounds(mask=poly.mask))
++        l_iovdd = ch(nets["iovdd"], "p", after=l_pinv.bounds(mask=poly.mask))
++        # detector: P row [iovdd | long gate vdd | vddoff], N row [vss | gate vdd | vddoff]
++        l_pdet = mos("p_det", "p", l_iovdd.bounds(mask=contact.mask).right + cgs_p)
++        l_xp = ch(nets["vddoff"], "p", after=l_pdet.bounds(mask=poly.mask))
++        xcb = l_xp.bounds(mask=contact.mask)
++        _l = layouter.wire_layout(
++            net=nets["vddoff"], wire=contact, bottom=active, bottom_height=rows["n"]["h"],
++            **rows["n"]["kw"],
++        )
++        l_xn = layouter.place(
++            _l, x=(xcb.left - _l.bounds(mask=contact.mask).left), y=rows["n"]["y"],
++        )
++        _l = layouter.inst_layout(inst=insts["n_det"], sd_width=0.5*spec.ionmos.computed.min_gate_space)
++        _pb = _l.bounds(mask=poly.mask)
++        l_ndet = layouter.place(
++            _l, x=(l_xn.bounds(mask=contact.mask).left - cgs_n - _pb.right), y=rows["n"]["y"],
++        )
++        _l = layouter.wire_layout(
++            net=nets["vss"], wire=contact, bottom=active, bottom_height=rows["n"]["h"],
++            **rows["n"]["kw"],
++        )
++        _cb = _l.bounds(mask=contact.mask)
++        l_vss2 = layouter.place(
++            _l, x=(l_ndet.bounds(mask=poly.mask).left - cgs_n - _cb.right), y=rows["n"]["y"],
++        )
++
++        # M1: rails of the contacts, vddoff / vddoff_n columns
++        for l, top in ((l_vss1, True), (l_vss2, True), (l_iovdd, False)):
++            m = l.bounds(mask=metal1.mask)
++            net = nets["vss"] if top else nets["iovdd"]
++            layouter.add_wire(net=net, wire=metal1, shape=(
++                _geo.Rect.from_rect(rect=m, top=spec.iorow_height) if top
++                else _geo.Rect.from_rect(rect=m, bottom=0.0)
++            ))
++        def column(l1, l2, net):
++            b1 = l1.bounds(mask=metal1.mask)
++            b2 = l2.bounds(mask=metal1.mask)
++            return layouter.add_wire(net=net, wire=metal1, shape=_geo.Rect(
++                left=max(b1.left, b2.left), bottom=b2.bottom,
++                right=min(b1.right, b2.right), top=b1.top,
++            )).bounds(mask=metal1.mask)
++        ycol = column(l_yn, l_yp, nets["vddoff_n"])
++        xcol = column(l_xn, l_xp, nets["vddoff"])
++
++        min_actpoly_space = tech.computed.min_space(active, poly)
++        try:
++            min_actch_space = tech.computed.min_space(active, contact)
++        except AttributeError:
++            min_actch_space = 0.0
++        nact_bottom = rows["n"]["y"] - 0.5*rows["n"]["h"]
++        pact_top = rows["p"]["y"] + 0.5*rows["p"]["h"]
++        def ppad(net, xc, y_mid):
++            _l = layouter.wire_layout(
++                net=net, wire=contact, bottom=poly, bottom_enclosure="wide", top_enclosure="tall",
++            )
++            b = _l.bounds(mask=poly.mask)
++            return layouter.place(_l, x=tech.on_grid(xc - b.center.x), y=tech.on_grid(y_mid))
++        y_gap = 0.5*(nact_bottom + pact_top)
++
++        # inverter gate (vddoff): one poly column through the gap, pad in the gap
++        bn = l_ninv.bounds(mask=poly.mask)
++        bp = l_pinv.bounds(mask=poly.mask)
++        layouter.add_wire(net=nets["vddoff"], wire=poly, shape=_geo.Rect(
++            left=min(bn.left, bp.left), bottom=bp.top, right=max(bn.right, bp.right), top=bn.bottom,
++        ))
++        l_xg = ppad(nets["vddoff"], bn.center.x, y_gap)
++        # detector gates (vdd): n_det column down to the p_det gate, pad on p_det
++        bn = l_ndet.bounds(mask=poly.mask)
++        bp = l_pdet.bounds(mask=poly.mask)
++        layouter.add_wire(net=nets["vdd"], wire=poly, shape=_geo.Rect.from_rect(
++            rect=bn, bottom=bp.top,
++        ))
++        xc = tech.on_grid(0.5*(bp.left + bp.right))
++        l_vg = ppad(nets["vdd"], xc, y_gap)
++        b = l_vg.bounds(mask=poly.mask)
++        layouter.add_wire(net=nets["vdd"], wire=poly, shape=_geo.Rect.from_rect(
++            rect=b, bottom=bp.top,
++        ))
++
++        # vddoff: via on the gate pad and on the column, M2 band spec.poc_xband to the right edge
++        def via_on(l_pad_m1, net):
++            _l = layouter.wire_layout(net=net, wire=via1, rows=2)
++            m = _l.bounds(mask=metal1.mask)
++            return layouter.place(
++                _l, x=tech.on_grid(l_pad_m1.center.x - m.center.x),
++                y=tech.on_grid(l_pad_m1.center.y - m.center.y),
++            )
++        v_xg = via_on(l_xg.bounds(mask=metal1.mask), nets["vddoff"]).bounds(mask=metal2.mask)
++        _l = layouter.wire_layout(net=nets["vddoff"], wire=via1, rows=2)
++        m = _l.bounds(mask=metal1.mask)
++        v_xc = layouter.place(
++            _l, x=tech.on_grid(xcol.center.x - m.center.x), y=tech.on_grid(xcol.bottom - m.bottom),
++        ).bounds(mask=metal2.mask)
++        xb0, xb1 = spec.poc_xband
++        layouter.add_wire(net=nets["vddoff"], wire=metal2, shape=_geo.Rect.from_rect(
++            rect=v_xg, bottom=xb0,
++        ))
++        layouter.add_wire(net=nets["vddoff"], wire=metal2, shape=_geo.Rect.from_rect(
++            rect=v_xc, bottom=xb0,
++        ))
++
++        # vdd: via on the detector gate pad, M2 up to the vdd rail
++        v_vg = via_on(l_vg.bounds(mask=metal1.mask), nets["vdd"]).bounds(mask=metal2.mask)
++
++        # vddoff_n: via on the column (N row part), M2 up to spec.poc_yband
++        _l = layouter.wire_layout(net=nets["vddoff_n"], wire=via1, rows=2)
++        m = _l.bounds(mask=metal1.mask)
++        v_y = layouter.place(
++            _l, x=tech.on_grid(ycol.center.x - m.center.x), y=tech.on_grid(ycol.top - m.top),
++        ).bounds(mask=metal2.mask)
++
++        cells_right = layout.bounds(mask=active.mask).right + 0.5*comp.min_oxactive_space
++        layout.boundary = _geo.Rect(left=0.0, bottom=0.0, right=cells_right, top=spec.cells_height)
++
++        layouter.add_wire(net=nets["vddoff"], wire=metal2, pin=metal2.pin, shape=_geo.Rect(
++            left=v_xg.left, bottom=xb0, right=cells_right, top=xb1,
++        ))
++        layouter.add_wire(net=nets["vddoff_n"], wire=metal2, pin=metal2.pin, shape=_geo.Rect.from_rect(
++            rect=v_y, top=spec.poc_yband[1],
++        ))
++
++        # implants over the rows; the p implant also covers the gap up to the n implant (the
++        # gate poly and pads there), as the tall output PMOS does in LevelUp
++        nbbs = [l.bounds(mask=ionimplant.mask) for l in (l_ninv, l_ndet)]
++        pbbs = [l.bounds(mask=iopimplant.mask) for l in (l_pinv, l_pdet)]
++        nbottom = min(b.bottom for b in nbbs)
++        layouter.add_portless(prim=ionimplant, shape=_geo.Rect(
++            left=0.0, bottom=nbottom, right=cells_right, top=max(b.top for b in nbbs),
++        ))
++        layouter.add_portless(prim=iopimplant, shape=_geo.Rect(
++            left=0.0, bottom=min(b.bottom for b in pbbs), right=cells_right, top=nbottom,
++        ))
++
++        # rails, taps and wells as in LevelUp
++        l1 = layouter.add_wire(
++            net=nets["iovdd"], wire=contact, well_net=nets["iovdd"],
++            bottom=active, bottom_implant=ionimplant, bottom_well=nwell,
++            top_enclosure=comp.chm1_enclosure.wide(),
++            x=0.5*cells_right, bottom_width=(cells_right - contact.min_space),
++            y=0, bottom_height=comp.minwidth_activewithcontact,
++            bottom_enclosure=comp.chact_enclosure.wide(),
++        )
++        bb1 = l1.bounds(mask=nwell.mask)
++        l2 = layouter.add_wire(
++            net=nets["iovdd"], wire=active, implant=ionimplant,
++            well_net=nets["iovdd"], well=nwell,
++            x=0.5*cells_right, width=cells_right,
++            y=0, height=comp.minwidth_activewithcontact,
++        )
++        bb2 = l2.bounds(mask=nwell.mask)
++        nw_enc = spec.iopmos.computed.min_active_well_enclosure.max()
++        layouter.add_wire(net=nets["iovdd"], wire=nwell, shape=_geo.Rect(
++            left=-nw_enc, bottom=min(bb1.bottom, bb2.bottom),
++            right=(cells_right + nw_enc), top=spec.iorow_nwell_height,
++        ))
++        layouter.add_wire(
++            net=nets["iovdd"], wire=metal1, pin=metal1pin,
++            x=0.5*cells_right, width=cells_right,
++            y=0, height=comp.metal[1].minwidth_updown,
++        )
++        layouter.add_wire(
++            net=nets["vss"], wire=contact, bottom=active,
++            bottom_implant=pimplant, top_enclosure=comp.chm1_enclosure.wide(),
++            x=0.5*cells_right, bottom_width=(cells_right - contact.min_space),
++            y=spec.iorow_height, bottom_height=comp.minwidth_activewithcontact,
++            bottom_enclosure=comp.chact_enclosure.wide(),
++        )
++        layouter.add_wire(
++            net=nets["vss"], wire=active, implant=pimplant,
++            x=0.5*cells_right, width=cells_right,
++            y=spec.iorow_height, height=comp.minwidth_activewithcontact,
++        )
++        layouter.add_wire(
++            net=nets["vss"], wire=metal1, pin=metal1pin,
++            x=0.5*cells_right, width=cells_right,
++            y=spec.iorow_height, height=comp.metal[1].minwidth_updown,
++        )
++        l1 = layouter.add_wire(
++            net=nets["vdd"], well_net=nets["vdd"], wire=contact, bottom=active,
++            bottom_implant=nimplant, bottom_well=nwell,
++            top_enclosure=comp.chm1_enclosure.wide(),
++            x=0.5*cells_right, bottom_width=(cells_right - contact.min_space),
++            y=spec.cells_height, bottom_height=comp.minwidth_activewithcontact,
++            bottom_enclosure=comp.chact_enclosure.wide(),
++        )
++        bb1 = l1.bounds(mask=nwell.mask)
++        l2 = layouter.add_wire(
++            net=nets["vdd"], well_net=nets["vdd"], wire=active,
++            implant=nimplant, well=nwell,
++            x=0.5*cells_right, width=cells_right,
++            y=spec.cells_height, height=comp.minwidth_activewithcontact,
++        )
++        bb2 = l2.bounds(mask=nwell.mask)
++        l_vddrail = layouter.add_wire(
++            net=nets["vdd"], wire=metal1, pin=metal1pin,
++            x=0.5*cells_right, width=cells_right,
++            y=spec.cells_height, height=comp.metal[1].minwidth_updown,
++        )
++        layouter.add_wire(net=nets["vdd"], wire=nwell, shape=_geo.Rect(
++            left=min(bb1.left, bb2.left),
++            bottom=(spec.cells_height - spec.corerow_nwell_height),
++            right=max(bb1.right, bb2.right), top=max(bb1.top, bb2.top),
++        ))
++        # vdd: M2 from the gate pad up to a via on an M1 stub below the vdd rail (M2 stays
++        # 1 um below the cell top: the core strap of GateLevelUpInv runs above it)
++        rail = l_vddrail.bounds(mask=metal1.mask)
++        l = layouter.add_wire(
++            net=nets["vdd"], wire=via1, x=v_vg.center.x, y=(spec.cells_height - 1.0),
++            bottom_enclosure="tall",
++        )
++        vm1 = l.bounds(mask=metal1.mask)
++        layouter.add_wire(net=nets["vdd"], wire=metal1, shape=_geo.Rect.from_rect(
++            rect=vm1, top=rail.bottom,
++        ))
++        layouter.add_wire(net=nets["vdd"], wire=metal2, shape=_geo.Rect.from_rect(
++            rect=v_vg, top=l.bounds(mask=metal2.mask).top,
++        ))
++
++        # thick oxide and the IO gate markers over the IO row
++        actox_enc = (
++            comp.activeoxide_enclosure.max() if comp.activeoxide_enclosure is not None
++            else comp.iogateoxide_enclosure.max()
++        )
++        layouter.add_portless(prim=comp.ionmos.gate.oxide, shape=_geo.Rect(
++            left=-actox_enc, bottom=comp.io_oxidebottom,
++            right=(cells_right + actox_enc), top=comp.io_oxidetop,
++        ))
++        for mk in (getattr(spec.ionmos.gate, "inside", None) or ()):
++            bbs = [l.bounds(mask=mk.mask) for l in (l_ninv, l_pinv, l_pdet, l_ndet)]
++            layouter.add_portless(prim=mk, shape=_geo.Rect(
++                left=min(b.left for b in bbs), bottom=min(b.bottom for b in bbs),
++                right=max(b.right for b in bbs), top=max(b.top for b in bbs),
++            ))
++
++
+ class _LevelUp(_cell._FactoryOnDemandCell):
+     def __init__(self, *, name: str, fab: "IOFactory"):
+         super().__init__(fab=fab, name=name)
+@@ -1492,6 +1982,7 @@
+         circuit.new_net(name="o", external=True, childports=(
+             n_lvld_n_inv.ports["sourcedrain2"], p_lvld_n_inv.ports["sourcedrain2"],
+         ))
++        _poc_circuit(self, circuit) # ICS55 port: power-on control (spec.poc)
+ 
+     def _create_layout_(self):
+         fab = self.fab
+@@ -1897,6 +2388,8 @@
+                     left=bb1.left, bottom=bb1.bottom,
+                     right=bb2.right, top=bb1.top,
+                 ))
++        # ICS55 port: power-on control device right of the lvld_n contacts (spec.poc)
++        poc_devs = _poc_devices(self, layouter, nch_lay=nch_lvld_n_lay, pch_lay=pch_lvld_n_lay)
+ 
+         # Poly pads for nmoses of the level shifter
+         _n_lvld_ppad_lay = layouter.wire_layout(
+@@ -2057,6 +2550,11 @@
+             max(nch_lvld_n_actbounds.right, pch_lvld_n_actbounds.right)
+             + comp.min_oxactive_space
+         )
++        if poc_devs is not None:
++            active_left = max(
++                active_left,
++                poc_devs[1].bounds(mask=active.mask).right + comp.min_oxactive_space,
++            )
+ 
+         # Place left source-drain contacts
+         _obuf_chiovss_lay = layouter.wire_layout(
+@@ -2174,6 +2672,15 @@
+         via1_o_m2bounds = via1_o_lay.bounds(mask=metal2.mask)
+         layouter.add_wire(net=nets["o"], wire=metal2, **pin_args, shape=via1_o_m2bounds) # pyright: ignore
+ 
++        if poc_devs is not None:
++            _poc_gate(
++                self, layouter, devs=poc_devs,
++                nactbottom=(comp.maxionmos_y - 0.5*comp.maxionmos_w),
++                pacttop=(y_iopmos_lvlshift + 0.5*iopmos_lvlshift_w),
++                m1_keepout_bottom=obuf_ppad_m1bounds.bottom,
++                m1_keepout_left=lvld_n_m1_bounds.right,
++            )
++
+         cells_right = layout.bounds(mask=active.mask).right + 0.5*comp.min_oxactive_space
+ 
+         # fill implants
+@@ -2368,6 +2875,7 @@
+         circuit.new_net(name="o", external=True, childports=(
+             n_lvld_n_inv.ports["sourcedrain2"], p_lvld_n_inv.ports["sourcedrain2"],
+         ))
++        _poc_circuit(self, circuit) # ICS55 port: power-on control (spec.poc)
+ 
+     def _create_layout_(self):
+         fab = self.fab
+@@ -2773,6 +3281,8 @@
+                     left=bb1.left, bottom=bb1.bottom,
+                     right=bb2.right, top=bb1.top,
+                 ))
++        # ICS55 port: power-on control device right of the lvld_n contacts (spec.poc)
++        poc_devs = _poc_devices(self, layouter, nch_lay=nch_lvld_n_lay, pch_lay=pch_lvld_n_lay)
+ 
+         # Poly pads for nmoses of the level shifter
+         _n_lvld_ppad_lay = layouter.wire_layout(
+@@ -2943,6 +3453,11 @@
+             max(nch_lvld_n_actbounds.right, pch_lvld_n_actbounds.right)
+             + comp.min_oxactive_space
+         )
++        if poc_devs is not None:
++            active_left = max(
++                active_left,
++                poc_devs[1].bounds(mask=active.mask).right + comp.min_oxactive_space,
++            )
+ 
+         # Place left source-drain contacts
+         _obuf_chiovss_lay = layouter.wire_layout(
+@@ -3064,6 +3579,15 @@
+         via1_o_m2bounds = via1_o_lay.bounds(mask=metal2.mask)
+         layouter.add_wire(net=nets["o"], wire=metal2, **pin_args, shape=via1_o_m2bounds) # pyright: ignore
+ 
++        if poc_devs is not None:
++            _poc_gate(
++                self, layouter, devs=poc_devs,
++                nactbottom=(comp.maxionmos_y - 0.5*comp.maxionmos_w),
++                pacttop=(y_iopmos_lvlshift + 0.5*iopmos_lvlshift_w),
++                m1_keepout_bottom=obuf_ppad_m1bounds.bottom,
++                m1_keepout_left=lvld_n_m1_bounds.right,
++            )
++
+         cells_right = layout.bounds(mask=active.mask).right + 0.5*comp.min_oxactive_space
+ 
+         # fill implants
+@@ -3181,6 +3705,17 @@
+         ))
+ 
+ 
++# ICS55 port: level shifters with the power-on control device (spec.poc)
++class _LevelUpPOCN(_LevelUp):
++    poc_mode = "n"
++class _LevelUpPOCP(_LevelUp):
++    poc_mode = "p"
++class _LevelUpInvPOCN(_LevelUpInv):
++    poc_mode = "n"
++class _LevelUpInvPOCP(_LevelUpInv):
++    poc_mode = "p"
++
++
+ class _LevelDown(_cell._FactoryOnDemandCell):
+     def __init__(self, *, name: str, fab: "IOFactory"):
+         super().__init__(fab=fab, name=name)
+@@ -3855,12 +4390,15 @@
+         fab = self.fab
+         spec = fab.spec
+ 
+-        levelupinv = fab.get_cell("LevelUpInv")
+-
+         ckt = self.new_circuit()
+ 
+-        ngatelu = ckt.instantiate(levelupinv, name="ngate_levelup")
+-        pgatelu = ckt.instantiate(levelupinv, name="pgate_levelup")
++        if getattr(spec, "poc", False): # ICS55 port: power-on control
++            ngatelu = ckt.instantiate(fab.get_cell("LevelUpInvPOCN"), name="ngate_levelup")
++            pgatelu = ckt.instantiate(fab.get_cell("LevelUpInvPOCP"), name="pgate_levelup")
++        else:
++            levelupinv = fab.get_cell("LevelUpInv")
++            ngatelu = ckt.instantiate(levelupinv, name="ngate_levelup")
++            pgatelu = ckt.instantiate(levelupinv, name="pgate_levelup")
+ 
+         ckt.new_net(name="vdd", external=True, childports=(
+             ngatelu.ports["vdd"], pgatelu.ports["vdd"],
+@@ -3877,6 +4415,17 @@
+         ))
+         ckt.new_net(name="ngate", external=True, childports=(ngatelu.ports["o"]))
+         ckt.new_net(name="pgate", external=True, childports=(pgatelu.ports["o"]))
++        # ICS55 port: power-on control (spec.poc): VDD detector between the level shifters
++        if getattr(spec, "poc", False):
++            det = ckt.instantiate(fab.get_cell("PowerOnDetect"), name="poc_det")
++            for name in ("vdd", "vss", "iovdd"):
++                ckt.nets[name].childports += det.ports[name]
++            ckt.new_net(name="vddoff", external=False, childports=(
++                det.ports["vddoff"], pgatelu.ports["poc"],
++            ))
++            ckt.new_net(name="vddoff_n", external=False, childports=(
++                det.ports["vddoff_n"], ngatelu.ports["poc"],
++            ))
+ 
+     def _create_layout_(self):
+         fab = self.fab
+@@ -3886,7 +4435,9 @@
+         insts = self.circuit.instances
+         nets = self.circuit.nets
+ 
+-        levelup = fab.get_cell("LevelUp")
++        poc = getattr(spec, "poc", False) # ICS55 port: power-on control
++        levelup = fab.get_cell("LevelUpInvPOCN" if poc else "LevelUp")
++        tech = fab.tech
+ 
+         metal1 = comp.metal[1].prim
+         metal1pin = metal1.pin
+@@ -3906,6 +4457,9 @@
+         ngatelu_bb = l_ngatelu.boundary
+ 
+         x_lu = ngatelu_bb.right
++        if poc:
++            l_det = layouter.place(insts["poc_det"], x=x_lu, y=y_lu)
++            x_lu = l_det.boundary.right
+         l_pgatelu = layouter.place(insts["pgate_levelup"], x=x_lu, y=y_lu)
+         pgatelu_d_m2pinbounds = l_pgatelu.bounds(mask=metal2pin.mask, net=nets["core"])
+         pgatelu_pgate_m2pinbounds = l_pgatelu.bounds(mask=metal2pin.mask, net=nets["pgate"])
+@@ -3927,7 +4481,17 @@
+             left=ngatelu_d_m2pinbounds.left, bottom=cell_bb.top,
+             right=pgatelu_d_m2pinbounds.right, top=(cell_bb.top + 2*metal2.min_width),
+         )
+-        layouter.add_wire(net=net, wire=metal2, pin=metal2pin, shape=shape)
++        if not poc:
++            layouter.add_wire(net=net, wire=metal2, pin=metal2pin, shape=shape)
++        else:
++            # ICS55 port: the detector makes this strap ~30 um long; the pad promotes the
++            # pin to the cell top at its full width (M2 <= 12 um), so the pin is a 2 um
++            # piece in its middle
++            layouter.add_wire(net=net, wire=metal2, shape=shape)
++            x = tech.on_grid(shape.center.x)
++            layouter.add_wire(net=net, wire=metal2, pin=metal2pin, shape=_geo.Rect.from_rect(
++                rect=shape, left=(x - 1.0), right=(x + 1.0),
++            ))
+ 
+         # ngate
+         net = nets["ngate"]
+@@ -3965,6 +4529,21 @@
+         )
+         layouter.add_wire(net=net, wire=metal1, pin=metal1pin, shape=shape)
+ 
++        # ICS55 port: power-on control wiring (vddoff to the pgate, vddoff_n to the ngate
++        # level shifter, M2 bands spec.poc_xband / spec.poc_yband)
++        if poc:
++            b_det = l_det.bounds(net=nets["vddoff"], mask=metal2pin.mask)
++            b_lu = l_pgatelu.bounds(net=nets["vddoff"], mask=metal2pin.mask)
++            layouter.add_wire(net=nets["vddoff"], wire=metal2, shape=_geo.Rect.from_rect(
++                rect=b_det, right=b_lu.right,
++            ))
++            b_det = l_det.bounds(net=nets["vddoff_n"], mask=metal2pin.mask)
++            b_lu = l_ngatelu.bounds(net=nets["vddoff_n"], mask=metal2pin.mask)
++            layouter.add_wire(net=nets["vddoff_n"], wire=metal2, shape=_geo.Rect(
++                left=b_lu.left, bottom=(y_lu + spec.poc_yband[0]),
++                right=b_det.right, top=(y_lu + spec.poc_yband[1]),
++            ))
++
+ 
+ class _GateDecode(_cell._FactoryOnDemandCell):
+     def __init__(self, *, name: str, fab: "IOFactory"):
+@@ -3979,16 +4558,22 @@
+         inv = stdfab.inv()
+         nand = stdfab.nand()
+         nor = stdfab.nor()
+-        levelup = fab.get_cell(name="LevelUp")
++        poc = getattr(spec, "poc", False) # ICS55 port: power-on control
++        if not poc:
++            levelup = fab.get_cell(name="LevelUp")
+ 
+         ckt = self.new_circuit()
+ 
+         tieinst = ckt.instantiate(tie, name="tieinst")
+         eninv = ckt.instantiate(inv, name="en_inv")
+         ngatenor = ckt.instantiate(nor, name="ngate_nor")
+-        ngatelu = ckt.instantiate(levelup, name="ngate_levelup")
++        ngatelu = ckt.instantiate(
++            fab.get_cell("LevelUpPOCN") if poc else levelup, name="ngate_levelup",
++        )
+         pgatenand = ckt.instantiate(nand, name="pgate_nand")
+-        pgatelu = ckt.instantiate(levelup, name="pgate_levelup")
++        pgatelu = ckt.instantiate(
++            fab.get_cell("LevelUpPOCP") if poc else levelup, name="pgate_levelup",
++        )
+ 
+         ckt.new_net(name="vdd", external=True, childports=(
+             tieinst.ports["vdd"], eninv.ports["vdd"], ngatenor.ports["vdd"], ngatelu.ports["vdd"],
+@@ -4019,6 +4604,17 @@
+             pgatenand.ports["nq"], pgatelu.ports["i"],
+         ))
+         ckt.new_net(name="pgate", external=True, childports=(pgatelu.ports["o"]))
++        # ICS55 port: power-on control (spec.poc): VDD detector between the level shifters
++        if getattr(spec, "poc", False):
++            det = ckt.instantiate(fab.get_cell("PowerOnDetect"), name="poc_det")
++            for name in ("vdd", "vss", "iovdd"):
++                ckt.nets[name].childports += det.ports[name]
++            ckt.new_net(name="vddoff", external=False, childports=(
++                det.ports["vddoff"], pgatelu.ports["poc"],
++            ))
++            ckt.new_net(name="vddoff_n", external=False, childports=(
++                det.ports["vddoff_n"], ngatelu.ports["poc"],
++            ))
+ 
+     def _create_layout_(self):
+         fab = self.fab
+@@ -4030,7 +4626,8 @@
+         nets = self.circuit.nets
+ 
+         tie = stdfab.fill(well_tie=True)
+-        levelup = fab.get_cell("LevelUp")
++        poc = getattr(spec, "poc", False) # ICS55 port: power-on control
++        levelup = fab.get_cell("LevelUpPOCN" if poc else "LevelUp")
+         via1 = comp.vias[1]
+         metal1 = comp.metal[1].prim
+         metal1pin = metal1.pin
+@@ -4071,9 +4668,11 @@
+         )
+         ngatelu_ngatecore_m2pinbounds = l_ngatelu.bounds(mask=metal2pin.mask, net=nets["ngate_core"])
+         ngatelu_ngate_m2pinbounds = l_ngatelu.bounds(mask=metal2pin.mask, net=nets["ngate"])
+-        l_pgatelu = layouter.place(
+-            insts["pgate_levelup"], x=l_ngatelu.boundary.right, y=y_lu
+-        )
++        x_lu = l_ngatelu.boundary.right
++        if poc:
++            l_det = layouter.place(insts["poc_det"], x=x_lu, y=y_lu)
++            x_lu = l_det.boundary.right
++        l_pgatelu = layouter.place(insts["pgate_levelup"], x=x_lu, y=y_lu)
+         pgatelu_pgatecore_m2pinbounds = l_pgatelu.bounds(mask=metal2pin.mask, net=nets["pgate_core"])
+         pgatelu_pgate_m2pinbounds = l_pgatelu.bounds(mask=metal2pin.mask, net=nets["pgate"])
+ 
+@@ -4307,6 +4906,21 @@
+         shape = _geo.Rect.from_rect(rect=m1pin_bounds, left=cell_left, right=cell_right)
+         layouter.add_wire(net=net, wire=metal1, pin=metal1pin, shape=shape)
+ 
++        # ICS55 port: power-on control wiring (vddoff to the pgate, vddoff_n to the ngate
++        # level shifter, M2 bands spec.poc_xband / spec.poc_yband)
++        if poc:
++            b_det = l_det.bounds(net=nets["vddoff"], mask=metal2pin.mask)
++            b_lu = l_pgatelu.bounds(net=nets["vddoff"], mask=metal2pin.mask)
++            layouter.add_wire(net=nets["vddoff"], wire=metal2, shape=_geo.Rect.from_rect(
++                rect=b_det, right=b_lu.right,
++            ))
++            b_det = l_det.bounds(net=nets["vddoff_n"], mask=metal2pin.mask)
++            b_lu = l_ngatelu.bounds(net=nets["vddoff_n"], mask=metal2pin.mask)
++            layouter.add_wire(net=nets["vddoff_n"], wire=metal2, shape=_geo.Rect(
++                left=b_lu.left, bottom=(y_lu + spec.poc_yband[0]),
++                right=b_det.right, top=(y_lu + spec.poc_yband[1]),
++            ))
++
+ 
+ class _PadOut(_cell._FactoryOnDemandCell):
+     def __init__(self, *, name: str, fab: "IOFactory", drive: int):
+@@ -6037,6 +6651,11 @@
+             "RCClampInverter": _RCClampInverter,
+             "LevelUp": _LevelUp,
+             "LevelUpInv": _LevelUpInv,
++            "LevelUpPOCN": _LevelUpPOCN,
++            "LevelUpPOCP": _LevelUpPOCP,
++            "LevelUpInvPOCN": _LevelUpInvPOCN,
++            "LevelUpInvPOCP": _LevelUpInvPOCP,
++            "PowerOnDetect": _PowerOnDetect,
+             "LevelDown": _LevelDown,
+             "GateLevelUp": _GateLevelUp,
+             "GateLevelUpInv": _GateLevelUpInv,

@@ -130,10 +130,13 @@ for k in sorted(rows):
               f"{u(r.get('pgate_lvld'),1,'{:.2f}')} / {u(r.get('pgate_lvld_n'),1,'{:.2f}')} | "
               f"{u(r.get('ngate'),1,'{:.2f}')} / {u(r.get('pgate'),1,'{:.2f}')} | "
               f"{u(r.get('vpad_open'),1,'{:.2f}')} | {u(r.get('iio'))} |")
-print("\nForced latch states (.ic, 2 us transient, state held): I(IOVDD) in uA for pad open / pad at 0 V /"
+print("\nForced latch states (.ic, 10 us transient; I(IOVDD) averaged over 9 .. 10 us): I(IOVDD) in uA for pad open / pad at 0 V /"
       " pad at 3.3 V; pad voltage when open")
-print("| cell | state (ngate, pgate) | I(IOVDD) open / 0 V / 3.3 V | I into pad 0 V / 3.3 V | pad open (V) | held |")
-print("|---|---|---|---|---|---|")
+print("(held: the forced state is still there at the end (no power-on control); with the power-on"
+      " control every state must end in Hi-Z: end ngate / pgate, worst over the three pad cases;"
+      " peak: largest I(IOVDD) while the forced state decays)")
+print("| cell | state (ngate, pgate) | I(IOVDD) open / 0 V / 3.3 V | I into pad 0 V / 3.3 V | pad open (V) | held | end ngate / pgate (V) | peak I(IOVDD) mA |")
+print("|---|---|---|---|---|---|---|---|")
 for k in sorted(rows):
     if k.startswith("latchic_") and k.endswith("_open"):
         base = k[:-len("_open")]
@@ -146,7 +149,10 @@ for k in sorted(rows):
         print(f"| {c} | {st} ({'H' if exp[0] else 'L'}, {'H' if exp[1] else 'L'}) | "
               f"{u(ro.get('iio'))} / {u(r0.get('iio'))} / {u(rh.get('iio'))} | "
               f"{u(r0.get('ipad_into_pad'))} / {u(rh.get('ipad_into_pad'))} | "
-              f"{u(ro.get('vpad'),1,'{:.2f}')} | {'yes' if held else 'NO'} |")
+              f"{u(ro.get('vpad'),1,'{:.2f}')} | {'yes' if held else 'NO'} | "
+              f"{max(abs(f(r.get('ngate')) or 0) for r in (ro, r0, rh)):.2f} / "
+              f"{min(f(r.get('pgate')) or 0 for r in (ro, r0, rh)):.2f} | "
+              f"{u(max((f(r.get('iio_peak')) or 0) for r in (ro, r0, rh)), 1e3, '{:.2f}')} |")
 print("\nSupply ramps (1 us ramps, 1 us apart; pad 10 pF + 100 kohm to IOVSS, c2p = c2p_en = 0):"
       " gates / pad / I(IOVDD) at 2.9 us (only the first supply on, or only the second left),"
       " peak I(IOVDD), gates at the end")
@@ -159,3 +165,50 @@ for k in sorted(rows):
         print(f"| {c} | {'_'.join(o)} | {u(r.get('window_ngate'),1,'{:.2f}')} / {u(r.get('window_pgate'),1,'{:.2f}')} | "
               f"{u(r.get('window_vpad'),1,'{:.2f}')} | {u(r.get('window_iio'))} | {u(r.get('peak_iio'))} | "
               f"{u(r.get('end_ngate'),1,'{:.2f}')} / {u(r.get('end_pgate'),1,'{:.2f}')} |")
+
+if any(k.startswith("poc") for k in rows):
+    print("\n## Power-on control (patch 0016)")
+    print("\nVDD ramp up from each forced latch state (tt 25C; IOVDD 3.3 V, VDD = 0 until 3 us,"
+          " ramp 3 .. 4 us, c2p = 0 then VDD at 6 us): gates before the ramp (worst of pad open /"
+          " 0 V / 3.3 V), I(IOVDD) before the ramp, gates with c2p = 0 / c2p = 1 after it, VDD where"
+          " the forcing is released (ngate rises), peak I(IOVDD) during the ramp")
+    print("| cell | state | before: ngate / pgate (V) | I(IOVDD) uA open / 0 V / 3.3 V | after, c2p 0: ngate / pgate | c2p 1: ngate / pgate | release VDD (V) | peak I(IOVDD) uA |")
+    print("|---|---|---|---|---|---|---|---|")
+    for k in sorted(rows):
+        if k.startswith("pocup_") and k.endswith("_open"):
+            base = k[:-len("_open")]
+            _, c, *st = base.split("_")
+            rs = [rows.get(base + x, {}) for x in ("_open", "_pad0", "_padhigh")]
+            r = rs[0]
+            print(f"| {c} | {'_'.join(st)} | {max(abs(f(x.get('off_ngate')) or 0) for x in rs):.2f} / "
+                  f"{min(f(x.get('off_pgate')) or 0 for x in rs):.2f} | "
+                  + " / ".join(u(x.get('off_iio'), 1e6, '{:.2g}') for x in rs)
+                  + f" | {u(r.get('low_ngate'),1,'{:.2f}')} / {u(r.get('low_pgate'),1,'{:.2f}')} | "
+                  f"{u(r.get('high_ngate'),1,'{:.2f}')} / {u(r.get('high_pgate'),1,'{:.2f}')} | "
+                  f"{u(r.get('vdd_release'),1,'{:.2f}')} | "
+                  f"{max(f(x.get('ramp_peak_iio')) or 0 for x in rs)*1e6:.0f} |")
+    print("\nVDD ramp down with the output driving (tt 25C; VDD 2 -> 3 us, IOVDD on; pad 10 pF +"
+          " 100 kohm): gates driving, gates at the end, pad at the end, I(IOVDD) at the end, VDD"
+          " where the driving gate is released")
+    print("| cell | drive | on: ngate / pgate | end: ngate / pgate | pad end (V) | I(IOVDD) end uA | release VDD (V) | peak I(IOVDD) uA |")
+    print("|---|---|---|---|---|---|---|---|")
+    for k in sorted(rows):
+        if k.startswith("pocdown_"):
+            r = rows[k]
+            _, c, drv = k.split("_")
+            print(f"| {c} | {drv} | {u(r.get('on_ngate'),1,'{:.2f}')} / {u(r.get('on_pgate'),1,'{:.2f}')} | "
+                  f"{u(r.get('off_ngate'),1,'{:.2f}')} / {u(r.get('off_pgate'),1,'{:.2f}')} | "
+                  f"{u(r.get('off_vpad'),1,'{:.2f}')} | {u(r.get('off_iio'), 1e6, '{:.2g}')} | "
+                  f"{u(r.get('vdd_release'),1,'{:.2f}')} | {u(r.get('ramp_peak_iio'), 1e6, '{:.0f}')} |")
+    print("\nDC per corner (pad open): static I(IOVDD) with VDD on, output driving low / high (includes"
+          " the VDD detector; the cell without power-on control: < 0.01 uA); VDD threshold where the"
+          " output is forced off when VDD is swept down (drive low / drive high)")
+    print("| cell | corner | I(IOVDD) uA low / high | I(VDD) uA low / high | VDD threshold low / high (V) |")
+    print("|---|---|---|---|---|")
+    keys = sorted({k.rsplit("_", 1)[0] for k in rows if k.startswith("pocthr_")})
+    for k in keys:
+        lo, hi = rows.get(k + "_low", {}), rows.get(k + "_high", {})
+        _, c, *corner = k.split("_")
+        print(f"| {c} | {'_'.join(corner)} | {u(lo.get('on_iio'))} / {u(hi.get('on_iio'))} | "
+              f"{u(lo.get('on_ivdd'))} / {u(hi.get('on_ivdd'))} | "
+              f"{u(lo.get('vdd_thr'),1,'{:.2f}')} / {u(hi.get('vdd_thr'),1,'{:.2f}')} |")

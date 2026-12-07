@@ -4,6 +4,10 @@
 > driver array is drawn under ESDIOE with SAB drain ballast and ESD1 and passes ESDN_* / ESDP_* /
 > ESD_*. Sections below that describe the unballasted arrays (ESD table, "ESD MOS rules on the
 > clamps") are the state before, which `ICS55IO_ESD=0` still builds.
+>
+> **Power-on control since 2026-12-07** (README "Step 6", patch 0016, SYMBI-91): with VDD off and
+> IOVDD on every output goes Hi-Z; see "Power-on control" below. The section "Supply sequencing
+> requirement" describes the cells before, which `ICS55IO_POC=0` still builds.
 
 **Nothing here is silicon proven, ESD qualified or latch-up qualified.** DRC clean and LVS
 match say nothing about ESD robustness. Commands and results: README.md.
@@ -124,6 +128,7 @@ below) for the latch-up rules to see them as power pads.
 | 0012 | IOPadIOVss pad fingers only up to the first track segment (metal density) |
 | 0013 | guard ring contacts >= 0.07 um from the ring ends (rings of abutted cells merge: CT_S_1) |
 | 0014 | LevelDown: IOVDD powered input stage (two OD inverters on iovdd / vss in the empty IO row of the cell, in front of the hv inverter), circuit and layout; see "IOVDD input stage" below |
+| 0016 | power-on control: cell PowerOnDetect (VDD detector on IOVDD) between the two LevelUp of GateDecode / GateLevelUpInv, one forcing transistor on lvld_n in each LevelUp (LevelUpPOCN / LevelUpPOCP, LevelUpInvPOCN / LevelUpInvPOCP), M2 routing bands for vddoff / vddoff_n; see "Power-on control" below |
 | 0015 | ESD device arrays (ESDIOE, SAB drain ring with silicided window, ESD1, source contact spacing, per-array finger count / width, ~2 kohm gate tie-off), plus two tap segment fixes in `draw_trackconn` for tall clamps / the moved iovdd track; parameters in `ics55io/esd.py`, see README "Step 5" |
 
 Each patch is enabled or tuned by an attribute set on the IOSpecification in ics55io/io.py;
@@ -270,7 +275,78 @@ Measured (ngspice, tt / ss / ff mos, fnsp / snfp, -40 / 25 / 125 C, VDD / IOVDD 
   tt over 0.1 .. 10 ns pad slew.
 - Outputs, tri-state leakage and level shifters unchanged (same tables as v2).
 
+## Power-on control (patch 0016, 2026-12-07; SYMBI-91)
+
+Requirement: with IOVDD on and VDD off every Out / TriOut / InOut pad must be Hi-Z (ngate = 0,
+pgate = IOVDD) whatever state the LevelUp latches are in; with VDD on nothing may change.
+
+Circuit (all new devices OD 3.3 V, `nmod3p3_lp` / `pmod3p3_lp`, L 0.5 um unless noted):
+- `C4MIO_PowerOnDetect` (one per output pad, between the two LevelUp shifters, ~22 um wide in
+  the LevelUp rows): `p_det` (W 0.21, **L 20 um**, gate vdd, iovdd -> vddoff) against `n_det`
+  (W 2.23, gate vdd, vddoff -> vss): vddoff = IOVDD while VDD is below ~0.6 V, ~0 V with VDD on;
+  inverter `p_inv` (W 0.21) / `n_inv` (W 1.0) gives vddoff_n. The long PMOS sets the static
+  current with VDD on (it is on with Vgs = VDD - IOVDD): 0.69 uA at tt 25 C, 0.31 .. 1.35 uA over
+  the corners (L 10 um: 1.4 uA, 15 um: 0.92 uA at tt; a PMOS with the gate on vss instead of vdd
+  does not switch). n_det is the same device as the latch NMOS, so the VDD switching point
+  (0.45 .. 0.71 V over the corners, DC) tracks the core inverters that drive the latch.
+- ngate LevelUp (`LevelUpPOCN` / `LevelUpInvPOCN`): PMOS `p_poc` (W 0.21, gate vddoff_n) pulls
+  lvld_n to IOVDD -> buffer output ngate = 0. pgate LevelUp (`LevelUpPOCP` /
+  `LevelUpInvPOCP`): NMOS `n_poc` (W 2.23, gate vddoff) pulls lvld_n to vss -> pgate = IOVDD.
+  Each forcing device is as strong as the latch device it overrides (the latch PMOS is 0.21, the
+  NMOS 2.23), so it wins against the held state; with VDD on it is off (gate at its source
+  level) and adds only its drain capacitance to lvld_n.
+- Layout: forcing device right of the lvld_n contacts in the same active row (P row for p_poc,
+  N row for n_poc), the output buffer moved right; the LevelUpPOC cells are ~4.3 um wide (was
+  2.93). M2 routing: vddoff in a band at y 0.2 .. 0.45 (below the o pins), vddoff_n at
+  8.85 .. 9.1 (above the o pins) in LevelUp coordinates; the InOut4mA gate decoder grows from
+  x 17.53 .. 25.21 to 17.53 .. 48.09 (room in the cell: LevelDown starts at 59.55). Pad cell
+  size, pins and the IO rows below are unchanged. Detector vdd: via1 on an M1 stub 1 um below
+  the vdd rail (an M2 up to the rail top shorted the GateLevelUpInv core strap: c2p = vdd).
+- Parameters on the IOSpecification (`ics55io/io.py`): `poc`, `poc_det_pl`, `poc_inv_nw`,
+  `poc_xband`, `poc_yband`; `ICS55IO_POC=0` builds the cells of patch 0015 (XOR 0 and identical
+  CDL on all 23 cells and PadRow).
+
+Gate oxide: the only new gate on a core net is vdd on p_det / n_det (OD devices, 0 .. 1.32 V);
+every other new gate is on vddoff / vddoff_n (0 .. IOVDD) of an OD device. No core device gets a
+new connection; the core inverters of the LevelUp see VDD as before.
+
+Simulation (`sim_results_v5.md`, run `work/out/poc`, tests `latch` and `poc` of run_sim.py):
+- VDD = 0, IOVDD 3.3 V, each of the four latch states forced with .ic, pad open / 0 V / 3.3 V:
+  every case ends in Hi-Z (ngate within 0.5 uV of 0 V, pgate 3.30 V).
+  | state (ngate, pgate) | before (4mA / 30mA cells), pad open / 0 V / 3.3 V | with POC |
+  |---|---|---|
+  | crowbar (H, L) | 4.5 / 6.9 / 4.6 mA; 34 / 52 / 34.5 mA | 0.03 .. 0.3 nA |
+  | drive high (L, L) | 0 / 6.9 mA / 0; 0.2 uA / 52 mA / 0 | 0.04 .. 2.4 nA |
+  | drive low (H, H) | 2 uA / 2 uA / 4.6 mA sunk; 2 uA / 2 uA / 34.5 mA sunk | < 0.3 nA |
+  | Hi-Z (L, H) | 1 uA | < 1.2 nA (InOut4mA open: 62 uA, IOVDD input stage at a floating pad) |
+  The forced crowbar start state lasts < 9 ns (I(IOVDD) > 1 mA for 7.4 ns (4 mA) / 8.6 ns
+  (30 mA)) before the forcing devices win.
+- VDD ramp up from each forced state: Hi-Z before, after the ramp the gates follow c2p / c2p_en
+  (drive low, then high); the forcing is released at VDD 0.65 V (ngate side) / 0.86 V (pgate
+  side) at tt; peak I(IOVDD) during the ramp 0.3 .. 2.1 mA (the shoot-through of the change
+  from Hi-Z to driving).
+- VDD ramp down with the output driving high / low: Hi-Z at the end, released at VDD 0.58 V.
+- DC per corner: outputs forced off at VDD 0.47 .. 0.86 V when VDD is swept down (below the
+  1.08 V minimum everywhere); static I(IOVDD) with VDD on 0.31 .. 1.35 uA per output cell.
+- Normal operation: tpd into 10 pF +0.01 .. +0.07 ns (worst +2 %, 30 mA ss 125 C rise 3.51 ->
+  3.58 ns), transitions within 0.02 ns, drive / leakage / input unchanged.
+- **Residual (IOVDD ramp with VDD off):** the detector works from IOVDD ~1.2 V up. Below that a
+  latch that powers up in "drive high" turns the PMOS driver on for ~0.1 us of a 1 us ramp
+  (IOVDD 0.85 .. 1.2 V); the pad follows IOVDD to ~1.2 V (10 pF + 100 kohm), peak I(IOVDD)
+  0.25 .. 0.92 mA (before: pad held at 3.3 V until VDD came up, 23.5 mA peak in IOPadOut30mA).
+  Current and voltage are limited by the low IOVDD; a board that cannot accept a ~1 V pulse on
+  an output during IOVDD ramp needs VDD first.
+
+IOVDD off, VDD on (the opposite order): vddoff and vddoff_n are 0 V; p_poc has its source on
+iovdd = 0 and n_poc its gate at 0 V, so neither conducts; the LevelUp latches have no supply
+and the drivers no gate drive. Nothing new is needed. The existing behaviour stays: a pad
+driven high externally back-powers IOVDD through the pad diodes (item 4 below); the detector
+then sees IOVDD > 0 with VDD on and keeps vddoff low, which is the normal state.
+
 ## Supply sequencing requirement (no power-on control; tracked as SYMBI-91)
+
+> Describes the cells without power-on control (patch 0015, `ICS55IO_POC=0`). With patch 0016
+> the order of the supplies is free (see "Power-on control" above).
 
 **VDD must be up before IOVDD, and IOVDD must go down before VDD.** While IOVDD is on and VDD is
 off, the output drivers are not controlled: the LevelUp level shifters (a cross coupled pair on

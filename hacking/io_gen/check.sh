@@ -16,7 +16,7 @@ case "${ICS55IO_IO:-TGOX_25}" in
 esac
 shift 3
 run() {
-    docker run --rm --cpu-shares 128 --network none -u "$(id -u):$(id -g)" \
+    docker run --rm --cpu-shares 128 --memory "${DOCKER_MEM:-8g}" --network none -u "$(id -u):$(id -g)" \
         -v "$tech:/tech:ro" -v "$here/work/$out:/o" -v "$here/tools:/tools:ro" -w /o \
         factory.symbioticeda.com/asic-all:dev "$@"
 }

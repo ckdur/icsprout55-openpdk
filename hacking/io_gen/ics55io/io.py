@@ -174,6 +174,17 @@ class IOFactory(_FlexIOFactory):
         # patch 0015: ESD device arrays (ESDIOE, SAB drain ballast, ESD1) for every clamp and
         # driver, sized in esd.py; ICS55IO_ESD=0 builds the former unballasted arrays
         iospec.esd_array = _esd.esd_spec(_prims)
+        # patch 0016: power-on control (SYMBI-91). A VDD detector on IOVDD between the two
+        # level shifters of every output stage (GateDecode / GateLevelUpInv) forces the
+        # driver gates to Hi-Z (ngate 0, pgate IOVDD) while VDD is off; ICS55IO_POC=0 builds
+        # the former cells. Detector PMOS: W min, L sets the static IOVDD current with VDD on
+        # (~0.7 uA at tt, 1.3 uA worst, per output pad) and the VDD threshold (0.45 .. 0.71 V)
+        iospec.poc = os.environ.get("ICS55IO_POC", "1") != "0"
+        iospec.poc_det_pl = 20.0
+        iospec.poc_inv_nw = 1.0     # vddoff_n inverter NMOS (PMOS: minimum width)
+        # M2 bands in level shifter coordinates: vddoff below the o pins, vddoff_n above
+        iospec.poc_xband = (0.2, 0.45)
+        iospec.poc_yband = (8.85, 9.1)
         super().__init__(
             lib=lib, cktfab=cktfab, layoutfab=layoutfab,
             spec=iospec, framespec=ioframespec,
