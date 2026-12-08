@@ -37,7 +37,7 @@ test design, own OpenROAD flow: `cd adpll_gen && make PDK=ics55`).
   Timing derate, uncertainty and output load are not validated.
 - State: `demo_counter` passes (Netgen + KLayout LVS, KLayout DRC only `CHIPEDGE_EN_1` unless `chip_level off`, see below); `adpll_gen` routes with
   0 violations, both LVS match, KLayout DRC = Calibre (density, CHIPEDGE), setup timing not met in its 1 GHz
-  digital paths. `demo_antenna` (4 mm die) and `demo_sim` use 9-track cells. `demo_chip` (since 2026-12-06): small `ics55io` chip, 0.9 x 0.9 mm, 16 pads (one IOVDD / IOVSS pair per side), seal ring + fill; Netgen and full-chip KLayout LVS match, KLayout DRC (flat and deep, `chip_level auto`) 0 markers, KLayout / Calibre / OpenROAD antenna 0, density 5 since the ics55io density change of 2026-12-08 (run `ics55io_dens`, full flow 60 min, 5.5 GB: KLayout DRC flat 0, Netgen + KLayout LVS match, Calibre full deck = KLayout: ACT_D_3 4 + PO_D_2_min 1, nothing else; 7 in `ics55io_fill`, 29 before the density aware fill; see WP4), see Known gaps; Calibre full deck of the 2026-12-06 chip: the same 25 density markers it had then (identical boxes), 0 else. The former 1.6 mm run is kept as `demo_chip/runs/ics55io_1p6mm`. The regression (`testing/`) has 9-track and new IO testcases only.
+  digital paths. `demo_antenna` (4 mm die) and `demo_sim` use 9-track cells. `demo_chip` (since 2026-12-06): small `ics55io` chip, 0.9 x 0.9 mm, 16 pads (one IOVDD / IOVSS pair per side), seal ring + fill; Netgen and full-chip KLayout LVS match, KLayout DRC (flat and deep, `chip_level auto`) 0 markers, KLayout / Calibre / OpenROAD antenna 0, density 5 since the ics55io density change of 2026-12-08 (run `ics55io_dens`, full flow 60 min, 5.5 GB: KLayout DRC flat 0, Netgen + KLayout LVS match, Calibre full deck = KLayout: ACT_D_3 4 + PO_D_2_min 1, nothing else; 7 in `ics55io_fill`, 29 before the density aware fill; see WP4); 2026-12-08 final run `final_fd` (FILLDENS fillers in the chip rows and in the re-run demo_counter macro, 54.6 min, 5.0 GB): every check 0 / match as before, density 1 marker (PO_D_2_min: 218 windows with `density_edge check` = Calibre, identical window set; 154 with the deck default skip; the only core window left is (500,500) at 19.3 %), see Known gaps; Calibre full deck of the 2026-12-06 chip: the same 25 density markers it had then (identical boxes), 0 else. The former 1.6 mm run is kept as `demo_chip/runs/ics55io_1p6mm`. The regression (`testing/`) has 9-track and new IO testcases only.
 - **The generated `ics55io` is the only IO library** (default since 2026-12-03). **The vendor v2 IO
   `IC055L_GPIO3P3V_CDG` is excluded from our PDK by decision of 2026-12-06** (SYMBI-94): its GDS has no active (2/1)
   and no drawn gate poly (41/1) layers, so no IO transistor can be extracted (LVS gave `no_layout_devices`, never a
@@ -226,7 +226,10 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
   gradient comparison); whole-chip rules and chips / blocks without SRINGBLK unchanged; `density_edge check` =
   Calibre, used by compare.py / fuzz / klayout_run.py / run_regression.py (`hacking/svrf2klayout/README.md`,
   `tests/micro/density_edge_test.py`). demo_chip `ics55io_rc`: PO_D_2_min 238 failing windows with check, 174
-  with skip (the interior core row windows stay), `KLAYOUT_SEALRING_SCRIPT` = `ics55_sealring.py` (DRM 3.3.46 / SRCK_*, drawn on the die edge,
+  with skip (the interior core row windows stay); `final_fd` (FILLDENS, 2026-12-08): 218 / 154 (Calibre 218, same
+  windows): 64 outer ring windows (11.2-18.9 %), 129 over IO cells / bond pads only (10.4-20.0 %), 24 straddling the
+  inner IO edge, the PO-free core ring gap and the first core rows (11.5-17.3 %), 1 core / macro window (19.3 %; core
+  windows 21 -> 1), `KLAYOUT_SEALRING_SCRIPT` = `ics55_sealring.py` (DRM 3.3.46 / SRCK_*, drawn on the die edge,
   `PAD_EDGE_SPACING 20`; the deck reads SRINGBLK from 354;13, the DRM table says 354;12, both drawn). All three
   verified with Calibre (fill on demo_chip, filler cells next to every usable cell, ring on a test die: KLayout
   and Calibre identical on all 712 rules). LibreLane's Tcl config only sees `set` / `dict set` on `::env`,
@@ -461,7 +464,9 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
 - `ics55_fill.py`: `exclude_cells` (PDK config `^C4MIO_`) only matters with `exclude_layers` (empty by default
   since the density control, 2026-12-07); the one remaining `demo_chip` density marker (2026-12-08, run
   `ics55io_rc`) is PO_D_2_min (dummy PO needs 0.8 um from every AA; the 9-track FILL cells have 6-9 % poly), see
-  WP4. ACT_D_3 is clear with 1.2 % margin (supply pad windows ~44.7 % AA next to the inner pad / core ring window at
+  WP4. With the FILLDENS fillers (run `final_fd`) the core windows are clear except (500,500) at 19.3 % (macro
+  counter_2 + rows); what fails is the IO ring (IO cells 10-20 % PO, the 55 um core ring gap without poly) and the
+  seal ring edge: IO cell work (plan step 5). ACT_D_3 is clear with 1.2 % margin (supply pad windows ~44.7 % AA next to the inner pad / core ring window at
   full fill 26 %); another pad ring arrangement can bring it back. The dummy block
   rules `*_D_2` are not modelled (no L;3 blocks in the flow).
 
