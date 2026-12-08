@@ -342,7 +342,10 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
   in z and k x 0.9 for the half node, 2.5D coefficients from FasterCap 2D, `hacking/kpex/solutions/`) and
   the xRC `PEX MAP`. Run with `hacking/kpex/kpex.sh extract --pdk ics55 ...` (venv from `hacking/kpex/
   install.sh`; the image's kpex 0.6.10 has no catalog). `ics55_kpex.lvs` wraps the LVS deck (names its
-  layers, keeps unpurged nets). Calibre xRC is not usable (`rules.C` fails to decrypt with Calibre 2012.2).
+  layers, keeps unpurged nets). The vendor Calibre xRC decks are decrypted (xCalibrate v2020.2 format; the
+  32 x 256-byte master-key table is identical in Calibre 2012.2 - 2022.2) by `hacking/calibre_xrc_decrypt.py`;
+  the generator, format note and regeneration script are in `hacking/decrypted_output/calibre_xrc/`
+  (the plaintext decks are produced locally and are not committed).
 - `testing/` — regression: `wrap_lib.py`/`lvs_wrap.py` place a whole library under a top cell `ALL` (DRC: abutted,
   alternately mirrored rows like a placed design, FILLER4 at the row ends and a filler row below / above; LVS: grid +
   matching `.SUBCKT ALL`); `check_cells.py` runs the same DRC (+ LVS with `--cdl`) on a few cells in seconds, IO LVS runs per cell. Results are compared against
@@ -376,6 +379,12 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
     OpenROAD `write_cdl`). `install.sh` runs it instead of copying.
   - `cdl_to_spice.py` makes the ngspice netlists; `layermap*_to_lyp.py` generate the `.lyp` from `hacking/layermap`.
   - `NOTES.md` documents how RCX parameters were recovered from the ECOS binaries.
+  - `calibre_xrc_decrypt.py` (+ `calibre_xrc_extract_master.py`) decrypts the vendor Calibre SVRF
+    `#DECRYPT` decks (xCalibrate v2020.2; v4/v5/v6 differ only in the version byte). The 32 x 256-byte
+    master table is identical in Calibre 2012.2 / 2016.3 / 2022.2 (md5 e7597b795c8f4cecd7199e531a13a3d9)
+    and is extracted from a licensed `calsvrfencrypt` with `calibre_xrc_extract_master.py`. The format
+    note, `regenerate.sh` and `SHA256SUMS` are in `hacking/decrypted_output/calibre_xrc/`; the plaintext
+    decks and the table are generated locally, not redistributed.
   - `stdcell_fix/` fixes the DRC violations of the 7-track cells: polygon legalization per layer against the
     Calibre rules (`legalize.py`, up to three sites of growth), NP/PP boundary solver (`implant.py`), DRC/LVS
     feedback rounds and the Vt variants (`make_fixed.py`, ~1.5 h with 16 jobs; outputs are GBs, use `/opt/ext` or

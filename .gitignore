@@ -30,3 +30,7 @@ __pycache__/
 demo_chip/ant_prof
 
 simulations/
+
+# Calibre XRC: vendor-derived data is not redistributed
+hacking/calibre_xrc_master_table.bin
+hacking/decrypted_output/calibre_xrc/*_rules.*.txt
