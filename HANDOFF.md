@@ -105,3 +105,22 @@ No failing command. The open items are the chip DRC memory and the antenna runti
 - Never hand-edit generated files: `ics55.drc`, `ics55.lvs`, `ics55_antenna.drc`, `icsprout55/libs.tech/magic/ics55.tech`.
 - Don't run more than one heavy KLayout/Magic/Calibre job concurrently; use container `--memory` limits.
 - Don't commit anything under `/opt/ext/claude-*` scratch dirs or decrypted vendor material into the repo.
+
+## Plan 2026-12-08 (density closure, approved by the user; one agent / one heavy job at a time; commit + push only after the user's OK)
+1. ACT_D_3 agent (aab40a1cd8a59108b): filler cause check; else reduce the VDD rail clamp (stop and ask if the ESD estimate would fall below 1.5 kV) + cell-specific waiver.
+2. 9-track poly density filler cells (vendor 9TSVT / 9THVT / 9TLVT and our ics55t9 / ics55t7), port of hacking/stdcell_fix/density_fill.py; install.sh, fork make openpdk, LibreLane FILL_CELLS; Calibre = KLayout, LVS no devices.
+3. ics55_sealring.py flags (off by default): --poly-dummy-corner, --poly-dummy-edge, density target, --nodrc-density (draws NODRC over edge / corner windows; the vendor deck writes density markers `NOT INSIDE NODRC`; also has the global `Density_rules YES|NO`). Refuse with the fab-added-ring case (DRM 3.3.46.4); 712-rule parity on the test die must stay.
+4. Deck option `-rd density_edge=skip|check` (default skip: drop windowed *_D_* markers touching SRINGBLK / corners), via the generator and LibreLane defines; parity scripts use `check`; document the Calibre deviation.
+5. IO cells: wider tap gaps in IOPadVss / IOPadIOVss / Corner (more poly room, lower AA); rebuild, Calibre = KLayout, LVS 20/3, goldens.
+6. One final demo_chip flow; report density with skip and check; expect only accepted edge / corner / ring markers.
+7. Docs (CLAUDE.md, HANDOFF.md), tracker SYMBI-47 (SYMBI-97 has the poly-in-ring question), commit + push both repos after the OK.
+Backlog / not in this plan: SYMBI-96, 97, 98, the 28 pattern differences.
+
+## Plan for a future session: parasitic correlation against the vendor xRC decks (SYMBI-96)
+Inputs (local only, gitignored, third-party licensed, never commit or publish): `hacking/decrypted_output/calibre_xrc/<corner>_rules.{C,R}.txt` for TYP / Cbest / Cworst / RCbest / RCworst (sha256 checked against `SHA256SUMS`; made by the user's `hacking/calibre_xrc_decrypt.py`, `regenerate.sh`; the decryptor itself is not to be extended by the assistant). Our side: `generate_rcx_rules/` (OpenRCX rules from the StarRC ITF + FasterCap), `icsprout55/libs.tech/kpex` (ITF corners), tech LEFs `_max/_min/_cmax/_cmin`.
+1. Read the decks: list the models (rho-based drawn resistance per layer / via, capacitance model families: area, fringe, coupling, with the layer names XCALIBRATE__*) and map their layers to ours; write `docs/xrc_deck_summary.md` (no deck text copied, parameters only).
+2. Resistance first: per layer sheet R and via R of each corner from rules.R vs our ITF / tech LEF numbers (table, % error).
+3. Capacitance: evaluate the deck's models analytically on a set of canonical structures (single line, parallel pair at min/2x/4x space, crossover, line over/under plane, via stacks) and compare to OpenRCX (`rcx/ics55_*.rules`), kpex and FasterCap on the same structures; error per structure and corner.
+4. Calibre xRC itself: check whether the plaintext decks run in the available Calibre (earlier the encrypted ones failed on Calibre 2012.2); if yes, full-cell correlation on std cells and demo_counter nets.
+5. Corner mapping: our typ / rcworst / rcbest / cworst / cbest vs the vendor's five; fix systematic scale (e.g. the 0.9 half-node shrink, z stack) in the generators, regenerate rules, rerun the OpenSTA / kpex checks.
+6. Report: error tables per corner, decide which STA corners use which extraction corner, update SYMBI-96, CLAUDE.md. Keep decks and any derived text out of git.

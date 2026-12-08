@@ -498,7 +498,7 @@ def main():
             raise RuntimeError('Calibre wrote no results, see %s/cal/calibre.log' % out)
         print('calibre done', flush=True)
     if not (a.reuse and os.path.exists(os.path.join(out, 'kl.lyrdb'))):
-        rd = {'input': gds, 'topcell': 'TOP', 'report': os.path.join(out, 'kl.lyrdb'), 'flat': '1', 'sv_verbose_flag': '1', 'jobs': os.environ.get('FUZZ_JOBS', '4')}
+        rd = {'input': gds, 'topcell': 'TOP', 'report': os.path.join(out, 'kl.lyrdb'), 'flat': '1', 'density_edge': 'check', 'sv_verbose_flag': '1', 'jobs': os.environ.get('FUZZ_JOBS', '4')}
         rd.update(sw)
         rc, log = K.run_klayout(a.drc, rd, cwd=out, timeout=6 * 3600)
         open(os.path.join(out, 'kl.log'), 'w').write(log)

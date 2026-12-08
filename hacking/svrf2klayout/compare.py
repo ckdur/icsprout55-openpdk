@@ -129,7 +129,9 @@ def main():
     _, cal = C.parse_ascii_db(cdb)
     kdb = os.path.join(work, 'kl.lyrdb')
     if not a.skip_klayout:
-        rd = {'input': os.path.abspath(a.gds), 'topcell': a.top, 'report': kdb, 'thr': '16', 'flat': '1'}
+        rd = {'input': os.path.abspath(a.gds), 'topcell': a.top, 'report': kdb, 'thr': '16', 'flat': '1',
+              # Calibre semantics: every density window is checked (the deck default skips the seal ring)
+              'density_edge': 'check'}
         if a.select:
             rd['select'] = a.select
         for x in a.rd:

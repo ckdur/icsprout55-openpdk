@@ -108,6 +108,29 @@ CHIPBLK of the top cell: the vendor library GDS has CHIPBLK in every cell as its
 0 - 20 (both datatypes), the frame 183;4 and, if the top cell has none, CHIPBLK, all equal to the
 die.
 
+**Density windows on the seal ring: `density_edge=skip|check` (default `skip`) — a deliberate
+deviation from Calibre.** With `skip` the windowed density operations (`DENSITY ... WINDOW`:
+`ACT_D_1`, `ACT_D_2`, `PO_D_2`, the `*_D_3` gradients, `Mn_D_2` ...) do not check a window whose
+measured area overlaps the seal ring: the window, or with `INSIDE OF LAYER` the bound inside the
+window, overlaps SRINGBLK (354;13 / 354;12, flat, top cell and below; the ring corners are part
+of SRINGBLK). Such a window gives no marker and takes no part in a gradient comparison (an
+interior window next to it is not compared with it). The ring has no poly and little AA, so with
+Calibre every outer window row fails `PO_D_2_min` / `ACT_D_1_min` whatever the core does. The
+metal `*_D_1` rules already measure inside `extent - GRID - SRINGBLK - INDALL` (Calibre too), so
+their windows are kept. The whole-chip rules without WINDOW (`ACT_D_4`, `PO_D_1`, `Mn` ...) are
+always checked, and without SRINGBLK (blocks, macros, libraries) nothing is skipped. `check` is the
+Calibre result: `compare.py`, `fuzz_drc.py`, `klayout_run.py` (default for every `.drc` deck it
+runs) and `testing/run_regression.py` pass it, so every comparison against Calibre stays valid.
+With `sv_verbose_flag=1` the log gives the skipped windows per operation (`SVRF: density_edge=skip:
+64 of 289 windows not checked`). Test: `tests/micro/density_edge_test.py [--calibre]` (SR / 354;12
+only / no marker, skip / check / default, `jobs=2`, invalid value rejected; `--calibre`: check =
+Calibre). demo_chip `ics55io_rc` final GDS, the 35 density rules flat: `check` 238 failing
+`PO_D_2_min` windows (1 merged marker, = the LibreLane report), `skip` 174 (the 64 outer windows
+dropped; the interior core row windows stay), 70 s each; no other density rule fires in either.
+The alternative inside the vendor deck, NODRC (`ics55_sealring.py --nodrc-density`), only waives a
+window marker that lies completely inside NODRC (`... NOT INSIDE NODRC` on the merged windows),
+i.e. NODRC 100 um deep into the core, which also waives every NODRC-exempt rule there.
+
 Memory: `release=0` (keep every computed layer to the end, the former behaviour, for comparisons),
 `release_check=1` (check the static dependencies, see below), `mem_log=1` (resident memory and the
 layers held after every rule), `trim=0` (no `malloc_trim` after the GC).

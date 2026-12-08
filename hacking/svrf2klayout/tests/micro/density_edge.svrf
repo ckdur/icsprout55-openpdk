@@ -1,0 +1,21 @@
+// -rd density_edge=skip|check test (density_edge_test.py); layer numbers as in the vendor deck
+LAYER SRINGBLK 2243
+LAYER MAP 354 DATATYPE 13 2243
+LAYER PO 2015
+LAYER MAP 41 DATATYPE 1 2015
+PO_D_1_min {
+    @ whole chip (no WINDOW): always checked
+    DENSITY PO < 0.14 PRINT d1.log
+}
+PO_D_2_min {
+    @ window rule: only the windows on the ring fail
+    DENSITY PO < 0.2 WINDOW 100 STEP 50 BACKUP PRINT d2min.log
+}
+PO_D_2_max {
+    @ window rule: the interior window x 100-200 y 100-200 fails, never skipped
+    DENSITY PO > 0.65 WINDOW 100 STEP 50 BACKUP PRINT d2max.log
+}
+PO_D_3 {
+    @ gradient: the centre window differs from its (ring) neighbours only
+    DENSITY PO >= 0 WINDOW 100 GRADIENT > 0.2 ABSOLUTE BACKUP PRINT d3.log
+}

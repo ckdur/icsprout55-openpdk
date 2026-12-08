@@ -25,6 +25,11 @@ def klayout_cmd(args, cwd):
 def run_klayout(script, rd=None, cwd=None, timeout=7200):
     cwd = os.path.abspath(cwd or os.getcwd())
     args = ['-b', '-r', os.path.abspath(script)]
+    rd = dict(rd or {})
+    if script.endswith('.drc'):
+        # comparisons against Calibre: Calibre semantics for the density windows next to the seal
+        # ring (the DRC deck's default density_edge=skip deliberately deviates)
+        rd.setdefault('density_edge', 'check')
     for k, v in (rd or {}).items():
         args += ['-rd', '%s=%s' % (k, v)]
     p = subprocess.run(klayout_cmd(args, cwd), capture_output=True, text=True, timeout=timeout, cwd=cwd)
