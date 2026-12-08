@@ -1,14 +1,22 @@
 {
  "ACT_D_1_min": {
-  "count": 5,
+  "count": 4,
   "cells": {
-   "ALL": 5
+   "ALL": 4
   }
  },
  "ACT_D_3": {
-  "count": 2,
+  "count": 3,
   "cells": {
-   "ALL": 2
+   "ALL": 1,
+   "C4MIO_IOPadInOut30mA|C4MIO_IOPadInOut4mA": 1,
+   "C4MIO_IOPadVss": 1
+  }
+ },
+ "ACT_D_4_min": {
+  "count": 1,
+  "cells": {
+   "ALL": 1
   }
  },
  "M2_D_1_min": {
@@ -63,17 +71,17 @@
   }
  },
  "MET1_D_1_min": {
-  "count": 3,
+  "count": 5,
   "cells": {
-   "ALL": 2,
+   "ALL": 4,
    "C4MIO_Bondpad|C4MIO_Corner": 1
   }
  },
  "MET1_D_3": {
-  "count": 4,
+  "count": 3,
   "cells": {
-   "ALL": 3,
-   "C4MIO_IOPadInOut30mA|C4MIO_IOPadInOut4mA": 1
+   "ALL": 2,
+   "C4MIO_IOPadVss": 1
   }
  },
  "NW1_R_1": {
@@ -103,7 +111,7 @@
  "PO_D_3": {
   "count": 1,
   "cells": {
-   "ALL": 1
+   "C4MIO_IOPadVdd|C4MIO_IOPadVss": 1
   }
  },
  "T4M2_D_1_min": {

@@ -180,12 +180,15 @@ MACROS:
 
 # KLayout DRC: report, but do not fail (IO cell intrinsic findings, see CLAUDE.md).
 ERROR_ON_KLAYOUT_DRC: false
-# Density: report, but do not fail. 7 window markers with the density aware ics55_fill.py (was 29
-# with full fill and the IO cells kept out, 2026-12-07), identical in Calibre, all from the drawn
-# layout: ACT_D_1_max / MET1_D_1_max (ics55io AA 83 % / M1 84 % at the south IOPadVss), ACT_D_3 /
-# MET1_D_3 (IO cells at 67-83 % next to windows that reach at most 45-62 % with full fill),
-# PO_D_2_min (IO cells ~6 % PO between their AA, core rows 10-19 % without poly in the 9-track
-# fillers, edge windows with the PO-free seal ring)
+# Density: report, but do not fail. 1 window marker (2026-12-08: ACT_D_3 cleared by the fill's AA
+# gradient chase and the halved RC trigger capacitor of IOPadIOVdd / IOPadVdd, io_gen README Step 9;
+# 5 before, 29 with full fill and the IO cells kept out): PO_D_2_min (IO cell windows 12-27 % PO,
+# dummy PO needs 0.8 um from every AA; core rows ~15 % without poly in the 9-track fillers; edge
+# windows with the PO-free seal ring)
+# KLayout.Density uses the PDK's KLAYOUT_DENSITY_DEFINES with density_edge skip (windows on the
+# seal ring not checked, a deliberate deviation from Calibre; ics55io_rc: PO_D_2_min 238 -> 174
+# windows). For the Calibre result set the whole dict here, e.g.
+# KLAYOUT_DENSITY_DEFINES: {flat: "1", IO: "1825", density_edge: check, select: _D_.}
 ERROR_ON_KLAYOUT_DENSITY: false
 # chip_level auto: the chip border / seal ring rules run because SRINGBLK is drawn. The dict
 # replaces the PDK's value as a whole (repeat its keys; IO 1825 = ics55io devices).

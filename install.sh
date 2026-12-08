@@ -41,6 +41,18 @@ fetch_asset() {
 mkdir -p icsprout55/libs.ref
 cp -r $PDK_SRC/prtech icsprout55/libs.ref
 
+# Density filler cells FILLDENS{4..64} of a standard cell library (field poly + floating well-type
+# AA, no devices; hacking/stdcell_fix/density_fill9.py, committed in stdcell_fixed/<lib>/filldens):
+# own GDS / LEF / CDL / netgen spice, added to the CELL_* views and FILL_CELLS by the LibreLane config.
+install_filldens() {
+  local lib=$1 src=stdcell_fixed/$1/filldens dst=icsprout55/libs.ref/$1
+  mkdir -p "$dst/gds" "$dst/lef" "$dst/cdl" "$dst/spice"
+  cp "$src/${lib}_filldens.gds" "$dst/gds/"
+  cp "$src/${lib}_filldens.lef" "$dst/lef/"
+  cp "$src/${lib}_filldens.cdl" "$dst/cdl/"
+  cp "$src/${lib}_filldens.spice" "$dst/spice/"
+}
+
 # ----------------------------------------------------------------------------
 # Public 9-track standard cells (ICsprout55 SC9T): the default libraries
 # ----------------------------------------------------------------------------
@@ -75,6 +87,7 @@ for vt in SVT HVT LVT; do
   # (KLayout LVS checks the wells)
   python3 hacking/magic/lvs_netlist.py "$dst/spice/$lib.spice" "$dst/spice/${lib}_lvs.spice" \
     --tie-pins VNW=VDD,VPW=VSS
+  install_filldens "$lib"
 done
 
 # The vendor v2 IO library IC055L_GPIO3P3V_CDG (and its bond pads) is NOT installed: excluded
@@ -100,6 +113,7 @@ for lib in ics55t9 ics55t7; do
   # GDS and liberty are committed gzipped
   find "$dst/gds" "$dst/liberty" -name '*.gz' -exec gunzip -f {} +
   python3 hacking/magic/lvs_netlist.py "$dst/spice/$lib.spice" "$dst/spice/${lib}_lvs.spice"
+  install_filldens "$lib"
 done
 
 # ----------------------------------------------------------------------------

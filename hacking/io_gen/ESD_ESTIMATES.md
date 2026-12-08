@@ -1,4 +1,4 @@
-# ics55io: ESD robustness estimates of the ESD device arrays (2026-12-07; IOPadIn arrays: patch 0017)
+# ics55io: ESD robustness estimates of the ESD device arrays (2026-12-07; IOPadIn arrays: patch 0017; RC trigger capacitor 2026-12-08)
 
 **Estimates, not a qualification.** No TLP, HBM, CDM or latch-up measurement of any ICS55 device or
 of these cells exists, and the foundry cannot be asked. Everything below is derived from the
@@ -15,7 +15,7 @@ power-on control) in `work/out/padin/esd/results.txt`.
 
 | structure | cells | devices (netlist) | ESD role |
 |---|---|---|---|
-| rail clamp | IOPadIOVdd (iovdd -> iovss), IOPadVdd (vdd -> iovss) | RC trigger (145 kohm, MOS capacitor ~7.3 pF, tau ~1.1 us) + inverter driving **28 x 38 um = 1064 um** `nmod3p3_lp`, L 0.5, ESDIOE, SAB ballast 1.30 um, ESD1 | main discharge path IOVDD -> IOVSS (active clamp; also a ballasted snapback device) |
+| rail clamp | IOPadIOVdd (iovdd -> iovss), IOPadVdd (vdd -> iovss) | RC trigger (276 kohm, MOS capacitor ~3.35 pF + ~1.4 pF inverter input, tau ~1.3 us; before 2026-12-08 145 kohm / ~7.3 pF, see "Step 9" below) + inverter driving **28 x 38 um = 1064 um** `nmod3p3_lp`, L 0.5, ESDIOE, SAB ballast 1.30 um, ESD1 | main discharge path IOVDD -> IOVSS (active clamp; also a ballasted snapback device) |
 | digital pad driver | IOPadOut / TriOut / InOut 4, 16, 30 mA | **6 x 30 = 180 um NMOS** + **10 x 31 = 310 um PMOS** on the pad, all ballasted (ESDIOE, SAB, ESD1 on N); 1 / 3 / 5 N and 1 / 4 / 7 P fingers driven, the rest gate-off through a ~2.2 kohm poly resistor | secondary path: drain junction diodes (forward), snapback of the N array (PS) |
 | input pad (patch 0017) | IOPadIn | same 180 / 310 um arrays, all fingers gate-off, 726 ohm + secondary diodes before the input stage | as the analog pad |
 | analog pad | IOPadAnalog | same 180 / 310 um arrays, all fingers gate-off (gates via ~2.2 kohm to the source rail), 726 ohm + secondary diodes to the core side | as above |
@@ -122,6 +122,41 @@ bidirectional / analog / input pads and the rail (IOPadIn since patch 0017; befo
 clamp, 4.4 / 6.66 um silicided fingers) the review estimated 0.5 .. 1 kV. This rests on snapback
 of ballasted devices whose Vt1 / Vh / It2 we do not know and on a 2-ohm-class diode assumption;
 **not qualified**. CDM is not analysed.
+
+## Density change of 2026-12-08 (README "Step 8")
+
+Not an ESD change: the arrays, the rail clamp, the diodes and the netlists are the same (CDL
+identical). The substrate / n-well taps under the iovss / iovdd tracks are now strips (~3.7 um, 4.2 um
+gaps; contacts per supply pad 106248 -> 62356) and the cells carry dummy poly. The taps are not in
+the HBM paths simulated here (the harness uses the netlist, which has no substrate resistance); a
+higher substrate resistance under the supply pads only matters for latch-up, which the LU_* rules
+check on PadRow / PadRing (0 markers before and after). The over-dense cells of ACT_D_1_max were
+IOPadVss / IOPadIOVss, which have no ESD array, so no array was reduced.
+
+## RC trigger change of 2026-12-08 (README "Step 9")
+
+The MOS capacitor of the RC trigger was halved (gate area 1197 -> 554 um2, ~7.3 -> ~3.35 pF) to
+bring the AA density of the supply pad windows down (ACT_D_3 on demo_chip); the resistor went from
+145 to 276 kohm so that the time constant stays (R x (C + inverter input) 1.26 -> 1.31 us). The
+clamp array (1064 um, ballast, ESD1), the inverter widths (NMOS 108 um, PMOS 350 um), the pad
+arrays and diodes are unchanged. `sim/esd_sim.py` (now also the clamp gate at 300 ns), before
+(`work/out/esd_dens`, = the Step 8 cells) / after (`work/out/rc`):
+
+| zap / test | before | after |
+|---|---|---|
+| rail IOVDD+ vs IOVSS 2 kV: V(iovdd), clamp gate at 20 ns, at 300 ns | 7.13 V, 6.83 V, 1.69 V | 7.04 V, 6.45 V, 1.67 V |
+| rail 4 kV: V(iovdd) | 10.75 V | 10.41 V |
+| IOPadOut30mA PS / ND 2 kV | 7.52 / -8.83 V | 7.52 / -8.74 V |
+| IOPadIn, IOPadAnalog PS / ND 2 kV | 8.81 / -8.83 V | 8.72 / -8.74 V |
+| clamp leakage at 3.3 V (DC) | 0.74 nA | 0.74 nA |
+| power-up iovdd 0 -> 3.3 V in 1 us: peak clamp current (false trigger) | 0.45 A | 0.29 A |
+| same in 10 us / 100 us | 2.2 uA / 0.22 uA | 1.2 uA / 0.12 uA |
+
+The clamp gate is driven ~0.4 V lower in the first ns (the smaller capacitor lets the PMOS gate
+coupling lift the trigger node more), but the clamp still conducts the full HBM current as an
+active transistor and the peak voltages are equal or slightly lower. Power-up ramp: test `ramp_*` of
+`sim/esd_sim.py` (iovdd ramped, iovss 0, peak iovss current).
+**The ~2 kV estimate is unchanged** under assumptions 1 .. 6; still not qualified.
 
 ## Left open
 

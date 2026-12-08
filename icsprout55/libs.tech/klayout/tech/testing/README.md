@@ -27,6 +27,10 @@ Options:
 - `--update` overwrite the golden files with the current results
 - `--run-dir DIR` output directory (default `run/`, ignored by git)
 
+Every DRC / antenna run passes `-rd density_edge=check` (Calibre semantics; the deck default
+`skip` leaves out the density windows on a seal ring, a deliberate deviation; the testcases have
+no SRINGBLK, so the results are the same either way).
+
 A change is printed as `RULE: old -> new markers` (DRC) or
 `CELL: old -> new status` (LVS) and the run exits with code 1. After adding
 or fixing rules, review the differences and then rerun with `--update`.
@@ -42,6 +46,8 @@ or fixing rules, review the differences and then rerun with `--update`.
 | `lvs_ics55io` | ics55io GDS + CDL | one run per cell, `-rd IO=TGOX_25`, no implicit nets |
 | `ant_vehicle` | `antenna/ant_test.gds` (15 antenna cases) | `ics55_antenna.drc`; golden = what Calibre reports |
 | `ant_stdcell_9TSVT` | SVT cells, abutted | `ics55_antenna.drc` (no findings) |
+| `drc_filldens_{9TSVT,9THVT,9TLVT,ics55t9,ics55t7}` | library GDS + `<lib>_filldens.gds` | `filldens_wrap.py`: every cell between `FILLDENS4`, as is and mirrored, `FILLDENS64/16/4` rows above / below |
+| `lvs_filldens_*` | `<lib>_filldens.gds` + `.cdl` | one run per FILLDENS cell (no devices on either side) |
 
 The antenna test layout is made by `hacking/svrf2klayout/tests/antenna/mk_antenna_test.py`
 (also `run_calibre.py` / `compare.py` there to re-check it against Calibre).
@@ -76,7 +82,9 @@ complete rule set; nothing is relaxed or waived. Markers of the goldens (KLayout
 |----------|---------|-------|----------------------|
 | `drc_stdcell_9T{S,H,L}VT` | 24033 / 24034 / 24034 | 13 / 14 / 14 | LU_S_2_NTAP 12532, LU_S_2_PTAP 10774, NW1_R_1 717, density minima (identical to Calibre per marker, `golden/README.md`) |
 | `drc_abut_9T{S,H,L}VT` | 23024 (SVT); HVT / LVT goldens still 23167 (update run stopped, see `golden/README.md`) | 8 | LU_S_2_NTAP 11794, LU_S_2_PTAP 10406, NW1_R_1 819, density minima |
-| `drc_ics55io` | 54 | 18 | NW1_R_1 18 (wells of the standalone Corner / fillers, tapped by the ring neighbours in a pad ring), density minima / gradients (`*_D_*`; 2026-12-07: the ESD arrays changed the AA / M1 / PO density windows only; IOPadIn arrays, patch 0017: MET1_D_3 2 -> 4) |
+| `drc_filldens_9T{S,H,L}VT` / `_ics55t9` / `_ics55t7` | 50045 / 18609 / 14577 | 8 / 8 / 9 | LU_S_2_* and NW1_R_1 (no taps in the test layout), metal density minima (no metal); `ics55t7` also ACT_D_4_min (global AA of its cells). Exactly the markers of the same layout with the plain fillers (`--baseline`) minus its AA / PO density minima; Calibre the same rule set (2026-12-08, `hacking/stdcell_fix/README.md`) |
+| `lvs_filldens_*` | 5 / 5 match | | no devices on either side |
+| `drc_ics55io` | 56 | 18 | NW1_R_1 18 (wells of the standalone Corner / fillers, tapped by the ring neighbours in a pad ring), density minima / gradients (`*_D_*`; 2026-12-07: the ESD arrays changed the AA / M1 / PO density windows only; IOPadIn arrays, patch 0017: MET1_D_3 2 -> 4; 2026-12-08 tap strips + dummy poly, io_gen README Step 8: 54 -> 57, ACT_D_1_min 5 -> 4, ACT_D_3 2 -> 3, ACT_D_4_min 0 -> 1, MET1_D_1_min 3 -> 5, MET1_D_3 4 -> 3, PO_D_3 1 -> 2: the cells sit apart in the grid without fill; 2026-12-08 smaller RC trigger capacitor in IOPadIOVdd / IOPadVdd, io_gen README Step 9: 57 -> 56, PO_D_3 2 -> 1) |
 
 - Standard cells: only latch-up (`LU_S_2_*`, the wrapped cells have no taps), untapped wells
   (`NW1_R_1`) and density minima (`*_D_*_min`, not a filled chip).

@@ -29,6 +29,7 @@ from lvs_wrap import main as lvs_wrap
 from lvs_wrap import subckt_pins
 from summary import summarize
 from wrap_lib import wrap
+from filldens_wrap import build as filldens_build
 
 import klayout.db as db
 
@@ -47,11 +48,19 @@ STDCELL_CDL = 'ICsprout55_9T{v}VT_basic/cdl/ICsprout55_9T{v}VT_basic.cdl'
 # the generated IO library (iocell_gen/ics55io, experimental), the only IO library of the PDK (the
 # vendor v2 IO IC055L_GPIO3P3V_CDG is excluded and not installed: no active / gate poly layers)
 ICS55IO_GDS = 'ics55io/gds/ics55io.gds'
+# density filler cells FILLDENS<n><sfx> of the 9-track and the generated libraries
+# (hacking/stdcell_fix/density_fill9.py, installed from stdcell_fixed/<lib>/filldens)
+FILLDENS_LIBS = {'ICsprout55_9TSVT_basic': '_9TSVT', 'ICsprout55_9THVT_basic': '_9THVT',
+                 'ICsprout55_9TLVT_basic': '_9TLVT', 'ics55t9': '', 'ics55t7': ''}
+FILLDENS_GDS = '{lib}/gds/{lib}_filldens.gds'
+FILLDENS_CDL = '{lib}/cdl/{lib}_filldens.cdl'
 ICS55IO_CDL = 'ics55io/cdl/ics55io.cdl'
 
 # DRC / antenna: name -> (kind, gds, filler cell to abut with or None, wrap in "ALL" top)
 #   wrapped without a filler: the cells in a grid, apart from each other
 # LVS: name -> (kind, gds, cdl, mode) with mode 'library' (all cells under "ALL") or 'per_cell'
+# FILLDENS DRC: name -> ('drcfd', library gds, filldens gds, cell suffix): filldens_wrap.py, every
+#   cell of the library between FILLDENS4, both orientations, FILLDENS rows above / below
 TESTCASES = {
     # the 9-track cells as the vendor placed them in the container (apart from each other)
     'drc_stdcell_9TSVT': ('drc', STDCELL_GDS.format(v='S'), None, False),
@@ -70,6 +79,11 @@ TESTCASES = {
     'ant_vehicle': ('ant', str(TESTING_DIR / 'antenna' / 'ant_test.gds'), None, False),
     'ant_stdcell_9TSVT': ('ant', STDCELL_GDS.format(v='S'), 'FILL4_9TSVT', True),
 }
+for _lib, _sfx in FILLDENS_LIBS.items():
+    _short = _sfx.lstrip('_') or _lib
+    TESTCASES[f'drc_filldens_{_short}'] = ('drcfd', f'{_lib}/gds/{_lib}.gds', FILLDENS_GDS.format(lib=_lib), _sfx)
+    TESTCASES[f'lvs_filldens_{_short}'] = ('lvs', FILLDENS_GDS.format(lib=_lib), FILLDENS_CDL.format(lib=_lib),
+                                           'per_cell')
 
 
 # extra deck options per testcase: the ics55io IO transistors are the v2 OD devices (deck
@@ -90,7 +104,7 @@ CELL_LISTS = {'lvs_ics55io': 'ics55io/cell_list'}
 def missing_inputs(name):
     """Input files of a testcase that are not in libs.ref (not installed)."""
     kind, *rest = TESTCASES[name]
-    rels = rest[:2] if kind == 'lvs' else rest[:1]
+    rels = rest[:2] if kind in ('lvs', 'drcfd') else rest[:1]
     return [r for r in rels if not (LIBS_REF / r).exists()]
 
 
@@ -104,7 +118,12 @@ def run_drc(name, run_dir):
     kind, gds_rel, filler, wrapped = TESTCASES[name]
     gds = LIBS_REF / gds_rel
     cmd = ['-r', str(ANT_DECK if kind == 'ant' else DRC_DECK)]
-    if wrapped:
+    if kind == 'drcfd':
+        wrapper = run_dir / f'{name}.gds'
+        filldens_build(str(gds), str(LIBS_REF / filler), str(wrapper), sfx=wrapped)
+        wrapped = True
+        cmd += ['-rd', f'input={wrapper}', '-rd', 'topcell=ALL']
+    elif wrapped:
         wrapper = run_dir / f'{name}.gds'
         wrap(str(gds), str(wrapper), filler, grid=filler is None)
         cmd += ['-rd', f'input={wrapper}', '-rd', 'topcell=ALL']
@@ -112,6 +131,9 @@ def run_drc(name, run_dir):
         cmd += ['-rd', f'input={gds}']
     report = run_dir / f'{name}.lyrdb'
     cmd += ['-rd', f'report={report}', '-rd', f'log={run_dir / f"{name}.log"}']
+    # the goldens are Calibre results: every density window is checked (the deck default
+    # density_edge=skip leaves out the windows on the seal ring, a deliberate deviation)
+    cmd += ['-rd', 'density_edge=check']
     cmd += EXTRA_DEFINES.get(name, [])
     print(f'[{name}] running {"antenna check" if kind == "ant" else "DRC"}')
     run_klayout(cmd)
@@ -251,7 +273,7 @@ def main():
         if missing:
             print(f'[{name}] SKIP ({", ".join(missing)} not installed)')
             continue
-        if TESTCASES[name][0] in ('drc', 'ant'):
+        if TESTCASES[name][0] in ('drc', 'ant', 'drcfd'):
             result = run_drc(name, run_dir)
             compare, total = compare_drc, drc_total
         else:

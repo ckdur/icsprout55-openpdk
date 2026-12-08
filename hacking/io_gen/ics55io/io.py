@@ -45,6 +45,39 @@ class _IOStdCellFactory(_stdfab.StdCellFactory):
 
 _clamp_w = tuple(float(v) for v in os.environ.get("ICS55IO_CLAMP_W", "4.4,6.66").split(","))
 
+# density (2026-12-08): the substrate / n-well taps under the iovss / iovdd tracks are drawn as
+# strips (AA + CT + M1) with wider gaps, so that AA / M1 stay below 80 % (ACT_D_1_max /
+# MET1_D_1_max) and close to the pad driver cells (gradients ACT_D_3 / MET1_D_3); the gaps take
+# PO dummies (post.py). ICS55IO_DENS=0 builds the former cells (12 um pitch, 1 um gaps).
+# ICS55IO_DENS_TAP="maxpitch,space" for experiments.
+dens_enabled = os.environ.get("ICS55IO_DENS", "1") != "0"
+_acttap = tuple(float(v) for v in (
+    os.environ.get("ICS55IO_DENS_TAP") or ("8.0,4.2" if dens_enabled else "12.0,1.0")).split(","))
+
+# RC trigger of the rail clamp (IOPadIOVdd / IOPadVdd; README "Step 9", 2026-12-08). The MOS
+# capacitor was the densest AA of the supply pad windows (ACT_D_3 against the core / edge
+# windows next to the pad ring): its gate area is 2 x 7 x 4.5 x 8.8 = 554 um2 (~3.35 pF; was
+# 2 x 7 x 9 x 9.5 = 1197 um2, ~7.3 pF) and the resistor 38 x 10 sq = 276 kohm (was 20 x 10 sq,
+# 145 kohm), so the time constant stays (with the ~1.4 pF inverter input: 1.31 us, was 1.26 us).
+# The inverter NMOS keeps its width (12 x 4.5 x 2 = 108 um; c4m-flexio puts it in the capacitor
+# rows, which need the same finger width). The two capacitor rows are 5.25 um apart (was 0.25):
+# the rows are 9 um lower than before, and the space puts the inverter's supply pin (via1 / via2
+# stack at the top of its pmos guard ring) back on an iovdd M3 track segment instead of the 2.5 um
+# gap between two segments (open supply otherwise). The rail clamp array itself is unchanged.
+# ICS55IO_DENS=0 (or ICS55IO_ESD=0) keeps the former values. ICS55IO_RC="name=value,..."
+# overrides them (experiments): capvdd_fingers, capvdd_w, capvdd_l, invvdd_n_w (= capvdd_w),
+# invvdd_n_fingers, resvdd_fingers, resvdd_lfinger, rcmosfet_row_minspace
+if dens_enabled and _esd.esd_enabled():
+    _rc = dict(capvdd_fingers=7, capvdd_w=4.5, capvdd_l=8.8, invvdd_n_w=4.5, invvdd_n_fingers=12,
+               resvdd_fingers=38, resvdd_lfinger=10.0, rcmosfet_row_minspace=5.25)
+else:
+    _rc = dict(capvdd_fingers=7, capvdd_w=9.0, capvdd_l=9.5, invvdd_n_w=9.0, invvdd_n_fingers=6,
+               resvdd_fingers=(20 if _esd.esd_enabled() else 10),
+               resvdd_lfinger=(10.0 if _esd.esd_enabled() else 20.0), rcmosfet_row_minspace=0.25)
+for _item in filter(None, os.environ.get("ICS55IO_RC", "").split(",")):
+    _k, _v = _item.split("=")
+    _rc[_k] = type(_rc[_k])(float(_v)) if not isinstance(_rc[_k], int) else int(_v)
+
 # iovdd / secondiovss track shift of the ESD arrays (see the track specification below)
 _trk_y = 5.0 if _esd.esd_enabled() else 0.0
 
@@ -98,16 +131,18 @@ class IOFactory(_FlexIOFactory):
             # RC clamp (IOVdd cell): resistor 10 fingers x 20 sq x 725.7 = 145 kohm (IHP port:
             # 135 kohm), inverter and capacitor MOS: GUESS (IHP port)
             # ESD arrays: the 38 um rail clamp leaves ~15 um above it, so the same 200 squares
-            # are drawn as 20 fingers x 10 sq instead of 10 x 20 sq
+            # are drawn as 20 fingers x 10 sq instead of 10 x 20 sq; since Step 9 (density)
+            # 38 x 10 sq = 276 kohm with the smaller capacitor (_rc above)
             resvdd_prim=rppo, resvdd_w=1.0,
-            resvdd_lfinger=(10.0 if _esd.esd_enabled() else 20.0),
-            resvdd_fingers=(20 if _esd.esd_enabled() else 10),
+            resvdd_lfinger=_rc["resvdd_lfinger"], resvdd_fingers=_rc["resvdd_fingers"],
             resvdd_space=0.65,
-            invvdd_n_mosfet=ionmos, invvdd_n_l=0.5, invvdd_n_w=9.0, invvdd_n_fingers=6,
+            invvdd_n_mosfet=ionmos, invvdd_n_l=0.5, invvdd_n_w=_rc["invvdd_n_w"],
+            invvdd_n_fingers=_rc["invvdd_n_fingers"],
             invvdd_n_rows=2,
             invvdd_p_mosfet=iopmos, invvdd_p_l=0.5, invvdd_p_w=7.0, invvdd_p_fingers=50,
-            capvdd_l=9.5, capvdd_w=9.0, capvdd_fingers=7, capvdd_rows=2,
-            rcmosfet_row_minspace=0.25,
+            capvdd_l=_rc["capvdd_l"], capvdd_w=_rc["capvdd_w"], capvdd_fingers=_rc["capvdd_fingers"],
+            capvdd_rows=2,
+            rcmosfet_row_minspace=_rc["rcmosfet_row_minspace"],
             add_corem3pins=True, add_dcdiodes=True,
             # DC diodes: GUESS (IHP port), see NOTES.md
             dcdiode_actwidth=1.26, dcdiode_actspace=0.99, dcdiode_actspace_end=1.38,
@@ -133,7 +168,8 @@ class IOFactory(_FlexIOFactory):
             # the inset of the pad pin (frame._padpin_shape), which keeps the T4M2 pad fingers
             # of IOPadIOVdd off the iovss T4M2 edge connections
             tracksegment_space={None: 2.5, cast(_prm.MetalWire, _prims["T4M2"]): 3.0},
-            acttracksegment_maxpitch=12.0, acttracksegment_space=1.0,  # M1 on the taps <= 12 um
+            # M1 on the taps <= 12 um; strips and gaps: see _acttap above
+            acttracksegment_maxpitch=_acttap[0], acttracksegment_space=_acttap[1],
             track_specs=(
                 TrackSpecification(name="iovss", bottom=6.0, width=55.0),
                 # ESD arrays (esd.py): the 30 um NMOS fingers plus the n diode above them need

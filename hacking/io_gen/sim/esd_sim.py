@@ -16,6 +16,7 @@ Tests (tt models, 25 C, unpowered chip: vdd / vss / iovdd only connected through
           IOPadOut30mA: diodes + driver arrays)
   clamp   rail clamp (IOPadIOVdd) DC: iovdd forced, iovss 0, gate driven by its RC inverter
           (DC = steady clamp off; the transient below shows the triggered state)
+  ramp    power-up of iovdd 0 -> 3.3 V in 1 / 10 / 100 us: peak clamp current (false trigger)
   hbm     HBM 100 pF / 1.5 kohm (+7.5 uH series, ~10 ns rise) from a charged capacitor, 1 / 2 /
           4 kV: rail zap IOVDD+ vs IOVSS on IOPadIOVdd; pad zaps PS (pad+ vs IOVSS), PD (pad+
           vs IOVDD), NS (pad- vs IOVSS), ND (pad- vs IOVDD) on IOPadOut30mA / IOPadIn /
@@ -157,6 +158,27 @@ echo "RES leak_3v3 $&i_3v3"
     return d
 
 
+def deck_ramp(t_us):
+    """power-up of iovdd 0 -> 3.3 V in t_us (iovss 0): peak clamp current = false trigger of the
+    RC clamp (README Step 9)"""
+    h, P = head(["IOPadIOVdd"])
+    p = P["IOPadIOVdd"]
+    d = h + inst("clamp", "IOPadIOVdd", p, {}) + floating(["vdd", "vss"])
+    d += f"Vio iovdd 0 PWL(0 0 {t_us}u 3.3)\nViovss iovss 0 0\n.tran 1n {3*t_us}u\n"
+    d += """.control
+set noaskquit
+run
+let i = i(Viovss)
+meas tran ipk max i
+meas tran gpk max v(xclamp.ngate)
+echo "RES ipk $&ipk"
+echo "RES gate_max $&gpk"
+.endc
+.end
+"""
+    return d
+
+
 def hbm_src(kv, pos, neg, polarity):
     """Charged 100 pF through 1.5 kohm and 7.5 uH; polarity +1 / -1 at pos (neg is the ground
     reference of the zap)."""
@@ -207,6 +229,8 @@ def tran_meas(volts, currs, gate, pad=False):
         s += f'echo "RES {n}_max $&{n}_max"\necho "RES {n}_min $&{n}_min"\n'
     s += f"meas tran gate_max max v({gate})\n" + 'echo "RES gate_max $&gate_max"\n'
     s += f"meas tran gate_at20n find v({gate}) at=20n\n" + 'echo "RES gate_at20n $&gate_at20n"\n'
+    # gate still on at the end of the pulse (RC trigger time constant, README Step 9)
+    s += f"meas tran gate_at300n find v({gate}) at=300n\n" + 'echo "RES gate_at300n $&gate_at300n"\n'
     s += "meas tran ihbm_max max i(Lhbm)\nmeas tran ihbm_min min i(Lhbm)\n"
     s += 'echo "RES ihbm_max $&ihbm_max"\necho "RES ihbm_min $&ihbm_min"\n'
     s += ".endc\n.end\n"
@@ -231,6 +255,8 @@ todo = []
 for c in ("IOPadIn", "IOPadOut30mA", "IOPadAnalog"):
     todo.append((f"diode_{c}", deck_diode(c)))
 todo.append(("clampdc", deck_clampdc()))
+for t_us in (1, 10, 100):
+    todo.append((f"ramp_{t_us}us", deck_ramp(t_us)))
 for kv in (1, 2, 4):
     todo.append((f"hbm_rail_{kv}kV", deck_hbm_rail(kv)))
     for c in ("IOPadOut30mA", "IOPadIn", "IOPadAnalog"):

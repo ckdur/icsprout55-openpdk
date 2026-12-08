@@ -11,6 +11,8 @@ rectangles), (3) gaps of one implant below its minimum space are filled, (4) the
 need the area, (5) slivers below the minimum width go to the touching other implant. The
 result is checked like everything else by DRC (ACT_R_1, NP_* / PP_*) and LVS.
 """
+import os
+
 import pya
 
 NP = (52, 1)
@@ -148,9 +150,101 @@ def implant_fill(ly: "pya.Layout", cell: "pya.Cell", reach: float = 0.6,
     cell.shapes(pp_li).insert(pp_r)
 
 
+# dummy poly (PODUM, 41;2) and its keep-outs (PODUM_* rules of the Calibre deck)
+PODUM = (41, 2)
+NW, NW1RES, CT = (9, 1), (9, 4), (72, 1)
+SAB, ESDIOE, DIODE, POLYRES = (71, 1), (232, 12), (191, 12), (41, 4)
+PRBND = (351, 12)
+
+
+def po_dummy(ly: "pya.Layout", cell: "pya.Cell", edge: float = 0.9,
+             classes=((0.92, 0.68), (0.381, 0.36)), grid: float = 0.005):
+    """Dummy poly squares in the free area of a cell (density, PO_D_2_min). Only the shapes
+    of PODUM_W_1 (0.92 / 0.381 squares; 2.4 gives less on the narrow gaps), spaced by
+    PODUM_S_2 / S_3 (and the larger value to the other class), 0.8 from AA and PO (PODUM_S_4 /
+    S_5), 0.3 from both sides of the NW1 border (PODUM_S_6), 0.6 from NW1res (PODUM_S_7), not on
+    CT (PODUM_R_1), 0.9 inside the cell boundary (PODUM_S_10: 0.6 / 0.3 to CHIPBLK, and a
+    neighbour's AA / PO at its own edge stays 0.8 away). Kept out of ESDIOE, SAB, DIODE and
+    POLYres (+0.5): no rule asks for it, but the ESD devices and recognised devices stay as
+    they were. 41;2 is not gate poly for the LVS deck (poGate = gpoly NOT POLYdm), so no
+    device changes; the dummies touch nothing (0.8 from every AA / PO, no CT). Squares go
+    flat into the top cell on a lattice from the cell origin (abutted copies line up)."""
+    dbu = ly.dbu
+    um = lambda v: int(round(v/dbu))
+    def reg(ld):
+        li = ly.find_layer(*ld)
+        return pya.Region(cell.begin_shapes_rec(li)) if li is not None else pya.Region()
+    bnd = reg(PRBND)
+    if not bnd.is_empty():
+        box = bnd.bbox()
+    else:
+        # no boundary layer (Corner): the extent of AA and metal; the n-well and the implants
+        # reach 0.31 um past the cell edge
+        box = pya.Box()
+        for ld in ((2, 1), (81, 1), (82, 1), (83, 1), (84, 1), (85, 1), (103, 1)):
+            box += reg(ld).bbox()
+    base = pya.Region(box).sized(-um(edge))
+    for ld, d in (((2, 1), 0.8), ((2, 2), 0.8), ((41, 1), 0.8), (PODUM, 0.0), (NW1RES, 0.6), (CT, 0.0),
+                  (ESDIOE, 0.5), (SAB, 0.5), (DIODE, 0.5), (POLYRES, 0.5)):
+        r = reg(ld)
+        if not r.is_empty():
+            base -= r.sized(um(d)) if d > 0 else r
+    nw = reg(NW)
+    nw.merge()
+    if not nw.is_empty():
+        d = um(0.3)
+        base -= nw.edges().extended(d, d, d, d, True)
+    base.merge()
+    placed = reg(PODUM)
+    out = cell.shapes(ly.layer(*PODUM))
+    g = um(grid)
+    sp_all = [c[1] for c in classes]
+    for ci, (w, sp) in enumerate(classes):
+        cw = um(w)
+        sp_prev = max([sp] + sp_all[:ci])
+        allowed = base - placed.sized(um(sp_prev))
+        # 0.01 um extra: the corners are snapped to the 5 nm grid afterwards
+        h = um((sp + 0.01)/2)
+        step = cw + 2*h
+        # footprint = square + half the spacing: footprints inside `allowed` + sp/2 that do
+        # not overlap give squares inside `allowed`, sp apart (KLayout picks the lattice
+        # origin per polygon, so narrow strips between taps are used as well)
+        fc = ly.create_cell("__podum_tmp")
+        fc.shapes(ly.layer(*PODUM)).insert(pya.Box(0, 0, cw, cw))
+        cell.fill_region(allowed.sized(h), fc.cell_index(), pya.Box(-h, -h, cw + h, cw + h),
+                         pya.Vector(step, 0), pya.Vector(0, step), None, None, pya.Vector(0, 0),
+                         None, pya.Box())
+        boxes = []
+        for inst in list(cell.each_inst()):
+            if inst.cell_index != fc.cell_index():
+                continue
+            ca = inst.cell_inst
+            for ia in range(max(ca.na, 1) if ca.is_regular_array() else 1):
+                for ib in range(max(ca.nb, 1) if ca.is_regular_array() else 1):
+                    d = ca.trans.disp + ((ca.a*ia + ca.b*ib) if ca.is_regular_array() else pya.Vector())
+                    x, y = _snap(d.x, g), _snap(d.y, g)
+                    boxes.append(pya.Box(x, y, x + cw, y + cw))
+            inst.delete()
+        fc.delete()
+        cand = pya.Region(boxes)
+        cand.merged_semantics = False
+        for b in cand.inside(allowed).each():
+            out.insert(b.bbox())
+            placed.insert(b.bbox())
+        placed.merge()
+
+
+def dens_enabled() -> bool:
+    return os.environ.get("ICS55IO_DENS", "1") != "0"
+
+
 def process_file(path: str, top: str):
     """Post process the GDS file of one top cell in place."""
     ly = pya.Layout()
     ly.read(path)
     implant_fill(ly, ly.cell(top))
+    # no dummy poly in the bond pad cell: it overlaps the pad cell by 1.5 um and has no AA of
+    # its own to keep the dummies away from (chip fill under the pads is top metal only)
+    if dens_enabled() and not top.endswith("Bondpad"):
+        po_dummy(ly, ly.cell(top))
     ly.write(path)

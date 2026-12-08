@@ -135,6 +135,10 @@ stdcell_gen/
   liberty the limits and the `ANTENNA` cell, the Verilog models no one-line `if` (which LibreLane's lint
   preprocessing deletes). The earlier fix-up scripts (`verilog_models.py`, `liberty_limits.py`, the
   antenna merge with `antenna.pins`) are gone.
+- Density filler cells `FILLDENS{4,8,16,32,64}` (PDK side, 2026-12-08: field poly + floating well-type AA, no
+  devices; PO 33.8 % / AA 21.4 %, ics55t7 28.0 % / 25.5 %; the delivered `FILL*` have no PO / AA) from
+  `stdcell_fixed/<lib>/filldens` (`hacking/stdcell_fix/density_fill9.py`), installed into libs.ref next to the
+  delivered views; `FILL_CELLS` = `FILLDENS*`, `FILL2`, `FILL1`.
 - `icsprout55/libs.tech/librelane/<lib>/` (`config.tcl` sourcing `ics55t_common.tcl`, `tracks.info`,
   `synth_exclude.cells`) and a branch in the PDK `config.tcl`. Power pins `VDD` / `VSS`
   (`SCL_POWER_PINS`, `VDD_PIN`).

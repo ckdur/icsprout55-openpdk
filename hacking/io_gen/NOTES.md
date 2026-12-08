@@ -146,6 +146,24 @@ Needed because c4m-flexio draws implants per transistor and contact row (PO_R_2:
 poly without implant, NP_S_1, PP_R_1, NP_EN_3). Checked by DRC (ACT_R_1, NP/PP rules) and LVS
 on every cell.
 
+`po_dummy` (since 2026-12-08, `ICS55IO_DENS`, README "Step 8"): PODUM squares (41;2, 0.92 then
+0.381 um) in the free area of every written top cell except Bondpad, with the PODUM_* distances
+(0.8 to AA / PO, 0.3 to both sides of the NW border, not on CT, 0.9 inside the cell boundary)
+and kept out of ESDIOE / SAB / DIODE / POLYres. Placed flat in the top cell; KLayout picks the
+lattice origin per free polygon. The chip fill (`ics55_fill.py`) treats them as existing dummies.
+
+## Density (2026-12-08, README "Step 8")
+
+The AA / M1 maxima and gradients of the pad ring came from the tap areas under the iovss / iovdd
+tracks (full AA + contacts + M1, 83 .. 94 %), worst in IOPadVss / IOPadIOVss (81 % in a 100 um
+band) and the corner (75 %), not from the ESD arrays. With `acttracksegment` 8 / 4.2 um (strips
+~3.7 um, gaps 4.2 um, was 12 / 1.0) they are 48 % / 44 %; the pad cells 34 % AA. The taps stay
+substrate / well pickups on every strip (latch-up rules on PadRow / PadRing unchanged, 0); the M1
+of the taps carries no bus current (buses M3 .. T4M2). PO: only dummies can add it (the cells
+have 0 .. 10 % drawn poly); 41;2 dummies in the tap gaps and free areas bring the supply pads to
+~15 %, the pad cells to ~26 % in their best band; the pad ring windows stay below the 20 %
+PO_D_2_min where AA is dense (dummy PO needs 0.8 um from every AA).
+
 ## ESD (nothing is qualified; sizes partly guessed)
 
 The table below is the state before the ESD arrays (2026-12-07: README "Step 5", ESD_ESTIMATES.md).
@@ -196,8 +214,8 @@ gradient on the pad ring, Calibre 2 windows, KLayout 1.
 - Liberty / timing, LEF, abstract views (out of scope).
 - Clamp and diode sizes from ICS55 sources (see ESD table); SAB drain ballasting.
 - Bond pad on the IO cell (CUP, needs DEUPAD rules); the 80 x 180 um floor plan is IHP's.
-- Density: minimum density windows (PO, M2, AA) need dummy fill at chip level; the IO cells
-  are not checked with fill (`ics55_fill.py`).
+- Density: minimum density windows (PO, M2, AA) need dummy fill at chip level (`ics55_fill.py`,
+  checked on demo_chip); the cells carry PO dummies of their own since 2026-12-08.
 - Full ESD / latch-up verification (simulation, foundry qualification): none.
 
 

@@ -320,3 +320,149 @@ Results (run `work/out/padin`):
 - Magic + netgen (`hacking/magic/testing/lvs_lib.py ics55io`): 15 match, 8 empty, once
   `C4MIO_PowerOnDetect` (patch 0016) is in the flattened subcells (lvs_lib.py and
   `libs.tech/librelane/ics55io/config.tcl`); Magic DRC (`drc_lib.py ics55io`): NW1_R_1 only, as before.
+
+## Step 8: density (2026-12-08; switch `ICS55IO_DENS`, `ics55io/io.py`, `ics55io/post.py`)
+
+Cause of the AA / M1 maximum and gradient markers on `demo_chip` (ACT_D_1_max, MET1_D_1_max,
+ACT_D_3, MET1_D_3): per cell density in the densest 100 um band across the cell (the deck's
+window height; the cell is 80 um wide), library before this step:
+
+| cell | AA | M1 | PO |
+|---|---|---|---|
+| IOPadVss, IOPadIOVss | **81.0 %** | **81.1 %** | 0.0 % |
+| Corner | 75.3 % | 75.3 % | 0.0 % |
+| IOPadVdd, IOPadIOVdd | 53.1 % | 15.9 % | 27.9 % |
+| Out / TriOut / InOut / In / Analog | 52.0 % | 45.7 % | 10.4 % |
+
+The dense area is not an ESD array (the supply pads IOPadVss / IOPadIOVss have none): it is the
+substrate / n-well tap under the iovss / iovdd tracks, drawn by c4m-flexio as full width AA with a
+full contact array and M1 on top (`acttracksegment_*`: 12 um pitch, 1 um gaps, 83 .. 94 % AA and
+M1 over 126 um of the cell height). The same taps fill the corner, the fillers and the part of the
+pad cells above the arrays. The M1 there is only the contact landing of the taps: the supply buses
+are M3 .. T4M2 (unchanged); V1 / V2 counts are unchanged.
+
+Change (no c4m-flexio patch needed, both are parameters / post processing of our port):
+- Tap strips: `acttracksegment_maxpitch` 8 um, `acttracksegment_space` 4.2 um (was 12 / 1.0): the
+  taps become ~3.7 um strips with 4.2 um gaps (end strips wider), every strip still joined to the
+  0.5 um edge strips and the n-well continuous (c4m-flexio extends it over the gaps). Contacts per
+  supply pad 106248 -> 62356.
+- Dummy poly (`post.py:po_dummy`, every written top cell except Bondpad): PODUM squares 0.92 um
+  (then 0.381) in the free area of the cell: 0.8 from AA / PO (PODUM_S_4 / S_5), 0.3 from both
+  sides of the NW border (S_6), not on CT, 0.9 inside the cell boundary, spaced 0.68 / 0.36, kept
+  out of ESDIOE / SAB / DIODE / POLYres (+0.5). The 4.2 um tap gaps take two rows. 41;2 is not
+  gate poly in the LVS deck (`poGate` = gpoly NOT POLYdm): no device changes, CDL identical.
+- `ICS55IO_DENS=0` builds the former cells (XOR 0 and identical CDL on all 23 cells and PadRow
+  against `work/out/padin`); `ICS55IO_DENS_TAP="maxpitch,space"` for experiments.
+
+After (run `work/out/dens`), same measure:
+
+| cell | AA | M1 | PO |
+|---|---|---|---|
+| IOPadVss, IOPadIOVss | 48.2 % | 48.8 % | 15.2 % |
+| Corner | 43.7 % | 43.7 % | 14.7 % |
+| Out4mA (pad cells alike) | 34.0 % | 28.1 % | 25.7 % |
+
+ESD arrays, rail clamp, diodes, tracks, pins, footprint and netlists are unchanged, so
+ESD_ESTIMATES.md and the liberty files stay valid (CDL identical; the liberty is characterized
+from it).
+
+```bash
+./run.sh gen /work/out/dens $(cat views/cells.txt) PadRow
+JOBS=3 RING=1 ./regress.sh dens $(cat views/cells.txt) PadRow
+SKIP_LIB=1 views/mkviews.sh out/dens ../../iocell_gen/ics55io   # liberty unchanged (same CDL)
+```
+
+Results (run `work/out/dens`):
+- KLayout DRC (flat, IO=1825): every pad cell clean except density windows; Corner / fillers NW1_R_1
+  as before (Corner 5 -> 3); PadRow clean except density; PadRing density windows only, 55 -> 48
+  (ACT_D_1_max 2 -> 0, MET1_D_1_max 2 -> 0, ACT_D_1_min 9 -> 2; PO_D_3 0 -> 2, ACT_D_4_min 0 -> 1).
+  No PODUM_* / AADUM_* marker.
+- Calibre (whole deck flat, IO=1825, chip_level off, recommended on) on the 15 pad cells, Corner,
+  Filler200 / 2000 and PadRow: same count as KLayout on every rule except the known V1_2a_R_2b_R
+  (Calibre +10 per pad cell, +90 on PadRow, as in Steps 5 .. 7); ESD* / LU* / SAB* / PODUM* 0.
+- KLayout LVS: same verdicts as Step 7 (20 match, IOPadIOVdd / IOPadVdd / IOPadVss do not: iovss
+  split), PadRow / PadRing match, negative controls fail, models ok. Calibre LVS (`calibre_lvs.sh`):
+  IOPadOut4mA, IOPadIn, IOPadIOVss, IOPadInOut30mA CORRECT.
+- Views: GDS and LEF (OBS rectangles only; pins and antenna areas unchanged) rebuilt; CDL, SPICE,
+  Verilog and liberty unchanged.
+- Testing regression: `lvs_ics55io` 20 / 3 (= golden); `drc_ics55io` 54 -> 57, density windows
+  only (golden updated, see testing/README.md).
+- `demo_chip` (run `ics55io_dens`, full flow on the new views, 60 min, 5.5 GB peak): density markers
+  7 -> 5 (KLayout = Calibre full deck): ACT_D_1_max 1 -> 0, MET1_D_1_max 1 -> 0, MET1_D_3 3 -> 0,
+  ACT_D_3 1 -> 4 merged areas (failing window pairs 64 -> 22, max step 62 -> 26 %), PO_D_2_min 1 (242
+  failing windows, was 248). Drawn window maxima AA 83 -> 50 %, M1 84 -> 46 %. KLayout DRC (flat,
+  chip_level auto) 0, Netgen and KLayout LVS match, route DRC / antenna / power grid 0, setup / hold WS
+  8.5 / 0.10 ns. Left: ACT_D_3 at the IOVDD / IOVSS pad pairs (~48 %: rail clamp and MOS capacitor of
+  IOPadIOVdd next to IOPadIOVss) against the ~23 % core / edge windows (the fill keeps AA low for PO and
+  does not chase the AA gradient, 3 pairs cannot be met); PO_D_2_min (dummy PO needs 0.8 um from
+  every AA: IO windows 12-27 %; the 9-track core rows ~15 % have no density filler cells with poly).
+
+## Step 9: smaller RC trigger capacitor, ACT_D_3 on demo_chip (2026-12-08; `ics55io/io.py` `_rc`)
+
+Left after Step 8: ACT_D_3 (AA gradient > 20 % between neighbouring 100 um windows) at the supply
+pad pairs of `demo_chip`. Analysis on the pre-fill GDS of run `ics55io_dens` (density measure of
+`ics55_fill.py`, `-rd map=1`; per window: drawn only / full AA fill / fill after the planner):
+
+| pair (hi window / lo window) | cells in the hi window | drawn | full fill | step after fill |
+|---|---|---|---|---|
+| W (99,399) / (199,399), S (399,99) / (399,199) | IOPadIOVdd 23 % + IOPadIOVss 21 % + filler 5 % | 48.3 / 11.0 | 48.3 / 28.2 | 26.0 |
+| N (399,699) / (399,599), E (699,399) / (599,399) | IOPadIOVdd + IOPadIOVss | 48.2 / 10.4 | 48.2 / 28.5 | 20.0 |
+| E (699,499) / (599,499) | IOPadVdd 27 % + IOPadIOVss 18 % + filler 5 % | 49.3 / 9.7 | 49.3 / 26.0 | 25.5 |
+
+- Not caused by the fill: the drawn layout alone fails all of them (steps 37 .. 40 %), and the
+  pairs W, S and E-Vdd fail even with every legal AA dummy in the lo window (full fill 26 - 28 %:
+  the lo window is the sparse inner end of the pad cells, whose free area holds the cells' own
+  dummy poly, plus the core ring gap). No keep-out layer helps (fill only raises the lo side).
+- Filler policy (`ics55_fill.py`, `grad_chase=AA`): AA now chases every gradient pair it can
+  repair even when other pairs cannot be met (before, one unrepairable pair stopped the whole
+  rule): failing ACT_D_3 windows 22 -> 10, PO_D_1 17.0 -> 16.4 %, PO_D_3 still 0. The 5 pairs
+  above stay.
+- Cell change: the densest AA of the hi windows is the MOS capacitor of the RC trigger
+  (2 rows x 73 x 9 um, 1317 um2 of AA, 910 um2 inside the E-Vdd hi window; the rail clamp array
+  is 2577 um2). Capacitor gate 2 x 7 x 9 x 9.5 = 1197 um2 (~7.3 pF) -> 2 x 7 x 4.5 x 8.8 =
+  554 um2 (~3.35 pF); resistor 20 -> 38 fingers of 10 sq (145 -> 276 kohm), so the time constant
+  stays (R x (C + ~1.4 pF inverter input) 1.26 -> 1.31 us; R x C alone 1.06 -> 0.92 us). The
+  inverter NMOS shares the capacitor rows (c4m-flexio needs the same finger width): 12 x 4.5 um
+  per row instead of 6 x 9 um, same 108 um. The two rows are 5.25 um apart (was 0.25): with the
+  rows 9 um lower, the via stack of the inverter supply pin otherwise landed in the 2.5 um gap
+  between two iovdd M3 track segments (supply open; the standalone IOPadIOVdd / IOPadVdd LVS
+  does not match anyway (iovss split, below), only PadRow showed it: keep checking PadRow).
+  The rail clamp array (28 x 38 um = 1064 um), the guard rings, the pad arrays and every other
+  cell are unchanged (XOR 0, CDL identical on the 21 other cells; `ICS55IO_DENS=0` still gives
+  the former cells, XOR 0). `ICS55IO_RC="name=value,..."` overrides the values (experiments).
+- Result on the demo_chip pre-fill GDS with the new cells: hi windows 48.3 -> 44.5, 49.3 -> 44.7 %;
+  after fill ACT_D_3 0 failing windows, worst step 18.8 % (E-Vdd, lo window at full fill 26.0 %),
+  PO_D_1 16.5 %, PO_D_2 failing windows 242 -> 238, PO_D_3 / Mn_D_* unchanged (0). The margin is
+  1.2 % on this chip; another ring arrangement (IOPadVdd next to IOPadIOVss as here, but with a
+  sparser lo window) can still fail.
+- ESD (`sim/esd_sim.py`, ESD_ESTIMATES.md): rail 2 kV peak 7.13 -> 7.04 V, clamp gate 6.85 ->
+  6.46 V, same current; pad zaps within 1 % or slightly lower (IOPadIn / Analog PS 8.81 -> 8.72 V).
+  Power-up false trigger (iovdd 0 -> 3.3 V in 1 us): peak clamp current 0.45 -> 0.29 A; 10 us
+  ramp: 2.2 -> 1.2 uA. The ~2 kV estimate is unchanged.
+
+```bash
+JOBS=3 RING=1 ./regress.sh rc $(cat views/cells.txt) PadRow
+views/mkviews.sh out/rc ../../iocell_gen/ics55io     # CDL / SPICE changed; liberty identical
+python3 sim/esd_sim.py work/out/rc
+```
+
+Results (run `work/out/rc`):
+- KLayout DRC (flat, IO=1825) + LVS, all 23 cells, PadRow, PadRing (`regress.txt`): same as Step 8
+  on every cell (IOPadIOVdd / IOPadVdd clean; LVS 20 match, IOPadIOVdd / IOPadVdd / IOPadVss do not:
+  iovss split), PadRow / PadRing match, negative controls fail, models ok.
+- Calibre vs KLayout (whole deck flat, IO=1825, chip_level off, recommended on) on IOPadIOVdd,
+  IOPadVdd and PadRow: same count on every rule except the known V1_2a_R_2b_R (+10 per cell, +90
+  on PadRow); ESD* / LU* / SAB* / PODUM* 0. Changes against Step 8 are density minima of the
+  standalone cells (no fill: ACT_D_1_min +1 per cell, PadRow PO_D_2_min 2 -> 3) and recommended
+  contact / poly enclosure counts. Calibre LVS: PadRow INCORRECT on the port count only (9 vs 17,
+  nets / instances equal; the same on the Step 8 PadRow), IOPadIOVdd INCORRECT as before (iovss split).
+- Views: GDS, LEF (OBS only, pins unchanged), CDL and SPICE of IOPadIOVdd / IOPadVdd; liberty files
+  identical after re-characterization. Testing regression: `lvs_ics55io` 20 / 3 (= golden);
+  `drc_ics55io` 57 -> 56 (PO_D_3 2 -> 1, golden updated).
+- `demo_chip` (run `ics55io_rc`, full flow with `grad_chase=AA`, 65 min, 5.4 GB peak): density
+  markers 5 -> 1 (ACT_D_3 4 -> 0; left PO_D_2_min, 238 failing windows); KLayout DRC (flat, chip_level
+  auto) 0, Magic DRC 0, Netgen and KLayout LVS match, route DRC / antenna (OpenROAD and KLayout) /
+  power grid 0, IR drop 3.0 mV, setup / hold WS 8.5 / 0.10 ns. Calibre (same deck setup as Step 8,
+  final GDS): PO_D_2_min 1, every other rule 0 (= KLayout).
+- Magic + netgen (`hacking/magic/testing/lvs_lib.py ics55io`) on IOPadIOVdd / IOPadVdd / IOPadIOVss: match.
+- No waiver: nothing of ACT_D_3 remains on demo_chip.

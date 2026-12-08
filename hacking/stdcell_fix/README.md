@@ -188,3 +188,57 @@ is and mirrored, with rows of `FILLDENS64` / `16` / `4` above and below; the sam
 the baseline. H7CR / H7CH / H7CL: the same markers as the baseline at the same places, except the
 four AA / PO density rules, which only the baseline has. Calibre LVS extracts no device ("nothing in
 layout", like a plain filler), KLayout LVS matches the empty subcircuit.
+
+## Density filler cells of the 9-track and generated libraries (`density_fill9.py`, 2026-12-08)
+
+`FILLDENS4/8/16/32/64<sfx>` for `ICsprout55_9T{S,H,L}VT_basic` (`_9TSVT` ...) and `ics55t9` /
+`ics55t7` (no suffix). Poly density was the problem there: the vendor `FILL4` .. `FILL32` have
+11 - 14 % PO, `FILLCAP*` 9 - 22 %, the generated `FILL*` 0 % (`ics55t7` `DCAP*` 11 - 15 %), so the
+filled core rows of `demo_chip` stayed near 15 % PO (`PO_D_2_min` >= 20 % per 100 um window).
+
+Each cell is the library's `FILL1` stretched (rails, NW, NP / PP, Vt layers of HVT / LVT, boundary,
+texts) without its AA / PO, plus per 4 sites (0.8 um): two vertical field poly lines (outer edges
+x 0.08 / 0.72, 0.06 from the top / bottom edge; 0.13 wide, `ics55t7` 0.10) joined by a 0.13 bar on
+the NW boundary (an H, never over AA), and floating well-type AA between them (N+ up to NW-0.15, P+
+from NW+0.15). Every usable cell keeps its PO >= 0.06 and AA >= 0.065 from the cell sides, so the
+lines are 0.14 from any neighbour poly: at 0.12 (first version, lines 0.06 from the side) KLayout
+found `PO_S_9` (the 0.06 line ends of the vendor `FILL*` with poly < 0.14 opposite and beside them)
+and `PO_S_2` (wide poly of `OR3X4/6`, `OR4X4/6`). 9-track and `ics55t9`: PO 33.8 % / AA 21.4 %;
+`ics55t7` (1.4 um, cells with little AA): 0.10 lines and a wider AA, 0.13 from the top / bottom
+edge, PO 28.0 % / AA 25.5 % (with the 9-track geometry, AA 20 %, its test layout kept
+`ACT_D_1_min` / `ACT_D_4_min`). Output `stdcell_fixed/<lib>/filldens/
+<lib>_filldens.{gds,lef,cdl,spice}` (the CDL with the library's FILL pins, VNW / VPW included for
+the vendor cells; the spice is the netgen view, VDD / VSS), installed by `install.sh` / the fork's
+`make openpdk`. Sources: `libs.ref` (vendor, after `install.sh`) and `stdcell_gen/<lib>`.
+
+Verification: `icsprout55/libs.tech/klayout/tech/testing/filldens_wrap.py` (the 9-track port of
+`density_fill_test.py`, also regression testcases `drc_filldens_*` / `lvs_filldens_*`), 2026-12-08:
+
+| library | KLayout (deep) filldens vs `--baseline` | Calibre (hier) filldens vs baseline |
+|---|---|---|
+| 9TSVT | same markers except PO_D_2_min (baseline only); NW1_R_1 3618 vs 4111 | same; PO_D_2_min 0 vs 725 windows; NW1_R_1 1100 vs 1459 |
+| 9THVT / 9TLVT | only LU_S_2 / NW1_R_1 / metal density, as 9TSVT (no baseline run) | not run |
+| ics55t9 | same except ACT_D_1/4_min, PO_D_1/2_min (baseline only) | same; NW1_R_1 595 vs 592 |
+| ics55t7 | same except ACT_D_1_min, PO_D_1/2_min (baseline only); ACT_D_4_min in both | same; NW1_R_1 417 vs 415 |
+
+The remaining markers are those of an untapped layout without metal: LU_S_2_*, NW1_R_1 (the count is per
+marker fragment of the untapped wells and differs a little with the cell next to them), metal density.
+No PO / ACT / implant / well rule fires in or next to a FILLDENS cell. LVS: Calibre "nothing in layout" for
+FILLDENS4 / 64 of all five libraries (no device), KLayout per cell match (`lvs_filldens_*`).
+
+LibreLane `demo_counter` (80 x 80 um core, `ICS55.FillInsertion`), KLayout DRC / Magic DRC (9TSVT) / Netgen
++ KLayout LVS / antenna clean in all three; PO / AA of the core area:
+
+| run | decaps (share of the filled area) | core PO | core AA |
+|---|---|---|---|
+| 9TSVT before (plain `FILL*`, 2026-12-04) | 848 (92 %) | 19.5 % | 48.3 % |
+| 9TSVT, decap density limit PO 20 % | 842 (91 %) | 20.7 % | 47.2 % |
+| 9TSVT, decap density limit PO 25 % (configured) | 478 (51 %) | 25.6 % | 35.7 % |
+| ics55t9 (no decaps) | - | 31.7 % (before: 0.8 %) | 21.3 % |
+| ics55t7, limit PO 25 % | 150 (8 %, before 82 %) | 25.2 % | 23.9 % |
+
+On the lone 100 x 100 um macro the density rules still see its empty 10 um margin (one window = the die,
+no dummy fill): PO_D_2_min stays for 9TSVT (die 16.4 %) and ics55t7 (16.2 %), ics55t9 passes (20.3 %);
+PO_D_1_min (14 %) now passes in all three (9TSVT before: 12.5 %). AA: ACT_D_4_min (global 25 %) on all
+three macros (9TSVT 22.9 % with fewer AA-rich FILLCAP decaps), ACT_D_1_min on ics55t9 / ics55t7; in a
+chip the dummy AA fill outside the rows adds to both.
