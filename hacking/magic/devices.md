@@ -97,6 +97,51 @@ and `mom_3t` (MOMLVS1 323): markers above GDS layer 255 cannot be written by Mag
 BJT `Q0 C B E <model> AREA=<e*e>p` (CDL; all ngspice models are subcircuits `c b e`, ngspice `X<name> c b e <model>`), varactor `X PLUS MINUS <model> wr= lr= nf= mr=1`, `mom_3t` `X PLUS MINUS B mom_3t lf= nf= bm= tm=
 shielding= mr=1`, 3-terminal resistors `X PLUS MINUS SUB <model> w= l= mr=1` (subcircuit pins n2 n1 sub).
 
+### RF devices (2026-12-10): RF MOS layout, spiral inductor
+
+Adapted from Yan Lu's Apache-2.0 KLayout PCells (`ics55_rf_mos.py`, `ics55_ind.py` of his icsprout55-pdk
+fork): his geometry was the starting point, rewritten in the style of these generators (ics55.tcl and the
+KLayout port `ics55_pycell_lib/rf.py`, XOR identical); the notice and the list of changes are in both files.
+Not used from that repository: `ics55_mos_analog.py` and `libs.tech/spice/rf/*` (provenance).
+
+| device | layout | netlist / LVS |
+|---|---|---|
+| nm1p2_{svt,lvt,hvt}_rf, pm1p2_{svt,lvt,hvt}_rf | nf gates on one AA at pitch l + 0.30 (outer S/D 0.24), 0.2 M1 strap per contact column, sources to a via1 row below the AA, drains to one above, an M2 rail on each row (S below, D above, no M2 over the gate bus), gate heads and M1 bus 0.5 above the AA (`gc both`: below too), pickup ring | the core MOS `nm1p2_svt_lp` ... (`M D G S B nm1p2_svt_lp W= L= nf=`): Magic, netgen, KLayout and Calibre LVS extract it as that device |
+| ind_tm2 | square spiral on T4M2 (m6), RDL (m7) overpass from a 12 x 6 tap pad (2 RVs) inside the last turn to a T4M2 + RDL pad outside; terminal A a plain T4M2 pad; optional P+ AA ground shield (stripes in four quadrants perpendicular to the legs above, on a contacted P+ ring = B, PSUB over it); INDALL + DMYBLK 8 um past the drawing (KLayout PCell only: layers above 255) | none: layout only |
+
+Parameters: RF MOS `w` (total), `l`, `nf`, `gc` top / both, `sdswap` (drain on the leftmost diffusion),
+`guard`, `doports` (D G S B; S / D on the M2 rails); defaults the minimum device (w 0.12, l 0.06, nf 1).
+Inductor `nt` (turns, quarter steps 2 .. 8), `dout` (outer size; at least 2 (nt (w + s) + w + 25), 0 =
+that minimum), `w` (0.4 .. 20) and `s` (>= 0.5, w + s a multiple of 0.02 so every leg stays on the
+grid), `pgs`, `pgsw` / `pgss` (shield stripes >= 0.3), `doports` (PLUS on pad A, MINUS on pad B, B on
+the shield ring); defaults 2 turns, w 4, s 2, the smallest `dout` (82 um), shield on.
+`ics55_pycell_lib.rf.ind_estimate_nh(p)`: modified Wheeler estimate of a square spiral, not an EM result.
+
+What the vendor decks support (checked in `icsprout55-pdk/pv`):
+- Layers verified against the decks / layer map: T4M2 103/1, RV 120/1, RDL 123/1 (`CONNECT T4M2 RDL BY
+  RV`), PSUB 261/12, INDDMY 301/12, INDALL 302/12, INDVIA 303/12, NOSHRINK 356/12, DMYBLK 359/12.
+- LVS: no inductor device. INDALL / INDVIA / INDDMY are declared and never used; the spiral is a wire, so
+  PLUS and MINUS are one net in any extraction. A schematic with an inductor between two nets cannot match;
+  the cell gets no LVS reference (`n/a`), and a design has to handle it (e.g. black-box the cell) itself.
+  RF MOS: RFSDLVS / RF5TERLVS / RF6TERLVS are declared and unused, RFALL only gates the MOM recognition,
+  so there is no RF MOS device either.
+- DRC: INDALL waives or relaxes many rules (T4M2 / RDL 89 - 90 degree width / space, metal and T4M2 density,
+  PSUB_R_2 / R_3 ...); DMYBLK keeps dummy fill 2 um away; INDDMY only waives the 45 degree check of the
+  front-end layers (the shield is Manhattan, not drawn); INDVIA and NOSHRINK are read by no DRC rule
+  (NOSHRINK only by the LVS BJT emitters). Whether the foundry keeps inductors out of the 0.9 optical
+  shrink (NOSHRINK) is a foundry question; not drawn.
+- The source geometry gave 1 T4M2_S_1 (inductor, 45 degree corners) and 4 NP_EN_3 + 4 PO_R_2 (RF MOS:
+  gate poly and its contact pads outside the implant) in our KLayout deck; both are fixed here (Manhattan
+  spiral; implant over all poly + 0.15). No rule had to be waived.
+
+Verification 2026-12-10 (18 cases in `devices_test.py`: the six RF MOS at minimum size, nf 3 / 4 / 8, gc
+both, sdswap, l 0.065 / 0.1 / 1.0, 40 um wide; the inductor at 2, 2.25, 2.5, 2.75 (no shield), 3 turns,
+w 0.4 .. 10, shield stripes 0.3 .. 2): XOR KLayout PCell vs Magic identical (INDALL / DMYBLK skipped);
+netgen and KLayout LVS match on all RF MOS (inductor n/a); Magic DRC 0, KLayout DRC 0 (on the PCells and on
+the Magic GDS without INDALL), Calibre DRC 0 (density ignored), Calibre LVS CORRECT on all RF MOS;
+`--negative` on the RF MOS: KLayout and Calibre agree on all 24 variants (W / L +5 % and W +0.2 % fail,
++0.05 % match). On the source geometry both KLayout and Calibre report 1 T4M2_S_1, 4 NP_EN_3, 4 PO_R_2.
+
 ### Taps and guard rings
 
 `ptap`, `ntap` (one pickup patch `w` x `l`, ntap with its NW), `pguard`, `nguard` (pickup ring
@@ -113,6 +158,8 @@ around an inner opening `w` x `l`), `mv 1` inside TGOX. Ports SUB / WELL.
 | 3-terminal resistors (KLayout PCell only) | PLUS MINUS SUB | n2 n1 sub |
 | BJT (Magic layout, KLayout PCell) | C B E | c b e |
 | varactor (Magic layout, KLayout PCell) | PLUS MINUS | 1 2 / n1 n2 |
+| RF MOS | D G S B | d g s b (the core MOS model) |
+| spiral inductor (layout only) | PLUS MINUS [B] | none |
 
 The vendor Virtuoso symbols use the same orders (CDF `termOrder` D G S B, PLUS MINUS).
 

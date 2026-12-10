@@ -101,7 +101,7 @@ def _swap(line):
 def negative_variants(dev, line, p):
     """[(suffix, new instance line, expected 'match' / 'FAIL')] for one device"""
     from ics55_pycell_lib.tech import MOSDEV, DIODEV
-    from ics55_pycell_lib import extra2
+    from ics55_pycell_lib import extra2, rf
     v = []
     if dev in extra2.BJT:
         v += [('a5', _scale(line, 'AREA', 1.05), 'FAIL'), ('a005', _scale(line, 'AREA', 1.0005), 'match'),
@@ -110,7 +110,7 @@ def negative_variants(dev, line, p):
         v += [('wr5', _scale(line, 'wr', 1.05), 'FAIL'), ('lr5', _scale(line, 'lr', 1.05), 'FAIL'),
               ('wr005', _scale(line, 'wr', 1.0005), 'match'), ('lr005', _scale(line, 'lr', 1.0005), 'match'),
               ('nf1', _set(line, 'nf', int(p['nf']) + 1), 'FAIL'), ('swap', _swap(line), 'FAIL')]
-    elif dev in MOSDEV:
+    elif dev in MOSDEV or dev in rf.RFMOS:
         v += [('w5', _scale(line, 'W', 1.05), 'FAIL'), ('l5', _scale(line, 'L', 1.05), 'FAIL'),
               ('w005', _scale(line, 'W', 1.0005), 'match'), ('w02', _scale(line, 'W', 1.002), 'FAIL')]
     elif dev in DIODEV or dev in extra2.DIO2:
@@ -169,9 +169,11 @@ def run(cmd, log, cwd=None):
 def all_cases(a):
     import ics55_pycell_lib.extra as E
     import ics55_pycell_lib.extra2 as E2
+    import ics55_pycell_lib.rf as RF
     cs = DT.cases() + DT.sweep(a.sweep, a.seed)
     cs += E.test_cases() + E.test_sweep(a.sweep, a.seed)
     cs += E2.test_cases() + E2.test_sweep(a.sweep, a.seed)
+    cs += RF.test_cases() + RF.test_sweep(a.sweep, a.seed)
     return [c for c in cs if not a.cases or re.search(a.cases, c[0])]
 
 
@@ -217,6 +219,12 @@ def draw(out, cs):
     return bbs
 
 
+# markers above GDS layer 255 that the Magic generators cannot write (ics55.tech has no type for
+# them; PSUB / HRPBLK are written remapped and converted back): not compared when the Magic GDS
+# lacks them (the spiral inductor's INDALL and DMYBLK)
+MAGIC_UNWRITTEN = {(302, 12), (359, 12)}
+
+
 def xor(out, name):
     """'identical' or a list of differences against the Magic GDS; None if no reference"""
     import klayout.db as db
@@ -231,8 +239,11 @@ def xor(out, name):
     for ly in (a, b):
         for li in ly.layer_indexes():
             infos.add((ly.get_info(li).layer, ly.get_info(li).datatype))
+    inb = set((b.get_info(li).layer, b.get_info(li).datatype) for li in b.layer_indexes())
     diff = []
     for L, d in sorted(infos):
+        if (L, d) in MAGIC_UNWRITTEN and (L, d) not in inb:
+            continue
         ra = db.Region(ta.begin_shapes_rec(a.layer(L, d)))
         rb = db.Region(tb.begin_shapes_rec(b.layer(L, d)))
         x = ra ^ rb
@@ -400,7 +411,7 @@ def main():
         rep = os.path.join(out, 'kl_drc.lyrdb')
         run(['klayout', '-b', '-r', DRC, '-rd', 'input=' + os.path.join(out, 'ALL.gds'), '-rd',
              'report=' + rep, '-rd', 'topcell=ALL', '-rd', 'flat=1', '-rd', 'IO=1825',
-             '-rd', 'densityRules=False'], os.path.join(out, 'kl_drc.log'))
+             '-rd', 'densityRules=False', '-rd', 'chip_level=off'], os.path.join(out, 'kl_drc.log'))
         import klayout.db  # noqa: F401
         import klayout.rdb as rdb
         db = rdb.ReportDatabase('')

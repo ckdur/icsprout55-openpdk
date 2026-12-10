@@ -58,7 +58,13 @@ DIO2 = {'dio_1p2_np_psub_nt_lp': 0.5, 'dio_2p5_np_psub_nt_lp': 0.5, 'dio_1p2_nw_
         'dio_1p2_dnw_psub_lp': 3.0, 'dio_1p2_pw_dnw_lp': 1.5, 'dio_1p2_np_pw_dnw_lp': 0.5}
 BJTS = ['%s%s_%dx_lp' % (t, v, e) for t in ('vnpn', 'vpnp') for v in ('1p2', '2p5') for e in (2, 5, 10)]
 VARS = {'var1p2_npd_nw_lp': 0.15, 'var2p5_npd_nw_lp': 0.5}
-LAYOUT_ONLY = set(DIO2) | set(BJTS) | set(VARS)
+# RF devices (rf.py of the PCell library, adapted from Yan Lu's Apache-2.0 PCells): the RF MOS layout
+# extracts as the core MOS (netgen / LVS against that model), the spiral inductor is layout only (no
+# inductor device in the Magic tech, the netgen setup or the vendor LVS deck)
+RFMOS = {'nm1p2_svt_rf': 'nm1p2_svt_lp', 'nm1p2_lvt_rf': 'nm1p2_lvt_lp', 'nm1p2_hvt_rf': 'nm1p2_hvt_lp',
+         'pm1p2_svt_rf': 'pm1p2_svt_lp', 'pm1p2_lvt_rf': 'pm1p2_lvt_lp', 'pm1p2_hvt_rf': 'pm1p2_hvt_lp'}
+INDS = ['ind_tm2']
+LAYOUT_ONLY = set(DIO2) | set(BJTS) | set(VARS) | set(INDS)
 
 
 # KLayout DRC findings that Calibre does not report on the same layout (deck translation
@@ -106,6 +112,22 @@ def cases():
     for d, lmin in VARS.items():
         c.append(('%s_min' % d, d, dict(wr=1.0, lr=lmin, nf=1)))
         c.append(('%s_nf4' % d, d, dict(wr=2.0, lr=0.5 if lmin < 0.5 else 1.0, nf=4)))
+    for d in RFMOS:
+        c.append(('%s_min' % d, d, dict(w=0.12, l=0.06)))
+    c += [
+        ('nm1p2_svt_rf_nf4', 'nm1p2_svt_rf', dict(w=8.0, l=0.06, nf=4)),
+        ('pm1p2_svt_rf_nf4', 'pm1p2_svt_rf', dict(w=8.0, l=0.06, nf=4)),
+        ('nm1p2_svt_rf_both', 'nm1p2_svt_rf', dict(w=3.0, l=0.1, nf=3, gc='both', sdswap=1)),
+        ('pm1p2_lvt_rf_both', 'pm1p2_lvt_rf', dict(w=4.0, l=0.065, nf=2, gc='both')),
+        ('nm1p2_hvt_rf_long', 'nm1p2_hvt_rf', dict(w=2.0, l=1.0, nf=2, sdswap=1)),
+        ('nm1p2_svt_rf_wide', 'nm1p2_svt_rf', dict(w=40.0, l=0.12, nf=8)),
+        ('ind_tm2_min', 'ind_tm2', dict()),
+        ('ind_tm2_2p25', 'ind_tm2', dict(nt=2.25)),
+        ('ind_tm2_2p5', 'ind_tm2', dict(nt=2.5, w=6.0, s=2.0, dout=150.0, pgsw=0.5, pgss=0.5)),
+        ('ind_tm2_2p75_nopgs', 'ind_tm2', dict(nt=2.75, pgs=0)),
+        ('ind_tm2_3_thin', 'ind_tm2', dict(nt=3.0, w=0.4, s=0.5, pgsw=0.3, pgss=0.3)),
+        ('ind_tm2_wide', 'ind_tm2', dict(nt=2.0, w=10.0, s=3.0, dout=140.0, pgsw=2.0, pgss=1.5)),
+    ]
     for d in ['ptap', 'ntap', 'pguard', 'nguard']:
         c.append(('%s' % d, d, dict(w=1.0, l=1.0)))
         c.append(('%s_mv' % d, d, dict(w=1.0, l=1.0, mv=1)))
@@ -146,15 +168,16 @@ def reference(dev, p):
     """(ports, spice lines, cdl lines) or None (no device)."""
     if dev in LAYOUT_ONLY:
         return None
-    if dev in MIN:
-        lmin, wmin = MIN[dev]
+    if dev in MIN or dev in RFMOS:
+        model = RFMOS.get(dev, dev)
+        lmin, wmin = MIN[model]
         nf = int(p.get('nf', 1))
         m = int(p.get('m', 1))
         fw = max(wmin, snap(int(p['w'] / nf / 0.005 + 1e-6) * 0.005))
         w = fw * nf * m
         l = max(lmin, p['l'])
-        sp = ['X0 D G S B %s w=%gu l=%gu' % (dev, w, l)]
-        cdl = ['M0 D G S B %s W=%gu L=%gu' % (dev, w, l)]
+        sp = ['X0 D G S B %s w=%gu l=%gu' % (model, w, l)]
+        cdl = ['M0 D G S B %s W=%gu L=%gu' % (model, w, l)]
         return ['D', 'G', 'S', 'B'], sp, cdl
     if dev in DIODES:
         w, l = p['w'], p['l']
@@ -335,7 +358,7 @@ def main():
         rep = os.path.join(out, 'kl_drc.lyrdb')
         run(['klayout', '-b', '-r', DRC, '-rd', 'input=' + os.path.join(out, 'ALL.gds'), '-rd',
              'report=' + rep, '-rd', 'topcell=ALL', '-rd', 'flat=1', '-rd', 'IO=1825',
-             '-rd', 'densityRules=False'], os.path.join(out, 'kl_drc.log'))
+             '-rd', 'densityRules=False', '-rd', 'chip_level=off'], os.path.join(out, 'kl_drc.log'))
         import klayout.db  # noqa: F401 (binds the value types)
         import klayout.rdb as rdb
         db = rdb.ReportDatabase('')

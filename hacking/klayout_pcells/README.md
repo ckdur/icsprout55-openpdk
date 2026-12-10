@@ -11,6 +11,8 @@ devices, the same parameter names and the same geometry, plus devices Magic cann
 | `tech.py` | GDS layers, the rule table `R` and the device tables (copies of the `R` / `mosdev` / `diodev` / `resdev` / `mresdev` arrays of ics55.tcl) |
 | `draw.py` | the Magic generators ported line by line (`*_check` / `*_draw`, same snapping); a `Painter` collects Magic paint types and turns them into GDS layers like the Magic cifoutput |
 | `extra.py` | devices without a Magic generator: diffusion and N-well resistors, MOM capacitor |
+| `extra2.py` | second set: 3-terminal resistors, well / native diodes, BJTs, varactors, `mom_3t` |
+| `rf.py` | RF MOS layout and the spiral inductor (adapted from Yan Lu's Apache-2.0 PCells, see below; Magic generator too) |
 | `pcells.py` | one `PCellDeclarationHelper` per device (parameters, `coerce_parameters` = the Magic `*_check`) |
 | `netlist.py` | SPICE / CDL instance line or `.subckt` of a device (`ics55_pycell_lib.spice(dev, params, cell, fmt)`) |
 | `layout.py` | drawing -> KLayout cell (layers merged, cuts as boxes, pin labels) |
@@ -65,6 +67,8 @@ text on 81/1 / 82/1 plus the pin shape on datatype 6, as Magic writes them).
 | **new** BJTs `vnpn{1p2,2p5}_{2,5,10}x_lp`, `vpnp{1p2,2p5}_{2,5,10}x_lp` | `guard`, `doports` (the emitter 2 x 2 / 5 x 5 / 10 x 10 um is the device name); pins C B E |
 | **new** varactors `var1p2_npd_nw_lp`, `var2p5_npd_nw_lp` | `wr` (gate width), `lr` (gate length >= 0.15 / 0.5), `nf`, `guard`, `doports` |
 | **new** `mom_3t` | as `mom_2t` plus `shielding` 0 (none, B = substrate ring) / 1 (poly plate) / 2 (M1 plate, bm 2 tm 3); pins PLUS MINUS B |
+| **new (rf.py)** RF MOS `nm1p2_{svt,lvt,hvt}_rf`, `pm1p2_{svt,lvt,hvt}_rf` | `w` (total), `l`, `nf`, `gc` top / both, `sdswap`, `guard`, `doports`; netlist and LVS as the `_lp` model |
+| **new (rf.py)** spiral inductor `ind_tm2` | `nt` (turns, quarter steps 2 .. 8), `dout` (outer size, 0 = smallest), `w`, `s` (T4M2 trace), `pgs` (ground shield), `pgsw`, `pgss` (shield stripes), `doports`; pins PLUS MINUS [B] |
 
 New devices (`extra.py`, geometry from the LVS seeds and the AAres / NWresSTI / SAB / MOM rules
 of the Calibre decks; the rule names are in the code):
@@ -112,6 +116,18 @@ above GDS layer 255, which Magic cannot write):
   the gates; LVS reads WR = gate width, LR = gate length, NF.
 - `mom_3t`: `mom_2t` + RFTER 243/12 over the capacitor; shielding 1: poly plate + the text `mom_wips` on MOMLVS1
   (B = the poly, label B), 2: M1 plate + `mom_wims`, 0: P+ ring 0.5 around (B = substrate).
+
+RF devices (`rf.py`, 2026-12-10; adapted from Yan Lu's Apache-2.0 KLayout PCells `ics55_rf_mos.py` /
+`ics55_ind.py`, rewritten in this style; the notice and the changes are in the module header; Magic
+generator in ics55.tcl, XOR identical except the INDALL / DMYBLK markers, which Magic cannot write and
+`pcells_test.py` therefore skips when the Magic GDS lacks them):
+- RF MOS `nm1p2_*_rf` / `pm1p2_*_rf`: the RF layout of the core MOS (gate pitch l + 0.30, S / D on M2 rails
+  on via rows above and below the AA, gate bus 0.5 above, optional second bus below); netlists and LVS as the
+  `_lp` model, `nf` fingers. The vendor decks have no RF MOS device (RFSDLVS / RF5TERLVS / RF6TERLVS unused).
+- `ind_tm2`: square T4M2 spiral with an RDL overpass, optional quadrant P+ AA ground shield on a contacted
+  ring (B), INDALL / DMYBLK. No inductor device in the vendor LVS deck: PLUS and MINUS extract as one net,
+  so the library writes no netlist line for it (LVS `n/a`). Details and the deck findings in
+  [devices.md](../magic/devices.md).
 
 Still not generated: the vendor's multi-segment resistors, the 3.3 V (`3p3`) diodes / BJTs / varactors of the
 decks (IO option DGOX_33 / TGOX_33 only), the parasitic devices, SRAM / memory.
