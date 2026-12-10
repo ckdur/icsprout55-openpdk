@@ -10,6 +10,11 @@ planar cross-section:
 * a conductor sits on the top of the dielectric listed right below it and is
   embedded in the dielectrics listed above it.
 
+Every conductor keeps its lateral ``CAPACITIVE_ONLY_ETCH`` (``etch``, um per side of
+the physical line; positive = narrower line, wider space).  It applies to the
+capacitance geometry only: the field solutions use width - 2 * etch and
+spacing + 2 * etch, resistance stays per drawn square.
+
 Conformal coatings (TW_T / SW_T) are not modelled: they only appear around poly,
 which is not an OpenRCX layer, and around RDL (passivation), where the planar field
 thickness is used instead.
@@ -38,6 +43,7 @@ class Conductor:
     crt1: float = 0.0
     crt2: float = 0.0
     layer_type: str = ""
+    etch: float = 0.0  # CAPACITIVE_ONLY_ETCH per side (um, physical); capacitance only
 
     @property
     def zt(self):
@@ -119,7 +125,8 @@ def read_tech(path):
             st.conductors[m] = Conductor(
                 name=m, zb=z, t=float(p["THICKNESS"]), wmin=float(p.get("MINWIDTH", 0)),
                 smin=float(p.get("MINSPACE", 0)), rpsq=float(p.get("Resistance", 0)),
-                crt1=float(p.get("Coeff_RT1", 0)), crt2=float(p.get("Coeff_RT2", 0)))
+                crt1=float(p.get("Coeff_RT1", 0)), crt2=float(p.get("Coeff_RT2", 0)),
+                etch=float(p.get("CAPACITIVE_ONLY_ETCH", 0)))
         elif float(p["thickness"]) > 0:
             st.dielectrics.append(Dielectric(n, z, round(z + float(p["thickness"]), 6), float(p["constant"])))
     for kind, n, p in blocks:
@@ -159,6 +166,7 @@ def read_itf(path):
                 crt1=_num(p.get("CRT1", 0)),
                 crt2=_num(p.get("CRT2", 0)),
                 layer_type=p.get("LAYER_TYPE", ""),
+                etch=_num(p.get("CAPACITIVE_ONLY_ETCH", 0)),
             )
             st.conductors[name] = c
             continue
@@ -189,6 +197,6 @@ if __name__ == "__main__":
     for d in s.dielectrics:
         print(f"  D {d.name:8s} {d.zb:7.4f} .. {d.zt:7.4f}  er {d.er}")
     for c in s.conductors.values():
-        print(f"  C {c.name:8s} {c.zb:7.4f} .. {c.zt:7.4f}  wmin {c.wmin} smin {c.smin} rpsq {c.rpsq}")
+        print(f"  C {c.name:8s} {c.zb:7.4f} .. {c.zt:7.4f}  wmin {c.wmin} smin {c.smin} rpsq {c.rpsq} etch {c.etch}")
     for v in s.vias.values():
         print(f"  V {v.name:8s} {v.frm}->{v.to} rpv {v.rpv}")

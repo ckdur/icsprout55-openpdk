@@ -5,9 +5,16 @@ Every OpenRCX context (OVER u, UNDER o, OVER u UNDER o, u/o = 0 is the substrate
 is solved as a 2D cross-section with FasterCap (patterns.py: three parallel
 lines, middle one excited, neighbouring layers as ground planes; set $FASTERCAP
 to the binary), on the physical geometry, i.e.
-the drawn width/spacing times the ITF HALF_NODE_SCALE_FACTOR.  The tables are
-written in drawn units: separations and widths as drawn, capacitance and
-resistance per drawn length (the per-unit-length values times the shrink).
+the drawn width/spacing times the ITF HALF_NODE_SCALE_FACTOR, and for the
+capacitance only narrowed by the ITF CAPACITIVE_ONLY_ETCH of the layer (width -
+2*etch, spacing + 2*etch; 0 in TYP, +-0.0081 .. 0.036 um in the other corners).
+The tables are written in drawn units: separations and widths as drawn,
+capacitance and resistance per drawn length (the per-unit-length values times
+the shrink); resistance is per drawn square, without the etch.
+
+The --csv / <csv>.cache solutions are keyed by drawn geometry only: solutions
+made before the etch was applied (shipped corner rules until 2026-12-11) must be
+solved again, not reused.
 
 Rule conventions (src/rcx, extRCModel::readRCvalues / extMeasureRC):
   * a row is ``dist cc fringe res``, in um and fF/nm (= pF/um) / ohm/nm;

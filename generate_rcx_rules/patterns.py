@@ -9,6 +9,10 @@ substrate at z = 0, runs FasterCap and returns per um of length (fF/um):
     cc    coupling to ONE neighbour (average of both sides; 0 if isolated)
     cg    everything else (substrate, planes, far lines): ctot - 2*cc
 
+The lines are solved at width w - 2*etch and spacing s + 2*etch (same pitch), with
+etch the ITF CAPACITIVE_ONLY_ETCH of ``layer`` (itf.Conductor.etch) unless given;
+the ground planes are unaffected (they span the domain).  Resistance never sees it.
+
 FasterCap 2D conventions used here:
   * ``C <file> <outperm> x y [+]``: conductor surface segments with the permittivity
     outside of them; ``+`` joins the next C statement to the same conductor, so a
@@ -136,13 +140,22 @@ def run_fastercap(text, mesh, keep=None):
 
 
 def pattern_caps(
-    stack, layer, w, s, under=None, over=None, nwires=3, half_width=None, mesh_abs=None, keep=None
+    stack, layer, w, s, under=None, over=None, nwires=3, half_width=None, mesh_abs=None, keep=None, etch=None
 ):
     """mesh_abs: absolute panel scale in um (default MESH_ABS scaled with the
-    layer's minimum width relative to M2, i.e. coarser on the thick top layers)."""
+    layer's minimum width relative to M2, i.e. coarser on the thick top layers).
+    w / s: physical (shrunk) width / spacing before the etch; etch: per side lateral
+    etch in um (default: the conductor's CAPACITIVE_ONLY_ETCH, 0 in TYP)."""
     c = stack.conductors[layer]
     if s is None:
         nwires = 1
+    if etch is None:
+        etch = c.etch
+    if etch:
+        # capacitive only etch: narrower line, wider space, same pitch (TYP: etch 0, untouched)
+        w = w - 2 * etch
+        if s is not None:
+            s = s + 2 * etch
     n = nwires // 2
     rects = []
     for k in [0] + [j for i in range(1, n + 1) for j in (-i, i)]:

@@ -30,6 +30,12 @@ layout by 0.9. kpex has no such option, so
   * the 2.5D coefficients are per drawn um / um^2 (fitted at shrunk dimensions);
   * sheet resistance is per square and via resistance per cut: no change.
 
+Etch: the ITF CAPACITIVE_ONLY_ETCH of a line (0 in TYP, +-0.0081 .. 0.036 um per side in the other
+corners) narrows it for the capacitance only; the FasterCap solutions behind the 2.5D coefficients
+apply it (generate_rcx_rules/patterns.py: width - 2 * etch, spacing + 2 * etch). The process stack
+for kpex's own field solver engines cannot express it (kpex has no etch / bias), they see the drawn
+widths. Solutions made before the etch (until 2026-12-11) are not valid for the non-TYP corners.
+
 Usage:  python3 hacking/kpex/gen_kpex_tech.py [--solve] [--corners typ,rcworst,rcbest,cworst,cbest]
 """
 from __future__ import annotations
@@ -449,10 +455,16 @@ def dumps(obj):
     return (json.dumps(obj, indent=2, sort_keys=True, ensure_ascii=False) + '\n').encode('utf-8')
 
 
-def provenance(sources, summary, date='2026-12-05'):
+def provenance(sources, summary, date='2026-12-05', etch=False):
+    extra = []
+    if etch:   # only the corners with a non-zero etch (TYP output unchanged)
+        extra.append({'id': 'capacitive-etch', 'description': 'ITF CAPACITIVE_ONLY_ETCH applied in the FasterCap '
+                      'solutions of the 2.5D coefficients (line width - 2 x etch, spacing + 2 x etch), not in '
+                      'the process stack (no etch in kpex) nor in the resistance',
+                      'reason': 'corner capacitance as in the vendor extraction decks', 'source_ids': ['itf']})
     return {'data_revision': 'ics55-kpex-1',
             'sources': sources,
-            'assumptions': [
+            'assumptions': extra + [
                 {'id': 'half-node', 'description': 'Drawn layout shrunk by 0.9 (ITF HALF_NODE_SCALE_FACTOR, xRC PEX '
                  'MAGNIFY): stack z / thicknesses / films x 1/0.9 and permittivities x 0.9; 2.5D coefficients '
                  'per drawn um', 'reason': 'kpex has no magnification option', 'source_ids': ['itf']},
@@ -497,7 +509,8 @@ def write(out, corners, solve, jobs_n):
         res = resistance(st, temp)
         cap = capacitance(coef)
         stack = process_stack(st)
-        prov = provenance(src, f'{vendor} corner, R at {temp:g} C')
+        etched = any(st.conductors[m[1]].etch for m in METALS)
+        prov = provenance(src, f'{vendor} corner, R at {temp:g} C', etch=etched)
         for kind, payload, name in (('RESISTANCE', res, 'resistance'), ('CAPACITANCE', None, 'capacitance'),
                                     ('PROCESS_STACK', stack, 'process_stack')):
             ds = {'id': corner, 'description': f'ICS55 {name.replace("_", " ")}, ITF {vendor}',
