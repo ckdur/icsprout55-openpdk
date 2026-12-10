@@ -234,6 +234,145 @@ def po_dummy(ly: "pya.Layout", cell: "pya.Cell", edge: float = 0.9,
         placed.merge()
 
 
+AADUM = (2, 2)
+
+
+def aa_dummy(ly: "pya.Layout", cell: "pya.Cell", edge: float = 1.6, w: float = 0.467,
+             space: float = 0.28, cross: float = 0.1):
+    """Dummy AA squares (AADUM, 2;2, the 0.467 class of AADUM_W_1) in the channels between the
+    0.92 PODUM squares of po_dummy (2026-12-10, step 5 of the density closure): every PODUM
+    square offers three sites, the middle of the channel to its right / top neighbour and the
+    crossing of the channels; with the PODUM pitch 1.6 the AADUM square is 0.1065 um from the
+    PODUM squares on both sides (no rule relates AADUM and PODUM: AADUM_S_5 / PODUM_S_4 see the
+    drawn PO / AA only) and the sites are 0.333 apart (AADUM_S_3 0.28). So the cell gets AA
+    density without giving up any dummy poly; this is what lets the tap strips under the
+    supply tracks be thinner (io.py, `_acttap`). Keep-outs: 1.6 from AA and PO (AADUM_S_4 /
+    S_5), 0.3 from both sides of the NW1 border (S_6), 0.6 from NW1res (S_8), not on CT (R_1),
+    `edge` (1.6) inside the cell boundary (a neighbour's AA at its edge; S_11 0.6 to CHIPBLK),
+    ESDIOE / SAB / DIODE / POLYres + 0.5 as for the dummy poly."""
+    dbu = ly.dbu
+    um = lambda v: int(round(v/dbu))
+    def reg(ld):
+        li = ly.find_layer(*ld)
+        return pya.Region(cell.begin_shapes_rec(li)) if li is not None else pya.Region()
+    bnd = reg(PRBND)
+    if not bnd.is_empty():
+        box = bnd.bbox()
+    else:
+        box = pya.Box()
+        for ld in ((2, 1), (81, 1), (82, 1), (83, 1), (84, 1), (85, 1), (103, 1)):
+            box += reg(ld).bbox()
+    base = pya.Region(box).sized(-um(edge))
+    for ld, d in (((2, 1), 1.6), ((41, 1), 1.6), (NW1RES, 0.6), (CT, 0.0),
+                  (ESDIOE, 0.5), (SAB, 0.5), (DIODE, 0.5), (POLYRES, 0.5)):
+        r = reg(ld)
+        if not r.is_empty():
+            base -= r.sized(um(d)) if d > 0 else r
+    nw = reg(NW)
+    nw.merge()
+    if not nw.is_empty():
+        d = um(0.3)
+        base -= nw.edges().extended(d, d, d, d, True)
+    podum = reg(PODUM)
+    podum.merge()
+    base -= podum.sized(um(cross))
+    base -= reg(AADUM).sized(um(space))
+    base.merge()
+    cw = um(w)
+    big = um(0.92)
+    half = um(0.8)  # half the PODUM pitch (0.92 + 0.68)
+    sites = set()
+    for p in podum.each():
+        b = p.bbox()
+        if b.width() != big or b.height() != big:
+            continue
+        cx, cy = b.left + big // 2, b.bottom + big // 2
+        for dx, dy in ((half, 0), (0, half), (half, half)):
+            sites.add((cx + dx - cw // 2, cy + dy - cw // 2))
+    cand = pya.Region([pya.Box(x, y, x + cw, y + cw) for x, y in sorted(sites)])
+    cand.merged_semantics = False
+    ok = cand.inside(base)
+    # sites of different PODUM lattices (po_dummy picks the lattice origin per free polygon)
+    # can come closer than AADUM_S_3: keep a site only if it is `space` from the kept ones
+    out = cell.shapes(ly.layer(*AADUM))
+    sp = um(space)
+    hb = um(1.0)
+    grid = {}
+    for b in sorted((s.bbox() for s in ok.each()), key=lambda b: (b.bottom, b.left)):
+        gx, gy = b.left // hb, b.bottom // hb
+        clash = False
+        for ix in (gx - 1, gx, gx + 1):
+            for iy in (gy - 1, gy, gy + 1):
+                for o in grid.get((ix, iy), ()):
+                    if (o.left - b.right < sp and b.left - o.right < sp and
+                            o.bottom - b.top < sp and b.bottom - o.top < sp):
+                        clash = True
+        if clash:
+            continue
+        out.insert(b)
+        grid.setdefault((gx, gy), []).append(b)
+
+
+MET1 = (81, 1)
+
+
+def ring_tie(ly: "pya.Layout", cell: "pya.Cell", maxgap: float = 6.0, mingap: float = 1.0,
+             enc: float = 0.12):
+    """Reconnect p+ guard rings that sat on the top tap strip of the iovss track (2026-12-10).
+    c4m-flexio ends that track at the bottom of the LevelDown active, so the guard rings of the
+    secondary protection (schematic: iovss, no metal of their own to it) were tied by abutment of
+    their AA / M1 to the top strip. With the end space of the strips (patch 0018,
+    `acttracksegment_endspace`) the strip ends below the rings and they were connected through
+    the substrate only (LVS SOFTCHK / Calibre "Stamping conflict in SCONNECT", netlists still
+    matching). Here every C4MIO_GuardRing_P* whose bottom edge faces a full width p tap strip
+    (AA + M1 + PP) `mingap` .. `maxgap` below gets an AA + M1 bridge over its width (PP with the
+    strip's enclosure), only where the bridge area is empty on AA / M1 / CT and 0.1 um clear of PO / NW / dummies."""
+    dbu = ly.dbu
+    um = lambda v: int(round(v/dbu))
+    def reg(ld):
+        li = ly.find_layer(*ld)
+        return pya.Region(cell.begin_shapes_rec(li)) if li is not None else pya.Region()
+    act, m1, pp = reg(ACT).merged(), reg(MET1).merged(), reg(PP).merged()
+    block = (reg(POLY) + reg((41, 2)) + reg(NW) + reg((2, 2))).merged()
+    ct = reg(CT)
+    rings = []
+    it = pya.RecursiveInstanceIterator(ly, cell)
+    while not it.at_end():
+        ic = it.inst_cell()
+        if ic.name.startswith("C4MIO_GuardRing_P"):
+            rings.append(ic.bbox().transformed(it.trans() * it.inst_trans()))
+        it.next()
+    added = 0
+    for rb in rings:
+        rb = (act & pya.Region(rb)).bbox()  # the ring's AA (the cell box includes the PP)
+        if rb.empty():
+            continue
+        probe = pya.Region(pya.Box(rb.left, rb.bottom - um(maxgap), rb.right, rb.bottom - 1))
+        strips = [p.bbox() for p in (act & probe).each()]
+        # the facing strip (a tap strip runs over the whole pad cell, the rings are < 10 um)
+        cand = [s for s in strips if s.top < rb.bottom]
+        if not cand:
+            continue
+        top = max(s.top for s in cand)
+        if rb.bottom - top < um(mingap):  # abutting (as before the end space) or no strip gap
+            continue
+        full = [p.bbox() for p in act.interacting(pya.Region(pya.Box(rb.left, top - 1, rb.right, top))).each()
+                if p.bbox().width() >= um(20.0)]
+        if not full:
+            continue
+        br = pya.Box(rb.left, top, rb.right, rb.bottom)
+        brr = pya.Region(br)
+        inner = pya.Region(br.enlarged(-1, -1))
+        if not (act & inner).is_empty() or not (m1 & inner).is_empty() \
+                or not (ct & inner).is_empty() or not (block & brr.sized(um(0.1))).is_empty():
+            continue
+        cell.shapes(ly.layer(*ACT)).insert(br)
+        cell.shapes(ly.layer(*MET1)).insert(br)
+        cell.shapes(ly.layer(*PP)).insert(br.enlarged(um(enc), um(enc)))
+        added += 1
+    return added
+
+
 def dens_enabled() -> bool:
     return os.environ.get("ICS55IO_DENS", "1") != "0"
 
@@ -242,9 +381,15 @@ def process_file(path: str, top: str):
     """Post process the GDS file of one top cell in place."""
     ly = pya.Layout()
     ly.read(path)
+    if dens_enabled() and os.environ.get("ICS55IO_RING_TIE", "1") != "0":
+        n = ring_tie(ly, ly.cell(top))
+        if n:
+            print("%s: %d guard ring(s) tied to the iovss tap strip" % (top, n))
     implant_fill(ly, ly.cell(top))
     # no dummy poly in the bond pad cell: it overlaps the pad cell by 1.5 um and has no AA of
     # its own to keep the dummies away from (chip fill under the pads is top metal only)
     if dens_enabled() and not top.endswith("Bondpad"):
         po_dummy(ly, ly.cell(top))
+        if os.environ.get("ICS55IO_DENS_AA", "1") != "0":
+            aa_dummy(ly, ly.cell(top))
     ly.write(path)

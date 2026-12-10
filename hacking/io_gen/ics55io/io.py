@@ -49,10 +49,14 @@ _clamp_w = tuple(float(v) for v in os.environ.get("ICS55IO_CLAMP_W", "4.4,6.66")
 # strips (AA + CT + M1) with wider gaps, so that AA / M1 stay below 80 % (ACT_D_1_max /
 # MET1_D_1_max) and close to the pad driver cells (gradients ACT_D_3 / MET1_D_3); the gaps take
 # PO dummies (post.py). ICS55IO_DENS=0 builds the former cells (12 um pitch, 1 um gaps).
-# ICS55IO_DENS_TAP="maxpitch,space" for experiments.
+# 2026-12-10 (density closure step 5, README "Step 10"): 11 um pitch, 9 um gaps, also 4.5 um
+# at the outer ends of the end strips (patch 0018; else they are pitch - space / 2 wide), so ~2 um strips: a
+# gap takes 5 rows of PO dummies and post.py puts AA dummies between them (was 8 / 4.2: 3.8 um
+# strips, 2 rows, PO_D_2_min in the supply pad / corner windows of demo_chip).
+# ICS55IO_DENS_TAP="maxpitch,space[,endspace]" for experiments ("8.0,4.2" = 2026-12-08).
 dens_enabled = os.environ.get("ICS55IO_DENS", "1") != "0"
 _acttap = tuple(float(v) for v in (
-    os.environ.get("ICS55IO_DENS_TAP") or ("8.0,4.2" if dens_enabled else "12.0,1.0")).split(","))
+    os.environ.get("ICS55IO_DENS_TAP") or ("11.0,9.0,4.5" if dens_enabled else "12.0,1.0")).split(","))
 
 # RC trigger of the rail clamp (IOPadIOVdd / IOPadVdd; README "Step 9", 2026-12-08). The MOS
 # capacitor was the densest AA of the supply pad windows (ACT_D_3 against the core / edge
@@ -221,6 +225,12 @@ class IOFactory(_FlexIOFactory):
         # M2 bands in level shifter coordinates: vddoff below the o pins, vddoff_n above
         iospec.poc_xband = (0.2, 0.45)
         iospec.poc_yband = (8.85, 9.1)
+        # patch 0018: space also at the outer ends of the first / last tap strip (third value
+        # of _acttap; 0 = the end strips maxpitch - space / 2 wide, as before)
+        ioframespec.acttracksegment_endspace = _acttap[2] if len(_acttap) > 2 else 0.0
+        # patch 0018: the n-well over the gaps between the n-tap strips stops 1 um short of the
+        # dc diodes beside them (ACT_S_8 NW to p+ pickup 0.15; none with ICS55IO_DENS=0)
+        iospec.acttrack_nwell_diode_space = 1.0 if dens_enabled else None
         super().__init__(
             lib=lib, cktfab=cktfab, layoutfab=layoutfab,
             spec=iospec, framespec=ioframespec,

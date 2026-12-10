@@ -1,0 +1,60 @@
+c4m-flexio: tap strips under the iovss / iovdd tracks (acttracksegment_*), density closure
+2026-12-10:
+- optional space at the outer ends of the first and last strip
+  (framespec.acttracksegment_endspace, default 0 = as before). Without it the end strips are
+  maxpitch - space / 2 wide, much wider than the inner strips (AA, and no room for the dummy
+  poly between the strips).
+- the n-well extension of an n-tap strip over the gap to its neighbour stops
+  spec.acttrack_nwell_diode_space short of the dc diodes beside the strips (default None = as
+  before). With an 11 um strip pitch the segment boundary falls on the top of the n diode of
+  IOPadIOVss / IOPadVss and the extension of the strip above it reached the diode's p+ guard
+  ring (ACT_S_8, and LVS lost one diode).
+
+--- a/c4m/flexio/cell.py	2026-12-10 21:57:02.643123850 +0900
++++ b/c4m/flexio/cell.py	2026-12-10 22:31:44.770930037 +0900
+@@ -62,8 +62,12 @@
+                 segs2 = []
+                 for i, seg in enumerate(segs1):
+                     # TODO: always ad/subtract space
+-                    bottom = seg.bottom + (0.0 if i == 0 else 0.5*actspace)
+-                    top = seg.top - (0.0 if i == (len(segs1) - 1) else 0.5*actspace)
++                    # ICS55 port: optional space also at the outer ends of the first / last
++                    # strip (framespec.acttracksegment_endspace), so that the end strips are
++                    # not wider than the others (density: AA and the PO dummies between them)
++                    endsp = getattr(framespec, "acttracksegment_endspace", 0.0) or 0.0
++                    bottom = seg.bottom + (endsp if i == 0 else 0.5*actspace)
++                    top = seg.top - (endsp if i == (len(segs1) - 1) else 0.5*actspace)
+                     segs2.append(_spec._SegmentSpecification(bottom=bottom, top=top))
+                 return tuple(segs2)
+ 
+@@ -338,16 +342,30 @@
+         ):
+             nw_bb = l.bounds(mask=nwell.mask)
+             args: dict[str, float] = {}
++            # ICS55 port: the extension stops spec.acttrack_nwell_diode_space short of the
++            # dc diodes beside the strips (with other strip pitches the extension of the strip
++            # above the n diode reached its p+ guard ring: ACT_S_8, and the diode was lost)
++            dsp = getattr(spec, "acttrack_nwell_diode_space", None)
++            dbbs = [] if dsp is None else [
++                bb for bb in (ndio_actbb, pdio_actbb)
++                if bb is not None and bb.left < nw_bb.right and bb.right > nw_bb.left
++            ]
+             if bottom:
+                 seg1 = acttrack_segs[n - 1]
+                 seg2 = acttrack_segs[n]
+                 edge = 0.5*(seg1.top + seg2.bottom)
++                for bb in dbbs:
++                    if bb.top < nw_bb.bottom + _geo.epsilon:
++                        edge = max(edge, bb.top + dsp)
+                 if nw_bb.bottom > (edge + _geo.epsilon):
+                     args["bottom"] = edge
+             if top:
+                 seg1 = acttrack_segs[n]
+                 seg2 = acttrack_segs[n + 1]
+                 edge = 0.5*(seg1.top + seg2.bottom)
++                for bb in dbbs:
++                    if bb.bottom > nw_bb.top - _geo.epsilon:
++                        edge = min(edge, bb.bottom - dsp)
+                 if nw_bb.top < (edge - _geo.epsilon):
+                     args["top"] = edge
+             if args:

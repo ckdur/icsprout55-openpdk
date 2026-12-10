@@ -466,3 +466,73 @@ Results (run `work/out/rc`):
   final GDS): PO_D_2_min 1, every other rule 0 (= KLayout).
 - Magic + netgen (`hacking/magic/testing/lvs_lib.py ics55io`) on IOPadIOVdd / IOPadVdd / IOPadIOVss: match.
 - No waiver: nothing of ACT_D_3 remains on demo_chip.
+
+## Step 10: tap strips and AA dummies for PO_D_2_min (2026-12-10; density closure step 5)
+
+`demo_chip` run `final_fd` (2026-12-08) still had 218 PO_D_2_min windows (Calibre = KLayout,
+`density_edge check`). Cause per area, measured on its pre-fill GDS (output of KLayout.SealRing):
+
+| area | free for PO dummies (keep-outs) | cause |
+|---|---|---|
+| seal ring edge, bond pads, 55 um core ring gap | 98 - 100 % | the chip fill (`ics55_fill.py`): AA 1x1 and PO 0.92 shared one 1.6 um lattice; AA needs ~56 % of the sites for its 20 % (+ margin) window minimum, PO got ~15 % |
+| IO cells | 40 - 55 % (AA + 0.8 um, PODUM_S_4) | the cells: the tap strips under the supply tracks (3.8 um AA every 8 um, end strips up to 5.9 um) leave 2 rows of 0.92 dummies per gap; the dummy fill can add nothing (1 % free) |
+
+No keep-out layer (DMYBLK, PODUMB, LOGO, METBLK, INDALL, NW1res) is drawn in these areas; the
+`exclude_halo` is not used (`exclude_layers` empty).
+
+Changes:
+- `ics55_fill.py` (chip fill): AA 0.467 on a 0.8 um grid with 3 of 4 sites in the channels of the
+  PO lattice (0.1065 um from the PO squares; no rule relates AADUM and PODUM), the AA plan capped
+  at those sites (lifted only where an AA limit itself would fail), AA 1x1 on PO sites only in the
+  bins that still cannot reach a limit. On the final_fd pre-fill GDS with the old IO cells:
+  218 -> 105 windows (all ring, bond pad, gap and core windows cleared; 93 IO only + 12 IO / core
+  left, all below the cells).
+- Tap strips (`io.py` `_acttap`, default `11.0,9.0,4.5`): 11 um pitch, 9 um gaps, also 4.5 um at
+  the outer ends (patch 0018, `acttracksegment_endspace`), ~2 um strips. A gap takes 5 rows of PO
+  dummies. Patch 0018 also stops the n-well extension over the gaps 1 um short of the dc diodes
+  (`acttrack_nwell_diode_space`): with the 11 um pitch a segment boundary falls on the top of the
+  n diode of IOPadIOVss / IOPadVss, the extension reached its p+ guard ring (ACT_S_8 3 per cell,
+  KLayout LVS of IOPadIOVss lost a diode).
+- Guard ring tie (`post.py:ring_tie`, switch `ICS55IO_RING_TIE`, default on): c4m-flexio ends
+  the iovss tap track at the bottom of the LevelDown active, and the two p+ guard rings of the
+  secondary protection (IOPadIn, IOPadInOut*, IOPadAnalog; schematic iovss) were tied to iovss
+  only by abutting the top strip with their AA / M1. With the end space the strip ends 4.5 um
+  below them: substrate only (LVS still matched; KLayout SOFTCHK and Calibre "Stamping conflict
+  in SCONNECT" 3 per cell, Calibre LVS CORRECT). The step adds an AA + M1 bridge (PP 0.12 around)
+  over the ring width; the conflicts are gone, DRC unchanged.
+- AA dummies in the cells (`post.py:aa_dummy`, switch `ICS55IO_DENS_AA`, default on): AADUM 0.467
+  in the channel sites between the PODUM squares (1.6 um from AA / PO, 0.3 from the NW border,
+  1.6 inside the cell), so the thinner strips do not cost AA density.
+- Experiments (`ICS55IO_DENS_TAP`, fill per variant on the final_fd pre-fill GDS): 9.4 / 7.4: 24
+  windows, + end space 3.7: 1, 12 / 9.6 + 4.8: 1, 16 / 13.4 + 6.7: 15 (too little AA, the fill took
+  PO sites), 11 / 9 + 4.5: 0 (lowest IO window 21 %).
+
+Per cell (AA / PO incl. dummies, whole cell; lowest PO in a 100 um band across the cell):
+
+| cell | before | after |
+|---|---|---|
+| IOPadIOVss, IOPadVss | 38.9 / 14.1 %, band 11.4 % | 26.1 / 22.2 %, band 20.5 % |
+| Corner | 40.2 / 11.4 %, band 10.6 % | 24.6 / 21.1 %, band 21.2 % |
+| IOPadIOVdd, IOPadVdd | 29.8 / 30.1 % | 36.7 / 30.9 % |
+| pad cells (IOPadIn, Out4mA ...) | 23.5 / 22.7 %, band 18.8 % | 26.9 / 25.3 %, band 23.1 % |
+| Filler2000 (10 um) | 37.2 / 11.0 % | 18.7 / 18.0 % |
+
+```bash
+JOBS=3 RING=1 ./regress.sh dens3 $(cat views/cells.txt) PadRow
+SKIP_LIB=1 views/mkviews.sh out/dens3 ../../iocell_gen/ics55io   # liberty unchanged (same CDL)
+```
+
+Results (run `work/out/dens3`; `dens2` = the same without the guard ring tie):
+- CDL of every cell identical to `work/out/rc`; geometry changes only on AA / CT / M1 / NW / NP /
+  PP of the tap strips, the guard ring bridges and the dummies (XOR against `rc`); Bondpad XOR 0.
+- KLayout DRC (flat, IO=1825) + LVS, 23 cells, PadRow, PadRing (`regress.txt`): same verdicts,
+  models and device counts as Step 9 (pad cells clean; Corner / fillers NW1_R_1 as before; LVS 20
+  match, IOPadIOVdd / IOPadVdd / IOPadVss do not: iovss split; PadRow / PadRing match; negative
+  controls fail). PadRing (unfilled) density markers 46 -> 39, antenna 0. Soft-connection
+  conflicts (SOFTCHK) per cell as in `rc` (dens2: +3 on every cell with the secondary protection).
+- Calibre (full deck flat, IO=1825) vs KLayout on IOPadIn, IOPadIOVss, IOPadInOut30mA, Corner,
+  PadRow: same count on every rule (density minima of the unfilled cells, Corner NW1_R_1 3).
+  Calibre LVS IOPadIn / IOPadIOVss / IOPadInOut30mA CORRECT, no SCONNECT stamping warning
+  (dens2 IOPadIn: CORRECT with 3).
+- Views: GDS and LEF (OBS only, pins unchanged); CDL, SPICE, Verilog, liberty unchanged. Testing
+  regression: `lvs_ics55io` 20 / 3 (= golden); `drc_ics55io` 56 -> 49, density only (golden updated).
