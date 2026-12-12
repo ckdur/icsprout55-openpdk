@@ -1,6 +1,7 @@
 # Parasitic correlation against the vendor Calibre xRC decks (SYMBI-96)
 
-State of 2026-12-10. This file has numbers only: no deck text and no vendor tables. The plaintext xRC
+State of 2026-12-12: the ITF `CAPACITIVE_ONLY_ETCH` found in section 3 is applied in the generators and the
+four non-TYP corners (OpenRCX rules, `layers_rc.tcl`, kpex) are re-solved with it. This file has numbers only: no deck text and no vendor tables. The plaintext xRC
 decks (`hacking/decrypted_output/calibre_xrc/<corner>_rules.{C,R}.txt`) are local only and gitignored.
 Scripts are in `hacking/xrc_correlation/`.
 
@@ -43,8 +44,9 @@ The deck lumps coupling to ground beyond `MAXDISTANCE` (default mode; drawn 0.65
 2.1 - 2.8 um on M3-M5, 4.9 um on TM). Past that distance the xRC coupling is 0 and only the total C is
 comparable. The summaries count spacings up to that distance only.
 
-kpex (`hacking/kpex/gen_kpex_tech.py`) uses the same ITF stack and FasterCap 2D solutions, so the findings
-on the corners apply to it as well. It was not run separately.
+kpex (`hacking/kpex/gen_kpex_tech.py`) uses the same ITF stack and FasterCap 2D patterns for its 2.5D
+coefficients, so the findings on the corners apply to it as well (re-solved with the etch, section 4). kpex
+itself was not compared with xRC.
 
 ## 3. Results
 
@@ -75,41 +77,59 @@ on the corners apply to it as well. It was not run separately.
 
 ### All corners: ours vs xRC of the same corner, median / worst % over all widths (1-20x min) and spacings up to MAXDISTANCE
 
-| Corner | Layer | Cc med / worst | Cg med / worst | Ctot med / worst | isolated med |
-|---|---|---|---|---|---|
-| TYP | M1 | -2.5 / +13.0 | +1.4 / +6.5 | -1.5 / -6.0 | -0.3 |
-| TYP | M2 | -1.9 / +24.7 | +0.2 / +6.5 | -1.1 / +7.3 | -0.9 |
-| TYP | M3 | -1.9 / +35.3 | -1.5 / +6.5 | -1.3 / +8.4 | -1.5 |
-| TYP | M4 | -0.3 / +41.0 | -2.3 / +8.8 | -0.3 / +11.4 | -1.5 |
-| TYP | M5 | -0.6 / +31.7 | -3.6 / -9.7 | -0.9 / +10.1 | -2.1 |
-| TYP | TM | +0.3 / -10.4 | -0.5 / +7.5 | +0.3 / -9.0 | -1.3 |
-| Cbest | M1 | +6.3 / +16.6 | +0.6 / +7.5 | +4.6 / +15.3 | +2.0 |
-| Cbest | M2-M5 | +6.6 .. +8.9 / up to +44 | -4.8 .. -1.0 | +4.6 .. +5.9 / +15.5 | -0.3 .. +1.2 |
-| Cbest | TM | +9.8 / +16.0 | -1.1 / -9.4 | +7.6 / +15.0 | 0.0 |
-| Cworst | M1 | -11.2 / -20.5 | +1.7 / +5.7 | -8.3 / -17.1 | -2.0 |
-| Cworst | M2-M5 | -10.2 .. -8.5 | -2.0 .. +0.7 | -7.8 .. -6.6 / -18.7 | -3.5 .. -2.4 |
-| Cworst | TM | -7.4 / -22.6 | +0.2 / +9.5 | -5.1 / -18.6 | -2.5 |
-| RCbest | M1 | -11.3 / -20.7 | +1.5 / +6.4 | -8.6 / -17.3 | -1.8 |
-| RCbest | M2-M5 | -9.9 .. -8.5 | -2.1 .. +0.4 | -7.3 .. -6.5 / -18.8 | -3.1 .. -2.5 |
-| RCbest | TM | -6.7 / -21.9 | +0.2 / +9.8 | -5.6 / -19.1 | -2.4 |
-| RCworst | M1 | +6.4 / +17.0 | +1.1 / +7.9 | +4.8 / +15.0 | +2.2 |
-| RCworst | M2-M5 | +6.6 .. +7.3 / up to +38 | -4.2 .. -0.2 | +4.6 .. +4.9 / +15.7 | -0.2 .. +1.3 |
-| RCworst | TM | +10.7 / +16.1 | -0.2 / -7.7 | +8.0 / +15.3 | +0.3 |
+Shipped rules since 2026-12-12 (non-TYP corners solved with the capacitive etch, see below). The last column
+is the total C of the rules before the etch (2026-12-05 .. 2026-12-11) for comparison.
+
+| Corner | Layer | Cc med / worst | Cg med / worst | Ctot med / worst | isolated med | Ctot med / worst before |
+|---|---|---|---|---|---|---|
+| TYP | M1 | -2.5 / +13.0 | +1.4 / +6.5 | -1.5 / -6.0 | -0.3 | unchanged |
+| TYP | M2 | -1.9 / +24.7 | +0.2 / +6.5 | -1.1 / +7.3 | -0.9 | unchanged |
+| TYP | M3 | -1.9 / +35.3 | -1.5 / +6.5 | -1.3 / +8.4 | -1.5 | unchanged |
+| TYP | M4 | -0.3 / +41.0 | -2.3 / +8.8 | -0.3 / +11.4 | -1.5 | unchanged |
+| TYP | M5 | -0.6 / +31.7 | -3.6 / -9.7 | -0.9 / +10.1 | -2.1 | unchanged |
+| TYP | TM | +0.3 / -10.4 | -0.5 / +7.5 | +0.3 / -9.0 | -1.3 | unchanged |
+| Cworst | M1 | -2.3 / +15.3 | +1.6 / +6.4 | -1.3 / +5.9 | -0.4 | -8.3 / -17.1 |
+| Cworst | M2 | -2.0 / +26.4 | 0.0 / +5.5 | -1.3 / +7.7 | -0.9 | -6.8 / -17.0 |
+| Cworst | M3 | -0.6 / +32.7 | -2.0 / -7.5 | -0.6 / +10.5 | -1.7 | -7.8 / -17.2 |
+| Cworst | M4 | -0.6 / +40.7 | -1.8 / -8.9 | -0.7 / +12.1 | -1.7 | -6.6 / -17.1 |
+| Cworst | M5 | -1.1 / +31.6 | -3.2 / -9.7 | -1.2 / +11.1 | -2.1 | -7.2 / -18.7 |
+| Cworst | TM | +0.3 / -8.8 | +0.4 / +8.1 | +0.5 / -7.4 | -1.2 | -5.1 / -18.6 |
+| Cbest | M1 | -2.4 / +12.0 | +1.2 / +7.6 | -1.3 / -5.9 | -0.1 | +4.6 / +15.3 |
+| Cbest | M2 | -2.1 / +24.6 | -1.3 / +7.0 | -1.1 / +7.1 | -0.9 | +4.7 / +15.5 |
+| Cbest | M3 | -2.0 / +35.6 | -2.4 / +8.1 | -1.3 / +8.3 | -1.6 | +4.6 / +15.4 |
+| Cbest | M4 | -0.3 / +42.8 | -3.6 / +8.7 | -0.5 / +10.9 | -1.4 | +5.9 / +15.1 |
+| Cbest | M5 | -0.6 / +31.6 | -4.8 / -9.9 | -1.1 / +9.6 | -1.9 | +5.0 / +13.9 |
+| Cbest | TM | +1.1 / +10.6 | -1.2 / -8.8 | +0.5 / -9.4 | -1.2 | +7.6 / +15.0 |
+| RCbest | M1 | -2.5 / +13.9 | +1.3 / +6.9 | -1.5 / +6.3 | -0.3 | -8.6 / -17.3 |
+| RCbest | M2 | -2.1 / +24.5 | -0.3 / +6.0 | -1.2 / +8.1 | -1.1 | -6.9 / -16.9 |
+| RCbest | M3 | -0.5 / +38.6 | -1.3 / +7.2 | -0.6 / +11.2 | -1.3 | -6.6 / -17.4 |
+| RCbest | M4 | -0.8 / +39.1 | -2.7 / +9.3 | -0.8 / +12.7 | -1.4 | -6.5 / -17.7 |
+| RCbest | M5 | -1.1 / +30.6 | -2.8 / -9.3 | -1.2 / +11.4 | -2.1 | -7.3 / -18.8 |
+| RCbest | TM | -0.5 / +10.3 | +0.3 / +7.4 | +0.2 / -7.5 | -1.1 | -5.6 / -19.1 |
+| RCworst | M1 | -2.6 / +13.8 | +1.5 / +8.0 | -1.2 / -5.4 | 0.0 | +4.8 / +15.0 |
+| RCworst | M2 | -1.9 / +26.0 | -0.5 / +6.4 | -0.9 / +6.8 | -0.9 | +4.6 / +15.6 |
+| RCworst | M3 | -1.8 / +27.2 | -2.6 / -6.8 | -1.1 / +7.6 | -1.4 | +4.8 / +15.6 |
+| RCworst | M4 | -1.7 / +36.3 | -3.3 / +8.5 | -1.2 / +9.1 | -1.9 | +4.8 / +15.7 |
+| RCworst | M5 | -0.7 / +32.4 | -3.9 / -9.7 | -1.1 / +8.9 | -2.0 | +4.9 / +14.0 |
+| RCworst | TM | +0.6 / -11.1 | -0.2 / +8.6 | +0.7 / -9.1 | -1.1 | +8.0 / +15.3 |
 
 The large positive worst Cc values (+25 .. +44 %) are wide lines at the largest spacing just below
-MAXDISTANCE, where Cc is a few % of the total (the deck's fit tails off there). Total C stays within +-11 %.
+MAXDISTANCE, where Cc is a few % of the total (the deck's fit tails off there). Total C stays within +-13 %
+(median within +-1.5 %) in every corner.
 
 The vendor StarRC CAPTAB (`hacking/decrypted_output/kCaptab*.txt`, minimum width, "over substrate") has
 5 - 12 % less coupling than xRC on TYP M1-M5 (-1 % on TM) at the spacings xRC models. The vendor's two
 extraction decks differ from each other by more than ours differs from xRC.
 
-### Root cause of the corner errors: CAPACITIVE_ONLY_ETCH
+### Root cause of the former corner errors: CAPACITIVE_ONLY_ETCH (fixed 2026-12-12)
 
 Each corner deck has its own fitted coefficients (thickness +-10 % as in the ITF). The ITF also gives
 every metal a lateral `CAPACITIVE_ONLY_ETCH` (M1 +-0.0081, M2-M5 +-0.009, TM +-0.036 um physical; 0 in TYP;
-Cworst / RCbest negative = wider lines, narrower spaces; Cbest / RCworst positive). `generate_rcx_rules/
-itf.py` / `patterns.py` (and `hacking/kpex/gen_kpex_tech.py`) ignore it. FasterCap re-solved on a few
-points with physical width - 2 x etch and spacing + 2 x etch (`etch_check.py`):
+Cworst / RCbest negative = wider lines, narrower spaces; Cbest / RCworst positive). Until 2026-12-11
+`generate_rcx_rules/itf.py` / `patterns.py` (and `hacking/kpex/gen_kpex_tech.py`) ignored it; since
+2026-12-12 they solve the capacitance at physical width - 2 x etch and spacing + 2 x etch (resistance
+unchanged). Minimum width points (`etch_check.py` first predicted the "with etch" values on these
+points; the full re-solve of the shipped rules gives the same numbers, `corr_cap.py`):
 
 | Corner | Layer | s (drawn) | Cc err % without / with etch | Ctot err % without / with etch |
 |---|---|---|---|---|
@@ -123,8 +143,8 @@ points with physical width - 2 x etch and spacing + 2 x etch (`etch_check.py`):
 | RCworst | M3 | 0.10 / 0.20 / 0.40 | +17.3 / +7.2 / +3.6 -> +0.1 / -2.4 / -3.1 | +15.6 / +6.6 / +4.3 -> -0.1 / -1.5 / -0.7 |
 
 With the etch, every corner has the same residual profile as TYP: coupling 1 - 6 % low, total within
-+-4 %. Our corner spread is currently about half of the vendor's: our Cworst / RCbest are too
-optimistic (less C) and our Cbest / RCworst too pessimistic (more C), by up to 17 % at minimum spacing.
++-4 % at minimum width. Before, our corner spread was about half of the vendor's: Cworst / RCbest were too
+optimistic (less C) and Cbest / RCworst too pessimistic (more C), by up to 17 % at minimum spacing.
 
 ### Resistance (`corr_res.py`, 25 C)
 
@@ -134,18 +154,29 @@ Etch is capacitive only in both. Example TYP: M1 0.1122, M2-M5 0.0914, TM 0.0239
 V1-V4 2.0, TV 0.25, RV 0.08 ohm (RCworst / RCbest V1-V4 2.2 ohm). The temperature coefficients
 (xRC tc1 / tc2 = ITF CRT1 / CRT2) match as well.
 
-## 4. What the generators need
+## 4. Generator changes (done 2026-12-12) and what is left
 
-1. `generate_rcx_rules/itf.py` + `patterns.py` / `itf2rcx.py`: read `CAPACITIVE_ONLY_ETCH` per conductor
+1. `generate_rcx_rules/itf.py` + `patterns.py` / `itf2rcx.py` read `CAPACITIVE_ONLY_ETCH` per conductor
    and solve the capacitance at physical width - 2 x etch, spacing + 2 x etch (resistance unchanged).
-   Then re-solve Cbest / Cworst / RCbest / RCworst (TYP is unchanged, its etch is 0; ~4 h per corner), and
-   rewrite the rules, `layers_rc.tcl` and the `_cmax` / `_cmin` tech LEFs from the new CSVs.
-2. `hacking/kpex/gen_kpex_tech.py`: the same etch for the kpex corners.
-3. No scale error found: the 0.9 half node shrink, the z stack and the isolated line agree with xRC
-   within 0.3 - 2.7 %. TYP needs no change. The remaining systematic part (our Cc 2 - 6 % below xRC at
-   1.5 - 6x minimum spacing, Cg 4 - 8 % above, total within +-2.5 % median) is within the usual spread
-   between field solvers, and smaller than the 5 - 12 % between the vendor's own StarRC CAPTAB and xRC.
-4. Resistance: nothing to change.
+   Cbest / Cworst / RCbest / RCworst re-solved (`generate_rcx_rules/solutions/<corner>.csv`), rules and
+   `layers_rc.tcl` rewritten. TYP (etch 0): rules, `layers_rc.tcl` entries and solutions byte-identical.
+   The tech LEFs carry resistance only: all five regenerate byte-identical (incl. `ant2lef.py`,
+   `cutspacing2lef.py`, `spacing2lef.py`), so they are unchanged.
+2. `hacking/kpex/gen_kpex_tech.py`: the same etch in the FasterCap solutions behind the 2.5D coefficients
+   of the kpex corners (re-solved, `hacking/kpex/solutions/`); kpex's own process stack has no etch.
+   typ output byte-identical. INVX1_9TSVT `--2.5D` total C: cbest 0.3975 -> 0.3757, typ 0.4161 (unchanged),
+   cworst 0.4372 -> 0.4655 fF; rcworst 0.3914, rcbest 0.4472 fF.
+3. demo_counter (routed, 9TSVT, OpenRCX `-lef_res`, 31 signal nets), total C before -> after: typ 0.0312
+   -> 0.0312 pF (SPEF identical), Cworst 0.0365 -> 0.0384, Cbest 0.0286 -> 0.0274, RCbest 0.0312 ->
+   0.0326, RCworst 0.0314 -> 0.0300 pF; total R unchanged (typ 637, Cworst 527, Cbest 747, RCbest 448,
+   RCworst 945 ohm). The corner spread of the capacitance is now 0.0274 .. 0.0384 pF (-12 / +23 % of typ,
+   was -8 / +17 %).
+4. No scale error found: the 0.9 half node shrink, the z stack and the isolated line agree with xRC
+   within 0.3 - 2.7 %. The remaining systematic part (our Cc 2 - 6 % below xRC at
+   1.5 - 6x minimum spacing, Cg 4 - 8 % above, total within +-2.5 % median) is the same in every corner,
+   within the usual spread between field solvers, and smaller than the 5 - 12 % between the vendor's own
+   StarRC CAPTAB and xRC.
+5. Resistance: nothing to change.
 
 Not covered: lines over / under a metal plane (crossover models), via and contact capacitance, device
 level (poly / diffusion), and full cell / demo_counter nets with Calibre. Those need a Calibre release

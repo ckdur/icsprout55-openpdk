@@ -91,12 +91,23 @@ python3 ../hacking/spacing2lef.py $LT/N551P6M_ecos.lef $LT/N551P6M_ecos_max.lef 
     $LT/N551P6M_ecos_cmax.lef $LT/N551P6M_ecos_cmin.lef
 ```
 
+The shipped files were written with `--from-csv` (rules and `--tcl`); TYP / RCworst / RCbest (rules, Tcl, tech LEFs)
+from the upstream `techfile/ICsprout55_<corner>.tech`, Cworst / Cbest from the vendor `.itf` (the header line names
+the source; the values differ by at most 1e-5 relative, rounding in the last printed digit). With these sources
+every output reproduces byte-identically (checked 2026-12-12).
+
 ## Method
 
 - **Half node shrink.** The ITF has `HALF_NODE_SCALE_FACTOR = 0.9` (the xRC deck `PEX MAGNIFY 0.9`): layouts are
   drawn at 65 nm style dimensions (LEF MET2 width 0.1) and shrunk by 0.9 for extraction (ITF WMIN 0.09).
   The cross-sections are solved at drawn × 0.9; the rules are indexed by drawn width / spacing and give
   capacitance per drawn length (× 0.9). Sheet resistance is per square and unchanged.
+- **Capacitive etch.** Every ITF conductor has a lateral `CAPACITIVE_ONLY_ETCH` per side (0 in TYP; M1
+  +-0.0081, M2-M5 +-0.009, TM +-0.036 um physical; negative in Cworst / RCbest = wider lines, narrower spaces,
+  positive in Cbest / RCworst). The capacitance is solved at physical width - 2 x etch and spacing + 2 x etch
+  (same pitch); resistance stays per drawn square without it. Applied since 2026-12-12: the four non-TYP
+  corners were re-solved then (solutions made before must not be reused, the CSV keys are drawn geometry
+  only); TYP is unchanged.
 - **Patterns.** Three lines of width w, spacing s; the middle one is excited. `cc` is its coupling to one
   neighbour, `fringe` half of the rest (substrate, planes, far lines), which is what OpenRCX adds per side
   (`extRCModel::readRCvalues`, `extMeasureRC::OverUnder`). The last row of every table is the isolated line
@@ -136,15 +147,18 @@ python3 ../hacking/spacing2lef.py $LT/N551P6M_ecos.lef $LT/N551P6M_ecos_max.lef 
   the 20× table.
 - Resistance: the tech LEF holds one value per layer per RC corner at the corner temperature (TYP 25 C,
   RCworst 125 C, RCbest −40 C), so e.g. a `max_*` corner at another temperature still uses 125 C.
-- Calibre xRC was checked as a reference extractor: the vendor `XRC/rulefile/<corner>/rules.C` contains
-  encrypted blocks that the local Calibre 2012.2 cannot decrypt, so it was not usable.
+- Calibre xRC itself cannot run here (the local Calibre 2012.2 is older than the decks). Its capacitance
+  models were evaluated directly on the same line patterns instead: `docs/xrc_correlation.md` (all five
+  corners: total C median within +-1.5 %, coupling 2 - 6 % below xRC at 1.5 - 6x minimum spacing).
 
 ## Cworst / Cbest (2026-12-05)
 
 Rules `rcx/ics55_cworst.rules` / `ics55_cbest.rules`, tech LEFs `N551P6M_ecos_cmax.lef` / `_cmin.lef` (resistance at
 25 C) and the `cmax_*` / `cmin_*` entries of `layers_rc.tcl`, `TECH_LEFS` and `RCX_RULESETS` in `config.tcl`. No STA
 corner uses them (the corner patterns are for user defined corners). Solutions in `solutions/{Cworst,Cbest}.csv`.
-Check on `demo_counter` (routed, 9TSVT, OpenRCX `-lef_res`), total over all nets: capacitance Cbest 0.0286 pF,
-RCbest 0.0312, typ 0.0312, RCworst 0.0314, Cworst 0.0365; resistance Cbest 747 ohm, typ 637, Cworst 527 (the C corners
-trade R against C, Cworst has the thick low resistance wires). Same caveat as the other corners: derived from the ITF only,
-not correlated to a foundry extraction.
+Check on `demo_counter` (routed, 9TSVT, OpenRCX `-lef_res`, 31 signal nets), total over all nets, with the
+capacitive etch (2026-12-12; before it in brackets): capacitance Cbest 0.0274 pF (0.0286), RCworst 0.0300 (0.0314),
+typ 0.0312 (0.0312, identical SPEF), RCbest 0.0326 (0.0312), Cworst 0.0384 (0.0365); resistance unchanged: Cbest
+747 ohm, typ 637, Cworst 527, RCbest 448, RCworst 945 (the C corners trade R against C, Cworst has the thick low
+resistance wires). Derived from the ITF only, not correlated to a foundry extraction; the vendor xRC capacitance
+models agree within +-1.5 % median total C per layer in every corner (`docs/xrc_correlation.md`).
