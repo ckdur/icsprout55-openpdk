@@ -191,3 +191,29 @@ python3 hacking/xrc_correlation/corr_res.py
 FASTERCAP=/path/FasterCap python3 hacking/xrc_correlation/etch_check.py Cworst
 . 616cad; hacking/xrc_correlation/run_xrc.sh GDS TOP CDL TYP OUTDIR  # reproduces the Calibre blocker
 ```
+
+## 5. Calibre xRC 2022.2 on a remote host (2026-12-12)
+
+Calibre xRC runs with the original vendor `XRC/rulefile/<corner>/rules.{C,R,S}` (no decrypted copy) on Calibre
+2022.2: LVS with `RC_EXTRACT TRUE` + `RC_EXTRACT_FLOW XRC` (the vendor LVS deck), the LVS spice copied to
+`svdb/<top>.sp`, then `calibre -xrc -pdb -rc` and `-fmt -rc` (`hacking/xrc_correlation/calibre22/xrcflow.sh`; 4 cores).
+A `PEX NETLIST` line written by hand into the rule file segfaults Calibre 2021.2 - 2022.3; the one in the LVS deck works.
+`-rc` writes ground capacitance only (coupling lumped to ground).
+
+`demo_counter` (fillers removed from layout and CDL, LVS devices 192/192; only the 115 empty TAP subckts differ):
+Calibre per net C minus the cell-internal pin capacitance (every used cell extracted alone, same corner) vs the
+OpenRCX `D_NET` total, 5 nets whose names survive in Calibre (`clk`, `count[0..3]`; the unlabeled internal nets are
+numbered by Calibre and were not mapped). `hacking/xrc_correlation/calibre22/compare.py`.
+
+| Corner | wire C Calibre fF | OpenRCX after etch | OpenRCX before etch | vs TYP: Calibre / after / before |
+|---|---|---|---|---|
+| TYP | 8.61 | 7.28 (-15.5 %) | 7.28 | - |
+| Cworst | 9.89 | 8.45 (-14.5 %) | 8.20 (-17.1 %) | +14.9 / +16.1 / +12.6 % |
+| Cbest | 7.84 | 6.58 (-16.0 %) | 6.77 (-13.7 %) | -8.9 / -9.6 / -7.0 % |
+| RCbest | 8.81 | 7.37 (-16.4 %) | 7.19 (-18.3 %) | +2.3 / +1.2 / -1.2 % |
+| RCworst | 8.47 | 7.18 (-15.3 %) | 7.39 (-12.8 %) | -1.6 / -1.4 / +1.5 % |
+
+OpenRCX is a constant about 15 % below Calibre in every corner (the subtraction of the standalone pin capacitance
+and the neighbour / shielding effects are not modelled, so the offset is not a rule error by itself); the corner to
+corner ratios agree after the etch within 1.2 points (before 2 - 4 points). Limits: 5 nets, one a clock net, TYP
+offset unexplained, coupling not compared.
