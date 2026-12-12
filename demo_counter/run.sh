@@ -1,11 +1,11 @@
 #!/bin/bash
 
 # Just to put an example of how to run librelane with the icsprout55 PDK
-export PDK_ROOT=$(realpath ${PWD}/../)
-export PDK=icsprout55
+export PDK_ROOT=${PDK_ROOT:-$(realpath ${PWD}/../)}
+export PDK=${PDK:-icsprout55}
 # PDK LibreLane plugin (ICS55.KLayoutLVS step)
 export PYTHONPATH=$PDK_ROOT/$PDK/libs.tech/librelane${PYTHONPATH:+:$PYTHONPATH}
-librelane --pdk icsprout55 config.json --run-tag debug_ics --manual-pdk --overwrite
+librelane --pdk $PDK config.json --run-tag debug_ics --manual-pdk --overwrite
 
 # Other standard cells (see "Standard cells" in the README): the other Vt flavours of the vendor 9-track
 # (the default is ICsprout55_9TSVT_basic), or our own generated libraries (stdcell_gen/):
