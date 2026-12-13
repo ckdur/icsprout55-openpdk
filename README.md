@@ -87,7 +87,7 @@ This is a list of known features that ECOS offer, and their state in this reposi
   they give the same verdicts as KLayout on the standard cell and IO libraries (`hacking/magic/README.md`).
   Full-chip KLayout LVS runs in `demo_chip` (0.9 mm chip with fill: about 8 min).
 - RCX. The OpenRCX rules (`icsprout55/libs.tech/librelane/rcx/`) are field solved from the vendor StarRC ITF
-  files (`ICsprout_55LLULP1225_1P6M_5Ic_1T4Mc_RDL1_v1p11/StarRC/ITF`, the full cross-section: dielectric
+  files (`icsprout55-pdk/techfile/ICsprout55_<corner>.itf`, the full cross-section: dielectric
   thicknesses and permittivities, metal heights and thicknesses, sheet and via resistances, per RC corner) with
   FasterCap 2D by `generate_rcx_rules/itf2rcx.py`, including the 0.9 half node shrink of the ITF. They agree with
   the vendor Innovus cap tables to within a few percent (`generate_rcx_rules/README.md`). The ITF files are the

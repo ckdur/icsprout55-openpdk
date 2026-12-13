@@ -2,9 +2,12 @@
 
 The OpenRCX rules in `icsprout55/libs.tech/librelane/rcx/`, the per corner tech LEFs
 `icsprout55/libs.tech/librelane/N551P6M_ecos{,_max,_min}.lef` and `rcx/layers_rc.tcl` (`LAYERS_RC`,
-`VIAS_R`) are generated here from the StarRC ITF files of the vendor kit:
+`VIAS_R`) are generated here from the StarRC ITF files of the public `icsprout55-pdk` (ICS55 v2, since `70ca233`):
 
-    ../pdk/ICsprout_55LLULP1225_1P6M_5Ic_1T4Mc_RDL1_v1p11/StarRC/ITF/ICsprout_55LLULP_StarRC_1P6M_5Ic_V1p1_<corner>.itf
+    ../icsprout55-pdk/techfile/ICsprout55_<corner>.itf
+
+(byte identical to the vendor kit's `StarRC/ITF/ICsprout_55LLULP_StarRC_1P6M_5Ic_V1p1_<corner>.itf` except for the
+`TECHNOLOGY` line, which has `_StarRC` removed)
 
 (TYP, Cbest, Cworst, RCbest, RCworst). An ITF is the process cross-section that StarRC's field solver
 takes as input: every dielectric (thickness, ER), every conductor (thickness, WMIN/SMIN, RPSQ, CRT1/CRT2)
@@ -60,7 +63,7 @@ make
 
 ```bash
 export FASTERCAP=/path/to/FasterCap
-ITF=../../pdk/ICsprout_55LLULP1225_1P6M_5Ic_1T4Mc_RDL1_v1p11/StarRC/ITF/ICsprout_55LLULP_StarRC_1P6M_5Ic_V1p1
+ITF=../icsprout55-pdk/techfile/ICsprout55
 LT=../icsprout55/libs.tech/librelane
 # rules (~4 h per corner on 32 cores; FasterCap uses 8 OpenMP threads per run, so -j = cores / 8)
 python3 itf2rcx.py ${ITF}_TYP.itf     $LT/rcx/ics55_typ.rules     --csv solutions/TYP.csv     -j 4
