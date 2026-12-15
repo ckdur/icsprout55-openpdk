@@ -468,18 +468,20 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
   converted by VADistiller (`hacking/vacask/bsim4v5/`, recipe in its README; shipped as `osdi/bsim4v5.va` +
   `B4TERMS_OF_USE`, VACASK compiles it on `load`, 2.5 s). **The .va is AGPL-3.0-or-later (VADistiller output), shipped
   in the Apache-2.0 PDK with its licence text (`osdi/AGPL-3.0-or-later.txt`, 2026-12-15); `--bsim4 v8` = without it.** Two deliberate differences to ngspice-47: the LOD / WPE
-  low field mobility factor (ngspice-47 and master drop it, `u0temp = pParam->u0temp * mulu0`; Id ~1e-5 at the default
+  low field mobility factor (ngspice-47 drops it, `u0temp = pParam->u0temp * mulu0`, fixed in its `pre-master-48` by 3e8a21a; Id ~1e-5 at the default
   sa / sb, up to 6 % with sa / sb set, 13 - 19 % with a strong WPE vector) and exact zero bias derivatives (Vdseff /
   qbs / qbd constants at Vds = 0 / zero junction bias; VACASK's own `sp_bsim4v8` lacks them). `--bsim4 v8` = former
   library (`sp_bsim4v8` + BSIM4.5 zero-area junctions, `bsim45_jct=0`). ngspice's `sa sb sd` scaling, bin selection,
   voltage dependent R / C (incl. its 1e15 ohm across every C, noisy R as `white_noise`), `sigma_mis_*` copied into each
   subcircuit (one draw per instance). Checks: `hacking/vacask/compare.py` (265 cases, set-ups ng45 / vc / vc47 / vc8 /
   vc48 / ng48; vc47 = the ngspice-47 line: exact to the solver tolerance) and `mc_stat.py` (1000 samples, all
-  consistent); results and every explained difference in `hacking/vacask/README.md`. Found, not ours (upstream reports
-  not filed): ngspice-47 BSIM4 mobility line, its hand-coded BSIM4v5 ac derivatives (up to 6e-5), `temper` parameters
-  rounded to 6 digits, subcircuit `m` halves behavioral R noise, BJT AC without `gdsub` / `irb` derivative, unknown
-  subcircuit parameters ignored silently; VACASK Latin hypercube off by one (samples 1 and 2 share a bin), `sp_bsim4v8`
-  zero bias derivatives.
+  consistent); results and every explained difference in `hacking/vacask/README.md`. Found, not ours (`hacking/vacask/upstream/`,
+  2026-12-16): ngspice-47 BSIM4 mobility line (fixed upstream, nothing to report); VACASK Latin hypercube off by one
+  (samples 1 and 2 share a bin) and zero bias derivatives of all four VACASK BSIM models (`sp_bsim3v3`, `sp_bsim4v8`,
+  Cogenda `bsim3`, `bsim4`; the shipped `sp_bsim4v8` also has ngspice-47's mobility line): draft reports with
+  verified patches, not filed. Not written up: ngspice's hand-coded BSIM4v5 ac derivatives (up to 6e-5), `temper`
+  parameters rounded to 6 digits, subcircuit `m` halves behavioral R noise, BJT AC without `gdsub` / `irb`
+  derivative, unknown subcircuit parameters ignored silently.
 - `icsprout55/libs.tech/xschem` (SYMBI-45) — xschemrc, device symbols `ics55_pr/` (one per PCell / Magic
   generator device: same names, parameters, pin order, minimum defaults; MOS `w` = total width, `m` -> model
   `mr`; `corner.sym` emits the `.lib` sections and `.include`s of libs.ref netlists), test benches

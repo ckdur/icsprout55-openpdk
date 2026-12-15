@@ -92,7 +92,8 @@ The library has the same file names and sections as the ngspice one, so a deck s
 **sp_bsim4v5 (default).** The model the cards are made for. Against ngspice-47 it differs by
 two deliberate changes of the conversion (`bsim4v5/README.md`):
 
-* **Stress / well proximity mobility.** ngspice-47 (and its master of 2026-12-15) drops the
+* **Stress / well proximity mobility.** ngspice-47 (the latest release; fixed in its
+  `pre-master-48` by 3e8a21a of 2026-10-29, `upstream/ngspice-bsim4-mobility/`) drops the
   low field mobility factor of the LOD (`sa sb sd`) and WPE (`sca scb scc`) models
   (`b4v5temp.c`: `u0temp = pParam->u0temp * mulu0` after the stress code; the same in its BSIM4
   `b4temp.c` and in VACASK's `bsim4v8.va`); `sp_bsim4v5` keeps it, as the Berkeley code. At the
@@ -108,7 +109,8 @@ two deliberate changes of the conversion (`bsim4v5/README.md`):
 * **Zero bias derivatives.** At exactly Vds = 0 and at exactly zero junction bias BSIM4 sets a
   value to 0 and keeps its hand-coded derivative; written as a product (value 0, the same
   derivative) so the drain conductance of a switch at Vds = 0 and the junction capacitance of a
-  node at 0 V stay (suite `mos_sw`: without it 100 % off). VACASK's `sp_bsim4v8` lacks this.
+  node at 0 V stay (suite `mos_sw`: without it 100 % off). VACASK's `sp_bsim4v8` lacks this,
+  as do its other BSIM models (`upstream/vacask-bsim-zero-bias/`: draft report, patches).
 
 **BSIM4.8 alternative (`--bsim4 v8`).** VACASK's shipped `sp_bsim4v8`, no Verilog-A compile.
 The MOS subcircuits then add BSIM4.5's zero-area junctions: BSIM4.5 gives a source / drain
@@ -282,16 +284,18 @@ outside the band once (z = 3.2).
 sample counter, so samples 1 and 2 use the same bin of every random variable and the last bin
 is never used (10 samples, seed 1: bins 6 6 9 4 8 1 3 2 5 0). Invisible at 1000 samples; with
 few samples one bin is doubled and one missing. The fix is to increment `sample_` before the
-loop.
+loop (`upstream/vacask-lhs/`: draft report, patch).
 
 ## Open points
 
 * `bsim4v5/bsim4v5.va` is AGPL-3.0-or-later (VADistiller output, as VACASK's own device
   models) in an Apache-2.0 repository, shipped with its licence text
   (`osdi/AGPL-3.0-or-later.txt`) since 2026-12-15. For a library without it: `--bsim4 v8`.
-* Not reported upstream yet: the ngspice BSIM4v5 / BSIM4 mobility line and its hand-coded
-  derivatives, `inp_evaluate_temper()`'s 6 digits, the subcircuit `m` noise, VACASK's Latin
-  hypercube offset and the zero bias derivatives of `sp_bsim4v8`.
+* Upstream (`upstream/README.md`): the ngspice BSIM4 mobility line is fixed in its
+  `pre-master-48` (3e8a21a), nothing to report; draft reports with verified patches, not filed:
+  VACASK's Latin hypercube offset and the zero bias derivatives of all four VACASK BSIM models.
+  Not written up: ngspice's hand-coded BSIM4v5 derivatives, `inp_evaluate_temper()`'s 6 digits,
+  the subcircuit `m` noise.
 * With the vendor HSPICE / Spectre files themselves MOM and varactor process variation stay
   correlated (their `mom_mc` bug); the ngspice and VACASK copies are fixed.
 * The stress factor floor of `nnat1p2_lp` / `pm2p5_lp` is a stopgap: the foundry should refit

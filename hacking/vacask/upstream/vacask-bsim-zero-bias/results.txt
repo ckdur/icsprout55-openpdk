@@ -1,0 +1,125 @@
+This is vacask 0.3.4-148-g9ca4982.
+
+######## 1. zero_bias.sim: drain G and C at Vds = -1 uV, exactly 0, +1 uV
+
+== BSIM4.8, VADistiller (sp_bsim4v8): shipped spice/bsim4v8.osdi
+   sh run.sh spice/bsim4v8.osdi sp_bsim4v8
+vg    vd        G = -Re(i(vd)) [S]   C = -Im(i(vd))/(2 pi f) [F]
+0     -1e-06    5.1760020680e-10      2.3936656685e-15
+0     0         1.0019331750e-12      1.1436643895e-15
+0     1e-06     5.1756107051e-10      2.3936651649e-15
+1.2   -1e-06    2.6280713970e-03      2.6056261930e-15
+1.2   0         1.0019331750e-12      1.1370127906e-15
+1.2   1e-06     2.6280662688e-03      3.1032295063e-15
+
+== BSIM4.8, VADistiller: regenerated from ngspice 43958eb1f, translator unchanged
+   sh run.sh models/sp_bsim4v8_regen.va sp_bsim4v8
+vg    vd        G = -Re(i(vd)) [S]   C = -Im(i(vd))/(2 pi f) [F]
+0     -1e-06    5.1760020680e-10      2.3936656685e-15
+0     0         1.0019331750e-12      1.1436643895e-15
+0     1e-06     5.1756107051e-10      2.3936651649e-15
+1.2   -1e-06    2.6280713970e-03      2.6056261930e-15
+1.2   0         1.0019331750e-12      1.1370127906e-15
+1.2   1e-06     2.6280662688e-03      3.1032295063e-15
+
+== BSIM4.8, VADistiller: regenerated, translator patched
+   sh run.sh models/sp_bsim4v8_fixed.va sp_bsim4v8
+vg    vd        G = -Re(i(vd)) [S]   C = -Im(i(vd))/(2 pi f) [F]
+0     -1e-06    5.1760020680e-10      2.3936656685e-15
+0     0         5.1757439893e-10      2.3936656201e-15
+0     1e-06     5.1756107051e-10      2.3936651649e-15
+1.2   -1e-06    2.6280713970e-03      2.6056261930e-15
+1.2   0         2.6280782017e-03      3.1032306384e-15
+1.2   1e-06     2.6280662688e-03      3.1032295063e-15
+
+== BSIM4.8, Cogenda (bsim4): shipped bsim4v8.osdi
+   sh run.sh bsim4v8.osdi bsim4
+vg    vd        G = -Re(i(vd)) [S]   C = -Im(i(vd))/(2 pi f) [F]
+0     -1e-06    4.9200248019e-10      2.3936657325e-15
+0     0         1.0026889536e-12      1.1436644852e-15
+0     1e-06     4.9196529291e-10      2.3936652138e-15
+1.2   -1e-06    2.6045000837e-03      2.6054453285e-15
+1.2   0         1.0026889536e-12      1.1370054519e-15
+1.2   1e-06     2.6044949884e-03      3.1031273769e-15
+
+== BSIM4.8, Cogenda: devices/bsim4v8.va patched
+   sh run.sh models/bsim4v8_cogenda_fixed.va bsim4
+vg    vd        G = -Re(i(vd)) [S]   C = -Im(i(vd))/(2 pi f) [F]
+0     -1e-06    4.9200248019e-10      2.3936657325e-15
+0     0         4.9197793741e-10      2.3936656689e-15
+0     1e-06     4.9196529291e-10      2.3936652138e-15
+1.2   -1e-06    2.6045000837e-03      2.6054453285e-15
+1.2   0         2.6045067766e-03      3.1031285101e-15
+1.2   1e-06     2.6044949884e-03      3.1031273769e-15
+
+== BSIM3v3, VADistiller (sp_bsim3v3): shipped spice/bsim3v3.osdi
+   sh run.sh spice/bsim3v3.osdi sp_bsim3v3 vth0=0.5 tox=4e-9
+vg    vd        G = -Re(i(vd)) [S]   C = -Im(i(vd))/(2 pi f) [F]
+0     -1e-06    1.4055482578e-12      2.1284110862e-15
+0     0         1.0019331750e-12      8.7841063044e-16
+0     1e-06     1.4055185836e-12      2.1284101766e-15
+1.2   -1e-06    1.5787296625e-03      2.2936590868e-15
+1.2   0         1.0019331750e-12      8.5594174300e-16
+1.2   1e-06     1.5787248713e-03      2.6577890684e-15
+
+== BSIM3v3, VADistiller: regenerated, translator patched
+   sh run.sh models/sp_bsim3v3_fixed.va sp_bsim3v3 vth0=0.5 tox=4e-9
+vg    vd        G = -Re(i(vd)) [S]   C = -Im(i(vd))/(2 pi f) [F]
+0     -1e-06    1.4055482578e-12      2.1284110862e-15
+0     0         1.4055280919e-12      2.1284106316e-15
+0     1e-06     1.4055185836e-12      2.1284101766e-15
+1.2   -1e-06    1.5787296625e-03      2.2936590868e-15
+1.2   0         1.5787332684e-03      2.6577903325e-15
+1.2   1e-06     1.5787248713e-03      2.6577890684e-15
+
+== BSIM3v3, Cogenda (bsim3): shipped bsim3v3.osdi
+   sh run.sh bsim3v3.osdi bsim3 vth0=0.5 tox=4e-9
+vg    vd        G = -Re(i(vd)) [S]   C = -Im(i(vd))/(2 pi f) [F]
+0     -1e-06    1.3775742435e-12      2.1284110875e-15
+0     0         1.0026890580e-12      2.1284106305e-15
+0     1e-06     1.3775465955e-12      2.1284101778e-15
+1.2   -1e-06    1.5560241166e-03      2.9722250854e-15
+1.2   0         1.0026890580e-12      2.1066208395e-15
+1.2   1e-06     1.5560193678e-03      3.3295878970e-15
+
+== BSIM3v3, Cogenda: devices/bsim3v3.va patched
+   sh run.sh models/bsim3v3_cogenda_fixed.va bsim3 vth0=0.5 tox=4e-9
+vg    vd        G = -Re(i(vd)) [S]   C = -Im(i(vd))/(2 pi f) [F]
+0     -1e-06    1.3775742435e-12      2.1284110875e-15
+0     0         1.3775554423e-12      2.1284106328e-15
+0     1e-06     1.3775465955e-12      2.1284101778e-15
+1.2   -1e-06    1.5560241166e-03      2.9722250854e-15
+1.2   0         1.5560275959e-03      3.3295905346e-15
+1.2   1e-06     1.5560193678e-03      3.3295878970e-15
+
+== ngspice reference: zero_bias.cir (ngspice-47; 48 = BSIM4 4.8 defaults, 33 = BSIM3 3.3.0 vth0=0.5 tox=4e-9)
+model  vg    vd      G = -Re(i(vd)) [S]   C = -Im(i(vd))/(2 pi f) [F]
+48     0   -1e-6   5.176E-10   2.39367E-15
+33     0   -1e-6   1.40555E-12   2.12841E-15
+48     0   0   5.17574E-10   2.39367E-15
+33     0   0   1.40553E-12   2.12841E-15
+48     0   1e-6   5.17561E-10   2.39367E-15
+33     0   1e-6   1.40552E-12   2.12841E-15
+48     1.2   -1e-6   0.00262807   2.60563E-15
+33     1.2   -1e-6   0.00157873   2.29365E-15
+48     1.2   0   0.00262808   3.10323E-15
+33     1.2   0   0.00157873   2.65779E-15
+48     1.2   1e-6   0.00262807   3.10323E-15
+33     1.2   1e-6   0.00157872   2.65779E-15
+
+######## 2. lod_wpe.sim: stress / well proximity mobility of sp_bsim4v8 (w = l = 1 um, Vgs 1.5 V, Vds 50 mV)
+
+== shipped spice/bsim4v8.osdi
+   sh run_lod_wpe.sh 
+lod/ref 1.000000  expected 1.125187  deviation -1.113e-01
+wpe/ref 1.000000  expected 1.093303  deviation -8.534e-02
+
+== regenerated from ngspice 43958eb1f, translator unchanged
+   sh run_lod_wpe.sh models/sp_bsim4v8_regen.va
+lod/ref 1.125187  expected 1.125187  deviation +0.000e+00
+wpe/ref 1.093303  expected 1.093303  deviation +0.000e+00
+
+== regenerated, translator patched
+   sh run_lod_wpe.sh models/sp_bsim4v8_fixed.va
+lod/ref 1.125187  expected 1.125187  deviation +0.000e+00
+wpe/ref 1.093303  expected 1.093303  deviation +0.000e+00

@@ -1,0 +1,27 @@
+BSIM3 / BSIM4 at exactly Vds = 0: ngspice reference (hand coded derivatives)
+.model n48 nmos level=54 version=4.8
+.model n33 nmos level=8 version=3.3.0 vth0=0.5 tox=4e-9
+vg g 0 0
+vd48 d48 0 0 ac 1
+vd33 d33 0 0 ac 1
+m48 d48 g 0 0 n48 w=1u l=0.1u ad=0.5p as=0.5p pd=2u ps=2u
+m33 d33 g 0 0 n33 w=1u l=0.1u ad=0.5p as=0.5p pd=2u ps=2u
+.options temp=27 reltol=1e-6 abstol=1e-15 vntol=1e-9
+.control
+echo "model  vg    vd      G = -Re(i(vd)) [S]   C = -Im(i(vd))/(2 pi f) [F]"
+foreach g 0 1.2
+  foreach v -1e-6 0 1e-6
+    alter vg dc=$g
+    alter vd48 dc=$v
+    alter vd33 dc=$v
+    ac lin 1 1e6 1e6
+    foreach m 48 33
+      let gg = -real(i(vd$m))
+      let cc = -imag(i(vd$m)) / (2 * pi * 1e6)
+      echo "$m     $g   $v   $&gg   $&cc"
+    end
+    destroy all
+  end
+end
+.endc
+.end

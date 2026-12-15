@@ -1,0 +1,121 @@
+--- a/devices/spice/bsim4v8.va
++++ b/devices/spice/bsim4v8.va
+@@ -5,7 +5,7 @@
+ // SPICE flavour: ngspice
+ // Version      : ngspice-47-240-g43958eb1f
+ // Origin       : https://sourceforge.net/u/arpadbuermen/ngspice/ci/vadng-pre-48/tree/
+-// Date         : 2026-11-18 16:03:05 UTC
++// Date         : 2026-12-15 21:57:14 UTC
+ // Module name  : sp_bsim4v8
+ // Model variant: default
+ // 
+@@ -5486,7 +5486,7 @@
+     end
+     i_BSIM4vth0 = i_BSIM4vth0 + (delvto);
+     i_BSIM4vfb = sd_BSIM4vfb+BSIM4type*delvto;
+-    BSIM4u0temp = sd_BSIM4u0temp*mulu0;
++    BSIM4u0temp = BSIM4u0temp*mulu0;
+     T3 = BSIM4type*i_BSIM4vth0-i_BSIM4vfb-BSIM4phi;
+     T4 = T3+T3;
+     T5 = 2.5*T3;
+@@ -7050,7 +7050,7 @@
+       dVdseff_dVb = dVdsat_dVb*load_T5+load_T6*(dT2_dVb-dT1_dVb);
+     end
+     if (Vds==0.0) begin
+-      Vdseff = 0.0;
++      Vdseff = Vds*dVdseff_dVd;
+       dVdseff_dVg = 0.0;
+       dVdseff_dVb = 0.0;
+     end
+@@ -8509,7 +8509,7 @@
+           dVdseffCV_dVb = dT0_dVb*(load_T4-load_T5)+load_T5*dT1_dVb;
+         end
+         if (Vds==0.0) begin
+-          VdseffCV = 0.0;
++          VdseffCV = Vds*dVdseffCV_dVd;
+           dVdseffCV_dVg = 0.0;
+           dVdseffCV_dVb = 0.0;
+         end
+@@ -8712,7 +8712,7 @@
+           dVdseffCV_dVb = dT0_dVb*(load_T4-load_T5)+load_T5*dT1_dVb;
+         end
+         if (Vds==0.0) begin
+-          VdseffCV = 0.0;
++          VdseffCV = Vds*dVdseffCV_dVd;
+           dVdseffCV_dVg = 0.0;
+           dVdseffCV_dVb = 0.0;
+         end
+@@ -8849,7 +8849,7 @@
+       BSIM4qbd = 0;
+     end
+     if (vbs_jct==0.0) begin
+-      BSIM4qbs = 0.0;
++      BSIM4qbs = vbs_jct*(czbs+czbssw+czbsswg);
+       BSIM4capbs = czbs+czbssw+czbsswg;
+     end else if (vbs_jct<0.0) begin
+       if (czbs>0.0) begin
+@@ -8892,7 +8892,7 @@
+       BSIM4capbs = load_T0+load_T1;
+     end
+     if (vbd_jct==0.0) begin
+-      BSIM4qbd = 0.0;
++      BSIM4qbd = vbd_jct*(czbd+czbdsw+czbdswg);
+       BSIM4capbd = czbd+czbdsw+czbdswg;
+     end else if (vbd_jct<0.0) begin
+       if (czbd>0.0) begin
+--- a/devices/spice/bsim3v3.va
++++ b/devices/spice/bsim3v3.va
+@@ -5,7 +5,7 @@
+ // SPICE flavour: ngspice
+ // Version      : ngspice-47-240-g43958eb1f
+ // Origin       : https://sourceforge.net/u/arpadbuermen/ngspice/ci/vadng-pre-48/tree/
+-// Date         : 2026-11-18 16:02:50 UTC
++// Date         : 2026-12-15 21:57:31 UTC
+ // Module name  : sp_bsim3v3
+ // Model variant: default
+ // 
+@@ -3082,7 +3082,7 @@
+     dVdseff_dVd = dVdsat_dVd-0.5*(dT1_dVd+dT2_dVd);
+     dVdseff_dVb = dVdsat_dVb-0.5*(dT1_dVb+dT2_dVb);
+     if (Vds==0.0) begin
+-      Vdseff = 0.0;
++      Vdseff = Vds*dVdseff_dVd;
+       dVdseff_dVg = 0.0;
+       dVdseff_dVb = 0.0;
+     end
+@@ -3744,7 +3744,7 @@
+         dVdseffCV_dVd = load_T1;
+         dVdseffCV_dVb = -load_T3*VdsatCV*dAbulkCV_dVb;
+         if (Vds==0.0) begin
+-          VdseffCV = 0.0;
++          VdseffCV = Vds*dVdseffCV_dVd;
+           dVdseffCV_dVg = 0.0;
+           dVdseffCV_dVb = 0.0;
+         end
+@@ -3961,7 +3961,7 @@
+           dVdseffCV_dVb = dT0_dVb*(load_T4-load_T5)+load_T5*dT1_dVb;
+         end
+         if (Vds==0.0) begin
+-          VdseffCV = 0.0;
++          VdseffCV = Vds*dVdseffCV_dVd;
+           dVdseffCV_dVg = 0.0;
+           dVdseffCV_dVb = 0.0;
+         end
+@@ -4076,7 +4076,7 @@
+     MJSW = mjsw;
+     MJSWG = BSIM3bulkJctGateSideGradingCoeff;
+     if (load_vbs==0.0) begin
+-      BSIM3qbs = 0.0;
++      BSIM3qbs = load_vbs*(czbs+czbssw+czbsswg);
+       BSIM3capbs = czbs+czbssw+czbsswg;
+     end else if (load_vbs<0.0) begin
+       if (czbs>0.0) begin
+@@ -4119,7 +4119,7 @@
+       BSIM3capbs = load_T0+load_T1;
+     end
+     if (vbd==0.0) begin
+-      BSIM3qbd = 0.0;
++      BSIM3qbd = vbd*(czbd+czbdsw+czbdswg);
+       BSIM3capbd = czbd+czbdsw+czbdswg;
+     end else if (vbd<0.0) begin
+       if (czbd>0.0) begin

@@ -1,0 +1,17 @@
+--- a/lib/rpnevalctx.cpp
++++ b/lib/rpnevalctx.cpp
+@@ -40,12 +40,13 @@
+ }
+ 
+ void MCData::advance() {
++    // Next sample first: gen() takes the Latin hypercube bin of sample_
++    sample_++;
+     size_t cnt = 0;
+     for(auto& v : value) {
+         v = gen(cnt);
+         cnt++;
+     }
+-    sample_++;
+ }
+ 
+ void MCData::setLHSamples(size_t nsam) { 

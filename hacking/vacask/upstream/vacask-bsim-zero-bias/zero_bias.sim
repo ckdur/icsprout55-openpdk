@@ -1,0 +1,17 @@
+BSIM3 / BSIM4 at exactly Vds = 0 and zero junction bias: drain conductance and capacitance in ac
+// run.sh replaces @MODEL@ (an .osdi or .va file), @MODULE@ (its module) and @PARAMS@
+load "@MODEL@"
+model vsource vsource
+model nch @MODULE@ (type=1 @PARAMS@)
+vg (g 0) vsource dc=0
+vd (d 0) vsource dc=0 mag=1
+m1 (d g 0 0) nch w=1u l=0.1u ad=0.5p as=0.5p pd=2u ps=2u
+control
+  options temp=27 reltol=1e-6 abstol=1e-15 vntol=1e-9
+  save default
+  // gate off: drain capacitance; gate on: drain conductance
+  sweep sg instance="vg" parameter="dc" values=[0.0, 1.2]
+  // Vds = -1 uV, exactly 0, +1 uV: the result must be continuous
+  sweep sd instance="vd" parameter="dc" values=[-1e-6, 0.0, 1e-6]
+  analysis y ac values=[1e6]
+endc

@@ -11,7 +11,8 @@ The same test circuits run in up to six set-ups:
         mobility (as the Berkeley code and HSPICE).
   vc47  the same library with ngspice-47's line in sp_bsim4v5 (U47_FIXED ->
         U47_BUG: ngspice-47 overwrites that mobility with the one without
-        them, a bug of its BSIM4v5 and BSIM4 code; suite mos_lod: Id at
+        them, a bug of its BSIM4v5 and BSIM4 code, fixed in its pre-master-48
+        by 3e8a21a; suite mos_lod: Id at
         Vgs = Vdd up to 6 % with sa / sb set, 13 % (saturation) / 19 %
         (Vds = 50 mV) with a strong WPE vector, ~1e-5 at the library's
         default sa / sb): the same code as ng45.

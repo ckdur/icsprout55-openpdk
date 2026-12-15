@@ -1,0 +1,10 @@
+Latin hypercube: 10 samples of a uniform parameter must use each of its 10 bins once
+parameters x=aunif(0.5, 0.5)
+model vsource vsource
+v1 (a 0) vsource dc=x
+control
+  save default
+  mc s samples=10 seed=1
+    analysis op op
+  endmc
+endc

@@ -1,0 +1,28 @@
+BSIM4.8: the stress (ku0) and well proximity (ku0we) mobility factors
+// run_lod_wpe.sh replaces @MODEL@ (an .osdi or .va file) and @MODULE@ (its module).
+// ref: plain device; lod: sa = sb = 0.2 um (saref = sbref = 1 um); wpe: sca = 10.
+// xlod / xwpe: the same mobility factor through mulu0 (kvth0, stk2, kvsat,
+// kvth0we, k2we are 0, so ku0 / ku0we change only u0): lod = xlod, wpe = xwpe.
+load "@MODEL@"
+model vsource vsource
+parameters kfac=1e-7/(1+1e-9)
+parameters lodfac=(1+kfac*2/(0.2e-6+0.5e-6))/(1+kfac*2/(1e-6+0.5e-6))
+parameters wpefac=1.1
+model n48 @MODULE@ (type=1 ku0=1e-7 saref=1e-6 sbref=1e-6 wpemod=1 ku0we=0.01)
+vd (d 0) vsource dc=0.05
+vg (g 0) vsource dc=1.5
+vref (d ref) vsource dc=0
+mref (ref g 0 0) n48 w=1u l=1u
+vlod (d lod) vsource dc=0
+mlod (lod g 0 0) n48 w=1u l=1u sa=0.2u sb=0.2u
+vxlod (d xlod) vsource dc=0
+mxlod (xlod g 0 0) n48 w=1u l=1u mulu0=lodfac
+vwpe (d wpe) vsource dc=0
+mwpe (wpe g 0 0) n48 w=1u l=1u sca=10 scb=0 scc=0
+vxwpe (d xwpe) vsource dc=0
+mxwpe (xwpe g 0 0) n48 w=1u l=1u mulu0=wpefac
+control
+  options temp=27
+  save default
+  analysis op1 op
+endc

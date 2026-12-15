@@ -1,0 +1,88 @@
+--- a/devices/bsim4v8.va
++++ b/devices/bsim4v8.va
+@@ -10183,7 +10183,10 @@
+         end
+ 
+         if (Vds == 0.0)
+-            Vdseff = 0.0;
++            // Exactly 0 as before, but with the slope of the expression above at
++            // Vds = 0 (Vdsat / (Vdsat + delta) in Vds, 0 in Vdsat), as the C code
++            // keeps dVdseff_dVd there: a constant 0 has no derivative (gds = 0)
++            Vdseff = Vds * Vdsat / (Vdsat + BSIM4delta);
+ 
+         if (Vdseff > Vds)
+             Vdseff = Vds;
+@@ -11913,7 +11916,8 @@
+             end
+ 
+             if (Vds == 0.0)
+-                VdseffCV = 0.0;
++                // Exactly 0 with the slope of the expression above at Vds = 0
++                VdseffCV = Vds * VdsatCV / (VdsatCV + `DELTA_4);
+ 
+             T0 = AbulkCV * VdseffCV;
+             T1 = 12.0 * (Vgsteff - 0.5 * T0 + 1.0e-20);
+@@ -12051,7 +12055,8 @@
+             end
+ 
+             if (Vds == 0.0) 
+-                VdseffCV = 0.0;
++                // Exactly 0 with the slope of the expression above at Vds = 0
++                VdseffCV = Vds * VdsatCV / (VdsatCV + `DELTA_4);
+ 
+             T0 = AbulkCV * VdseffCV;
+             T1 = VgDP; 
+@@ -12118,7 +12123,8 @@
+ 
+     /* Source Bulk Junction */
+     if (vbs_jct == 0.0)
+-        BSIM4qbs = 0.0;
++        // Exactly 0 with the zero bias capacitance as slope (C code: capbs)
++        BSIM4qbs = vbs_jct * (czbs + czbssw + czbsswg);
+     else if (vbs_jct < 0.0) begin
+         if (czbs > 0.0) begin
+             arg = 1.0 - vbs_jct / BSIM4PhiBS;
+@@ -12158,7 +12164,8 @@
+ 
+     /* Drain Bulk Junction */
+     if (vbd_jct == 0.0) begin
+-        BSIM4qbd = 0.0;
++        // Exactly 0 with the zero bias capacitance as slope (C code: capbd)
++        BSIM4qbd = vbd_jct * (czbd + czbdsw + czbdswg);
+     end 
+     else if (vbd_jct < 0.0) begin
+         if (czbd > 0.0) begin
+--- a/devices/bsim3v3.va
++++ b/devices/bsim3v3.va
+@@ -6036,7 +6036,10 @@
+        
+         /* Added to eliminate non-zero Vdseff at Vds=0.0 */
+         if (Vds == 0.0)
+-            Vdseff = 0.0;
++            // Exactly 0 as before, but with the slope of the expressions above at
++            // Vds = 0 (Vdsat / (Vdsat + delta) in Vds, 0 in Vdsat), as the C code
++            // keeps dVdseff_dVd there: a constant 0 has no derivative (gds = 0)
++            Vdseff = Vds * Vdsat / (Vdsat + BSIM3delta);
+       
+         /* Calculate VAsat */
+         tmp4 = 1.0 - 0.5 * Abulk * Vdsat / Vgst2Vtm;
+@@ -6840,7 +6843,8 @@
+         
+                     /* Added to eliminate non-0 VdseffCV at Vds=0.0 */
+                     if (Vds == 0.0)
+-                        VdseffCV = 0.0;
++                        // Exactly 0 with the slope of the expression above at Vds = 0
++                        VdseffCV = Vds * VdsatCV / (VdsatCV + `DELTA_4);
+         
+                     T0 = AbulkCV * VdseffCV;
+                     T1 = 12.0 * (Vgsteff - 0.5 * T0 + 1e-20);
+@@ -6974,7 +6978,8 @@
+                     end // v3.25
+ 
+                     if (Vds == 0.0)
+-                        VdseffCV = 0.0;
++                        // Exactly 0 with the slope of the expression above at Vds = 0
++                        VdseffCV = Vds * VdsatCV / (VdsatCV + `DELTA_4);
+                      
+                     T0 = AbulkCV * VdseffCV;
+                     // v3.25 T1 = Vgsteff - DeltaPhi;

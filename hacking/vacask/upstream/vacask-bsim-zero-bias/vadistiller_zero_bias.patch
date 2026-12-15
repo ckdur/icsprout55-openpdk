@@ -1,0 +1,252 @@
+--- a/xlat_bsim4v8.py
++++ b/xlat_bsim4v8.py
+@@ -1557,6 +1557,110 @@
+     
+     return xlat
+ 
++def _zb_check(cond, msg):
++    if not cond:
++        raise Exception(__name__+": "+msg)
++
++def _zb_is_eq_zero(node, name):
++    return (
++        isinstance(node, c_ast.BinaryOp) and node.op=="==" and 
++        isinstance(node.left, c_ast.ID) and node.left.name==name and 
++        isinstance(node.right, c_ast.Constant) and float(node.right.value)==0.0
++    )
++
++def _zb_stmts(node):
++    if isinstance(node, c_ast.Compound):
++        return node.block_items or []
++    return [ node ]
++
++def _zb_is_zero(node):
++    return isinstance(node, c_ast.Constant) and float(node.value.rstrip("fFlL"))==0.0
++
++def _zb_state_offset(lv):
++    # *(ckt->CKTstate0 + here->XXXqbs) is 
++    # *(ckt->CKTstates[0] + here->gen.GENstate + N) after the preprocessor
++    if not (isinstance(lv, c_ast.UnaryOp) and lv.op=="*" and 
++            isinstance(lv.expr, c_ast.BinaryOp) and lv.expr.op=="+" and 
++            isinstance(lv.expr.right, c_ast.Constant)):
++        return None
++    left = lv.expr.left
++    if not (isinstance(left, c_ast.BinaryOp) and left.op=="+" and 
++            isinstance(left.left, c_ast.ArrayRef) and 
++            isinstance(left.left.name, c_ast.StructRef) and left.left.name.field.name=="CKTstates" and 
++            isinstance(left.right, c_ast.StructRef) and left.right.field.name=="GENstate"):
++        return None
++    return int(lv.expr.right.value)
++
++def keep_zero_bias_derivatives(lfunc, vds_blocks, junctions):
++    """
++    BSIM3 and BSIM4 set some quantities to exactly 0 at exactly zero bias 
++    and keep the hand coded derivative there: 
++      Vds == 0     : Vdseff = 0, dVdseff_dVg = dVdseff_dVb = 0, dVdseff_dVd 
++                     unchanged; the same for VdseffCV (capMod 1 / 2, 2 / 3)
++      vbs == 0     : qbs = 0, capbs = czbs + czbssw + czbsswg; the same for 
++                     vbd (BSIM4: vbs_jct, vbd_jct)
++    The value only removes round-off, the derivative is the limit from both 
++    sides. Verilog-A differentiates the constant 0 instead: the drain 
++    conductance and the Vdseff dependent capacitances vanish at exactly 
++    Vds = 0, the junction capacitance at exactly zero junction bias (a MOS 
++    switch at Vds = 0 is open in ac). Write the value as zero times the kept 
++    derivative, so that the automatic derivative is the one of the C code: 
++      Vdseff = Vds*dVdseff_dVd, VdseffCV = Vds*dVdseffCV_dVd, 
++      qbs = vbs*(czbs+czbssw+czbsswg), qbd = vbd*(czbd+czbdsw+czbdswg)
++    BSIM4's Vdseff = 0 without derivatives (qinv for the noise, 
++    "Vdseff_noderiv") is left alone. 
++    
++    vds_blocks: expected number of if (Vds == 0.0) blocks per kind, 
++      e.g. { "Vdseff": 1, "VdseffCV": 2, "Vdseff_noderiv": 1 }
++    junctions: (bias, state offset of the charge, capacitance member) 
++      per junction, e.g. ("vbs_jct", 19, "BSIM4capbs")
++    """
++    found = { name: 0 for name in vds_blocks }
++    for n, _, _ in astlib.Hierarchy(lfunc).matches(
++        lambda node: isinstance(node, c_ast.If) and _zb_is_eq_zero(node.cond, "Vds")
++    ):
++        _zb_check(n.iffalse is None, "if (Vds == 0.0) with an else branch")
++        stmts = _zb_stmts(n.iftrue)
++        lhs = [ s.lvalue.name for s in stmts if isinstance(s, c_ast.Assignment) and isinstance(s.lvalue, c_ast.ID) ]
++        _zb_check(len(lhs)==len(stmts), "if (Vds == 0.0): unexpected statement")
++        name = lhs[0]
++        _zb_check(name in [ "Vdseff", "VdseffCV" ], "if (Vds == 0.0) sets "+name)
++        if len(stmts)==1:
++            _zb_check(name=="Vdseff", "if (Vds == 0.0) sets only "+name)
++            found["Vdseff_noderiv"] = found.get("Vdseff_noderiv", 0) + 1
++            continue
++        _zb_check(
++            sorted(lhs)==sorted([ name, "d"+name+"_dVg", "d"+name+"_dVb" ]), 
++            "if (Vds == 0.0) sets "+str(lhs)
++        )
++        _zb_check(all(_zb_is_zero(s.rvalue) for s in stmts), "if (Vds == 0.0): nonzero value")
++        stmts[lhs.index(name)].rvalue = c_ast.BinaryOp("*", c_ast.ID("Vds"), c_ast.ID("d"+name+"_dVd"))
++        found[name] = found.get(name, 0) + 1
++    _zb_check(found==vds_blocks, "if (Vds == 0.0) blocks: "+str(found))
++    
++    for v, q, cap in junctions:
++        cnt = 0
++        for n, _, _ in astlib.Hierarchy(lfunc).matches(
++            lambda node: isinstance(node, c_ast.If) and _zb_is_eq_zero(node.cond, v)
++        ):
++            stmts = _zb_stmts(n.iftrue)
++            _zb_check(len(stmts)==2, "if (%s == 0.0): %d statements" % (v, len(stmts)))
++            sq, sc = stmts
++            # *(ckt->CKTstate0 + here->XXXqbs) = 0.0;
++            _zb_check(
++                isinstance(sq, c_ast.Assignment) and _zb_state_offset(sq.lvalue)==q and _zb_is_zero(sq.rvalue), 
++                "if (%s == 0.0): first statement is not state %d = 0" % (v, q)
++            )
++            # here->XXXcapbs = czbs + czbssw + czbsswg;
++            _zb_check(
++                isinstance(sc, c_ast.Assignment) and isinstance(sc.lvalue, c_ast.StructRef) and 
++                sc.lvalue.field.name==cap, 
++                "if (%s == 0.0): second statement is not %s = ..." % (v, cap)
++            )
++            sq.rvalue = c_ast.BinaryOp("*", c_ast.ID(v), copy.deepcopy(sc.rvalue))
++            cnt += 1
++        _zb_check(cnt==1, "expected 1 if (%s == 0.0), found %d" % (v, cnt))
++
+ def customize(dstl, config):
+     # Get C functions, transfrom then, and add them
+     # to the list of functions that will be dumped in Verilog-A
+@@ -1814,6 +1918,12 @@
+         ):
+             p.replace(c_ast.Constant("double", "0"))
+     
++    # Keep the derivatives the C code keeps at exactly zero bias 
++    keep_zero_bias_derivatives(
++        lfunc, { "Vdseff": 1, "VdseffCV": 2, "Vdseff_noderiv": 1 }, 
++        [ ("vbs_jct", 19, "BSIM4capbs"), ("vbd_jct", 21, "BSIM4capbd") ]
++    )
++    
+     # In noise function we have 
+     #  Swi = T10 / T11 * here->BSIM4cd * here->BSIM4cd;
+     #  T1 = Swi + Ssi;
+--- a/xlat_bsim3v3.py
++++ b/xlat_bsim3v3.py
+@@ -1087,6 +1087,110 @@
+     
+     return xlat
+ 
++def _zb_check(cond, msg):
++    if not cond:
++        raise Exception(__name__+": "+msg)
++
++def _zb_is_eq_zero(node, name):
++    return (
++        isinstance(node, c_ast.BinaryOp) and node.op=="==" and 
++        isinstance(node.left, c_ast.ID) and node.left.name==name and 
++        isinstance(node.right, c_ast.Constant) and float(node.right.value)==0.0
++    )
++
++def _zb_stmts(node):
++    if isinstance(node, c_ast.Compound):
++        return node.block_items or []
++    return [ node ]
++
++def _zb_is_zero(node):
++    return isinstance(node, c_ast.Constant) and float(node.value.rstrip("fFlL"))==0.0
++
++def _zb_state_offset(lv):
++    # *(ckt->CKTstate0 + here->XXXqbs) is 
++    # *(ckt->CKTstates[0] + here->gen.GENstate + N) after the preprocessor
++    if not (isinstance(lv, c_ast.UnaryOp) and lv.op=="*" and 
++            isinstance(lv.expr, c_ast.BinaryOp) and lv.expr.op=="+" and 
++            isinstance(lv.expr.right, c_ast.Constant)):
++        return None
++    left = lv.expr.left
++    if not (isinstance(left, c_ast.BinaryOp) and left.op=="+" and 
++            isinstance(left.left, c_ast.ArrayRef) and 
++            isinstance(left.left.name, c_ast.StructRef) and left.left.name.field.name=="CKTstates" and 
++            isinstance(left.right, c_ast.StructRef) and left.right.field.name=="GENstate"):
++        return None
++    return int(lv.expr.right.value)
++
++def keep_zero_bias_derivatives(lfunc, vds_blocks, junctions):
++    """
++    BSIM3 and BSIM4 set some quantities to exactly 0 at exactly zero bias 
++    and keep the hand coded derivative there: 
++      Vds == 0     : Vdseff = 0, dVdseff_dVg = dVdseff_dVb = 0, dVdseff_dVd 
++                     unchanged; the same for VdseffCV (capMod 1 / 2, 2 / 3)
++      vbs == 0     : qbs = 0, capbs = czbs + czbssw + czbsswg; the same for 
++                     vbd (BSIM4: vbs_jct, vbd_jct)
++    The value only removes round-off, the derivative is the limit from both 
++    sides. Verilog-A differentiates the constant 0 instead: the drain 
++    conductance and the Vdseff dependent capacitances vanish at exactly 
++    Vds = 0, the junction capacitance at exactly zero junction bias (a MOS 
++    switch at Vds = 0 is open in ac). Write the value as zero times the kept 
++    derivative, so that the automatic derivative is the one of the C code: 
++      Vdseff = Vds*dVdseff_dVd, VdseffCV = Vds*dVdseffCV_dVd, 
++      qbs = vbs*(czbs+czbssw+czbsswg), qbd = vbd*(czbd+czbdsw+czbdswg)
++    BSIM4's Vdseff = 0 without derivatives (qinv for the noise, 
++    "Vdseff_noderiv") is left alone. 
++    
++    vds_blocks: expected number of if (Vds == 0.0) blocks per kind, 
++      e.g. { "Vdseff": 1, "VdseffCV": 2, "Vdseff_noderiv": 1 }
++    junctions: (bias, state offset of the charge, capacitance member) 
++      per junction, e.g. ("vbs_jct", 19, "BSIM4capbs")
++    """
++    found = { name: 0 for name in vds_blocks }
++    for n, _, _ in astlib.Hierarchy(lfunc).matches(
++        lambda node: isinstance(node, c_ast.If) and _zb_is_eq_zero(node.cond, "Vds")
++    ):
++        _zb_check(n.iffalse is None, "if (Vds == 0.0) with an else branch")
++        stmts = _zb_stmts(n.iftrue)
++        lhs = [ s.lvalue.name for s in stmts if isinstance(s, c_ast.Assignment) and isinstance(s.lvalue, c_ast.ID) ]
++        _zb_check(len(lhs)==len(stmts), "if (Vds == 0.0): unexpected statement")
++        name = lhs[0]
++        _zb_check(name in [ "Vdseff", "VdseffCV" ], "if (Vds == 0.0) sets "+name)
++        if len(stmts)==1:
++            _zb_check(name=="Vdseff", "if (Vds == 0.0) sets only "+name)
++            found["Vdseff_noderiv"] = found.get("Vdseff_noderiv", 0) + 1
++            continue
++        _zb_check(
++            sorted(lhs)==sorted([ name, "d"+name+"_dVg", "d"+name+"_dVb" ]), 
++            "if (Vds == 0.0) sets "+str(lhs)
++        )
++        _zb_check(all(_zb_is_zero(s.rvalue) for s in stmts), "if (Vds == 0.0): nonzero value")
++        stmts[lhs.index(name)].rvalue = c_ast.BinaryOp("*", c_ast.ID("Vds"), c_ast.ID("d"+name+"_dVd"))
++        found[name] = found.get(name, 0) + 1
++    _zb_check(found==vds_blocks, "if (Vds == 0.0) blocks: "+str(found))
++    
++    for v, q, cap in junctions:
++        cnt = 0
++        for n, _, _ in astlib.Hierarchy(lfunc).matches(
++            lambda node: isinstance(node, c_ast.If) and _zb_is_eq_zero(node.cond, v)
++        ):
++            stmts = _zb_stmts(n.iftrue)
++            _zb_check(len(stmts)==2, "if (%s == 0.0): %d statements" % (v, len(stmts)))
++            sq, sc = stmts
++            # *(ckt->CKTstate0 + here->XXXqbs) = 0.0;
++            _zb_check(
++                isinstance(sq, c_ast.Assignment) and _zb_state_offset(sq.lvalue)==q and _zb_is_zero(sq.rvalue), 
++                "if (%s == 0.0): first statement is not state %d = 0" % (v, q)
++            )
++            # here->XXXcapbs = czbs + czbssw + czbsswg;
++            _zb_check(
++                isinstance(sc, c_ast.Assignment) and isinstance(sc.lvalue, c_ast.StructRef) and 
++                sc.lvalue.field.name==cap, 
++                "if (%s == 0.0): second statement is not %s = ..." % (v, cap)
++            )
++            sq.rvalue = c_ast.BinaryOp("*", c_ast.ID(v), copy.deepcopy(sc.rvalue))
++            cnt += 1
++        _zb_check(cnt==1, "expected 1 if (%s == 0.0), found %d" % (v, cnt))
++
+ def customize(dstl, config):
+     # Setup function
+     sfunc = astlib.func_def(dstl.data["ast"]["setup"], config["setup_func"])
+@@ -1205,6 +1309,12 @@
+         ):
+             p.replace(c_ast.Constant("double", "0"))
+     
++    # Keep the derivatives the C code keeps at exactly zero bias 
++    keep_zero_bias_derivatives(
++        lfunc, { "Vdseff": 1, "VdseffCV": 2 }, 
++        [ ("vbs", 10, "BSIM3capbs"), ("vbd", 11, "BSIM3capbd") ]
++    )
++    
+     # In noise function we have 
+     #  Swi = T10 / T11 * here->BSIM3cd * here->BSIM3cd;
+     #  T1 = Swi + Ssi;

@@ -1,0 +1,21 @@
+######## lod_wpe_mobility.cir (sh run.sh), columns: version, lod/ref, expected (mulu0 = the stress factor),
+######## wpe/ref, expected (mulu0 = 1.1), relative deviations
+
+== stock ngspice-47 release (tools container)
+BSIM4    lod/ref    expected   wpe/ref    expected   lod/expected-1  wpe/expected-1
+45       1  1.12519  1  1.0933  -0.111259  -0.0853409
+46       1  1.12519  1  1.0933  -0.111259  -0.0853408
+47       1  1.12519  1  1.0933  -0.111259  -0.0853408
+48       1  1.12519  1  1.0933  -0.111259  -0.0853408
+
+== ngspice-47 (tag, a80f6e3) with the four lines of 3e8a21a (pre-master-48), built from source
+BSIM4    lod/ref    expected   wpe/ref    expected   lod/expected-1  wpe/expected-1
+45       1.12519  1.12519  1.0933  1.0933  6.66134E-16  0
+46       1.12519  1.12519  1.0933  1.0933  -1.55431E-15  0
+47       1.12519  1.12519  1.0933  1.0933  -1.55431E-15  0
+48       1.12519  1.12519  1.0933  1.0933  -1.55431E-15  0
+
+######## make -k check, both builds of the same tree
+stock    56 PASS, 2 FAIL: regression/misc empty-1.cir, test-noise-3.cir
+patched  56 PASS, 2 FAIL: regression/misc empty-1.cir, test-noise-3.cir
+BSIM4 QA (CMC qaSpec): nmos_results / pmos_results identical (diff -r); its cards set neither ku0 nor ku0we

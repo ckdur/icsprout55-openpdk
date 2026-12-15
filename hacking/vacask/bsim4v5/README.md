@@ -18,8 +18,9 @@ directory, 2.2 - 2.5 s, no warnings. GENERATED: do not edit, regenerate (below).
 ## Two changes against a literal translation
 
 1. **Low field mobility of stress / well proximity** (`b4v5temp.c` line 1420). ngspice-47
-   (and ngspice master of 2026-12-15, also in its BSIM4.8 `bsim4/b4temp.c` and in VACASK's
-   `bsim4v8.va`) ends the per instance temperature update with
+   (also in its BSIM4.8 `bsim4/b4temp.c` and in VACASK's `bsim4v8.va`; fixed in ngspice's
+   development branch `pre-master-48` by 3e8a21a of 2026-10-29, not released yet, see
+   `../upstream/ngspice-bsim4-mobility/`) ends the per instance temperature update with
    `u0temp = pParam->u0temp * mulu0`. `mulu0` is an ngspice-only instance multiplier; the line
    overwrites the `u0temp` that the stress (LOD: `sa`, `sb`, `sd`, line 1359) and well
    proximity (WPE: `sca`, `scb`, `scc`, line 1412) code set just before it, so ngspice applies

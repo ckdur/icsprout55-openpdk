@@ -1,0 +1,80 @@
+BSIM4 4.5 - 4.8: the stress (ku0) and well proximity (ku0we) mobility factors (ignored by ngspice-47)
+* Every model card switches on only the mobility parts of the LOD and WPE models (ku0, ku0we;
+* every threshold / k2 / eta0 / vsat part stays zero). Per BSIM4 version:
+*   ref   plain device
+*   lod   sa = sb = 0.2 um: b4temp.c multiplies u0 by lodfac = (1 + rho) / (1 + rho_ref),
+*         rho = ku0 / ku0temp * (1/(sa + l/2) + 1/(sb + l/2)), rho_ref the same with saref / sbref
+*         (ku0temp = 1 + 1e-9 here: lku0 = wku0 = pku0 = tku0 = 0)
+*   xlod  plain device with mulu0 = lodfac: the result lod must give
+*   wpe   sca = 10: b4temp.c multiplies u0 by 1 + ku0we * sca = 1.1
+*   xwpe  plain device with mulu0 = 1.1: the result wpe must give
+
+.param kfac = '1e-7 / (1 + 1e-9)'
+.param lodfac = '(1 + kfac * 2 / (0.2e-6 + 0.5e-6)) / (1 + kfac * 2 / (1e-6 + 0.5e-6))'
+.param wpefac = 1.1
+
+vd d 0 0.05
+vg g 0 1.5
+
+.model n45 nmos level=54 version=4.5 ku0=1e-7 saref=1e-6 sbref=1e-6 wpemod=1 ku0we=0.01
+vref45 d ref45 0
+mref45 ref45 g 0 0 n45 w=1u l=1u
+vlod45 d lod45 0
+mlod45 lod45 g 0 0 n45 w=1u l=1u sa=0.2u sb=0.2u
+vxlod45 d xlod45 0
+mxlod45 xlod45 g 0 0 n45 w=1u l=1u mulu0=lodfac
+vwpe45 d wpe45 0
+mwpe45 wpe45 g 0 0 n45 w=1u l=1u sca=10 scb=0 scc=0
+vxwpe45 d xwpe45 0
+mxwpe45 xwpe45 g 0 0 n45 w=1u l=1u mulu0=wpefac
+
+.model n46 nmos level=54 version=4.6 ku0=1e-7 saref=1e-6 sbref=1e-6 wpemod=1 ku0we=0.01
+vref46 d ref46 0
+mref46 ref46 g 0 0 n46 w=1u l=1u
+vlod46 d lod46 0
+mlod46 lod46 g 0 0 n46 w=1u l=1u sa=0.2u sb=0.2u
+vxlod46 d xlod46 0
+mxlod46 xlod46 g 0 0 n46 w=1u l=1u mulu0=lodfac
+vwpe46 d wpe46 0
+mwpe46 wpe46 g 0 0 n46 w=1u l=1u sca=10 scb=0 scc=0
+vxwpe46 d xwpe46 0
+mxwpe46 xwpe46 g 0 0 n46 w=1u l=1u mulu0=wpefac
+
+.model n47 nmos level=54 version=4.7 ku0=1e-7 saref=1e-6 sbref=1e-6 wpemod=1 ku0we=0.01
+vref47 d ref47 0
+mref47 ref47 g 0 0 n47 w=1u l=1u
+vlod47 d lod47 0
+mlod47 lod47 g 0 0 n47 w=1u l=1u sa=0.2u sb=0.2u
+vxlod47 d xlod47 0
+mxlod47 xlod47 g 0 0 n47 w=1u l=1u mulu0=lodfac
+vwpe47 d wpe47 0
+mwpe47 wpe47 g 0 0 n47 w=1u l=1u sca=10 scb=0 scc=0
+vxwpe47 d xwpe47 0
+mxwpe47 xwpe47 g 0 0 n47 w=1u l=1u mulu0=wpefac
+
+.model n48 nmos level=54 version=4.8 ku0=1e-7 saref=1e-6 sbref=1e-6 wpemod=1 ku0we=0.01
+vref48 d ref48 0
+mref48 ref48 g 0 0 n48 w=1u l=1u
+vlod48 d lod48 0
+mlod48 lod48 g 0 0 n48 w=1u l=1u sa=0.2u sb=0.2u
+vxlod48 d xlod48 0
+mxlod48 xlod48 g 0 0 n48 w=1u l=1u mulu0=lodfac
+vwpe48 d wpe48 0
+mwpe48 wpe48 g 0 0 n48 w=1u l=1u sca=10 scb=0 scc=0
+vxwpe48 d xwpe48 0
+mxwpe48 xwpe48 g 0 0 n48 w=1u l=1u mulu0=wpefac
+
+.control
+op
+echo "BSIM4    lod/ref    expected   wpe/ref    expected   lod/expected-1  wpe/expected-1"
+foreach v 45 46 47 48
+  let rl = i(vlod$v) / i(vref$v)
+  let xl = i(vxlod$v) / i(vref$v)
+  let rw = i(vwpe$v) / i(vref$v)
+  let xw = i(vxwpe$v) / i(vref$v)
+  let el = rl / xl - 1
+  let ew = rw / xw - 1
+  echo "$v       $&rl  $&xl  $&rw  $&xw  $&el  $&ew"
+end
+.endc
+.end
