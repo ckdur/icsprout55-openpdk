@@ -1,0 +1,46 @@
+--- a/xlat_cfg.py
++++ b/xlat_cfg.py
+@@ -35,6 +35,7 @@
+     "vdmos", 
+     "bsim3v3", 
+     "bsim4v8", 
++    "bsim4v5", 
+ ]
+ 
+ # Model variants to build
+@@ -87,16 +88,22 @@
+     # General settings (used by the converter)
+     #
+     "style": "ngspice", 
+-    "sources": "/home/arpadb/ngspice/ngspice-pre-48", 
++    # vad-v5: container paths (/cmp = /opt/ext/claude-vacask)
++    "sources": "/cmp/ngspice-pre-48", 
+     "devices_directory": "src/spicelib/devices", 
+-    "output_directories": [ "models", "/home/arpadb/sim/VACASK/devices/spice" ], 
++    "output_directories": [ "models" ], 
+     # "version": "2.0" # autodetect with "git describe --tags"
++    # vad-v5: the clone is shallow (no tags), git describe fails; this is what
++    # git describe gives for commit 43958eb1f of branch vadng-pre-48
++    "version": "ngspice-47-240-g43958eb1f", 
+     "version_origin": "https://sourceforge.net/u/arpadbuermen/ngspice/ci/vadng-pre-48/tree/", 
+-    "fake_libc": "/usr/share/python3-pycparser/fake_libc_include", 
++    "fake_libc": "/cmp/vad-v5/fake_libc_include", 
+     "header_path": [
+         "src/include", 
+         "src/include/ngspice", 
+-        "build/src/include" 
++        # vad-v5: no configured build tree; config.h of ngspice-47 with
++        # USE_OMP off (--disable-openmp) and NOBYPASS on (--enable-nobypass)
++        "../vad-v5/ngconfig" 
+     ], 
+     # Need to define blank macros for various GCC stuff
+     "defines": { 
+@@ -178,7 +185,7 @@
+     # Remove workdir after validation
+     "cleanup": False, 
+     # Path to VACASK for dumping model information
+-    "vacask": "/home/arpadb/sim/build.VACASK/Release/simulator/vacask", 
++    "vacask": "/usr/local/bin/vacask", 
+     # Path to Ngspice simulator (will replace $(NGSPICE) in validation command lines)
+     "ngspice": "/usr/local/bin/ngspice", 
+     # Directory where validation subdirectories will be created

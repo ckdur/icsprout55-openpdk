@@ -1,0 +1,8213 @@
+{
+ "sp_bjt": {
+  "af": {
+   "instance": false,
+   "type": "real"
+  },
+  "area": {
+   "instance": true,
+   "type": "real"
+  },
+  "areab": {
+   "instance": true,
+   "type": "real"
+  },
+  "areac": {
+   "instance": true,
+   "type": "real"
+  },
+  "bf": {
+   "instance": false,
+   "type": "real"
+  },
+  "br": {
+   "instance": false,
+   "type": "real"
+  },
+  "c2": {
+   "alias_of": "ise",
+   "instance": false,
+   "type": "real"
+  },
+  "c4": {
+   "alias_of": "isc",
+   "instance": false,
+   "type": "real"
+  },
+  "ccs": {
+   "alias_of": "cjs",
+   "instance": false,
+   "type": "real"
+  },
+  "cjc": {
+   "instance": false,
+   "type": "real"
+  },
+  "cje": {
+   "instance": false,
+   "type": "real"
+  },
+  "cjs": {
+   "instance": false,
+   "type": "real"
+  },
+  "cn": {
+   "instance": false,
+   "type": "real"
+  },
+  "csub": {
+   "alias_of": "cjs",
+   "instance": false,
+   "type": "real"
+  },
+  "ctc": {
+   "instance": false,
+   "type": "real"
+  },
+  "cte": {
+   "instance": false,
+   "type": "real"
+  },
+  "cts": {
+   "instance": false,
+   "type": "real"
+  },
+  "d": {
+   "instance": false,
+   "type": "real"
+  },
+  "dtemp": {
+   "instance": true,
+   "type": "real"
+  },
+  "eg": {
+   "instance": false,
+   "type": "real"
+  },
+  "fc": {
+   "instance": false,
+   "type": "real"
+  },
+  "gamma": {
+   "instance": false,
+   "type": "real"
+  },
+  "ib_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "ibc": {
+   "instance": false,
+   "type": "real"
+  },
+  "ibe": {
+   "instance": false,
+   "type": "real"
+  },
+  "ic_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "ik": {
+   "alias_of": "ikf",
+   "instance": false,
+   "type": "real"
+  },
+  "ikf": {
+   "instance": false,
+   "type": "real"
+  },
+  "ikr": {
+   "instance": false,
+   "type": "real"
+  },
+  "irb": {
+   "instance": false,
+   "type": "real"
+  },
+  "is": {
+   "instance": false,
+   "type": "real"
+  },
+  "isc": {
+   "instance": false,
+   "type": "real"
+  },
+  "ise": {
+   "instance": false,
+   "type": "real"
+  },
+  "iss": {
+   "instance": false,
+   "type": "real"
+  },
+  "itf": {
+   "instance": false,
+   "type": "real"
+  },
+  "kf": {
+   "instance": false,
+   "type": "real"
+  },
+  "mc": {
+   "alias_of": "mjc",
+   "instance": false,
+   "type": "real"
+  },
+  "me": {
+   "alias_of": "mje",
+   "instance": false,
+   "type": "real"
+  },
+  "mjc": {
+   "instance": false,
+   "type": "real"
+  },
+  "mje": {
+   "instance": false,
+   "type": "real"
+  },
+  "mjs": {
+   "instance": false,
+   "type": "real"
+  },
+  "ms": {
+   "alias_of": "mjs",
+   "instance": false,
+   "type": "real"
+  },
+  "nc": {
+   "instance": false,
+   "type": "real"
+  },
+  "ne": {
+   "instance": false,
+   "type": "real"
+  },
+  "nf": {
+   "instance": false,
+   "type": "real"
+  },
+  "nk": {
+   "alias_of": "nkf",
+   "instance": false,
+   "type": "real"
+  },
+  "nkf": {
+   "instance": false,
+   "type": "real"
+  },
+  "nr": {
+   "instance": false,
+   "type": "real"
+  },
+  "ns": {
+   "instance": false,
+   "type": "real"
+  },
+  "pc": {
+   "alias_of": "vjc",
+   "instance": false,
+   "type": "real"
+  },
+  "pd_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "pe": {
+   "alias_of": "vje",
+   "instance": false,
+   "type": "real"
+  },
+  "ps": {
+   "alias_of": "vjs",
+   "instance": false,
+   "type": "real"
+  },
+  "ptf": {
+   "instance": false,
+   "type": "real"
+  },
+  "qco": {
+   "instance": false,
+   "type": "real"
+  },
+  "quasimod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "rb": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbm": {
+   "instance": false,
+   "type": "real"
+  },
+  "rc": {
+   "instance": false,
+   "type": "real"
+  },
+  "rco": {
+   "instance": false,
+   "type": "real"
+  },
+  "re": {
+   "instance": false,
+   "type": "real"
+  },
+  "rth0": {
+   "instance": false,
+   "type": "real"
+  },
+  "subs": {
+   "instance": false,
+   "type": "integer"
+  },
+  "tbf1": {
+   "instance": false,
+   "type": "real"
+  },
+  "tbf2": {
+   "instance": false,
+   "type": "real"
+  },
+  "tbr1": {
+   "instance": false,
+   "type": "real"
+  },
+  "tbr2": {
+   "instance": false,
+   "type": "real"
+  },
+  "te_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "temp": {
+   "instance": true,
+   "type": "real"
+  },
+  "tf": {
+   "instance": false,
+   "type": "real"
+  },
+  "tikf1": {
+   "instance": false,
+   "type": "real"
+  },
+  "tikf2": {
+   "instance": false,
+   "type": "real"
+  },
+  "tikr1": {
+   "instance": false,
+   "type": "real"
+  },
+  "tikr2": {
+   "instance": false,
+   "type": "real"
+  },
+  "tirb1": {
+   "instance": false,
+   "type": "real"
+  },
+  "tirb2": {
+   "instance": false,
+   "type": "real"
+  },
+  "tis1": {
+   "instance": false,
+   "type": "real"
+  },
+  "tis2": {
+   "instance": false,
+   "type": "real"
+  },
+  "tisc1": {
+   "instance": false,
+   "type": "real"
+  },
+  "tisc2": {
+   "instance": false,
+   "type": "real"
+  },
+  "tise1": {
+   "instance": false,
+   "type": "real"
+  },
+  "tise2": {
+   "instance": false,
+   "type": "real"
+  },
+  "tiss1": {
+   "instance": false,
+   "type": "real"
+  },
+  "tiss2": {
+   "instance": false,
+   "type": "real"
+  },
+  "titf1": {
+   "instance": false,
+   "type": "real"
+  },
+  "titf2": {
+   "instance": false,
+   "type": "real"
+  },
+  "tlev": {
+   "instance": false,
+   "type": "integer"
+  },
+  "tlevc": {
+   "instance": false,
+   "type": "integer"
+  },
+  "tmjc1": {
+   "instance": false,
+   "type": "real"
+  },
+  "tmjc2": {
+   "instance": false,
+   "type": "real"
+  },
+  "tmje1": {
+   "instance": false,
+   "type": "real"
+  },
+  "tmje2": {
+   "instance": false,
+   "type": "real"
+  },
+  "tmjs1": {
+   "instance": false,
+   "type": "real"
+  },
+  "tmjs2": {
+   "instance": false,
+   "type": "real"
+  },
+  "tnc1": {
+   "instance": false,
+   "type": "real"
+  },
+  "tnc2": {
+   "instance": false,
+   "type": "real"
+  },
+  "tne1": {
+   "instance": false,
+   "type": "real"
+  },
+  "tne2": {
+   "instance": false,
+   "type": "real"
+  },
+  "tnf1": {
+   "instance": false,
+   "type": "real"
+  },
+  "tnf2": {
+   "instance": false,
+   "type": "real"
+  },
+  "tnom": {
+   "instance": false,
+   "type": "real"
+  },
+  "tnr1": {
+   "instance": false,
+   "type": "real"
+  },
+  "tnr2": {
+   "instance": false,
+   "type": "real"
+  },
+  "tns1": {
+   "instance": false,
+   "type": "real"
+  },
+  "tns2": {
+   "instance": false,
+   "type": "real"
+  },
+  "tr": {
+   "instance": false,
+   "type": "real"
+  },
+  "trb": {
+   "alias_of": "trb1",
+   "instance": false,
+   "type": "real"
+  },
+  "trb1": {
+   "instance": false,
+   "type": "real"
+  },
+  "trb2": {
+   "instance": false,
+   "type": "real"
+  },
+  "trc": {
+   "alias_of": "trc1",
+   "instance": false,
+   "type": "real"
+  },
+  "trc1": {
+   "instance": false,
+   "type": "real"
+  },
+  "trc2": {
+   "instance": false,
+   "type": "real"
+  },
+  "tre": {
+   "alias_of": "tre1",
+   "instance": false,
+   "type": "real"
+  },
+  "tre1": {
+   "instance": false,
+   "type": "real"
+  },
+  "tre2": {
+   "instance": false,
+   "type": "real"
+  },
+  "tref": {
+   "alias_of": "tnom",
+   "instance": false,
+   "type": "real"
+  },
+  "trm1": {
+   "instance": false,
+   "type": "real"
+  },
+  "trm2": {
+   "instance": false,
+   "type": "real"
+  },
+  "ttf1": {
+   "instance": false,
+   "type": "real"
+  },
+  "ttf2": {
+   "instance": false,
+   "type": "real"
+  },
+  "ttr1": {
+   "instance": false,
+   "type": "real"
+  },
+  "ttr2": {
+   "instance": false,
+   "type": "real"
+  },
+  "tvaf1": {
+   "instance": false,
+   "type": "real"
+  },
+  "tvaf2": {
+   "instance": false,
+   "type": "real"
+  },
+  "tvar1": {
+   "instance": false,
+   "type": "real"
+  },
+  "tvar2": {
+   "instance": false,
+   "type": "real"
+  },
+  "tvjc": {
+   "instance": false,
+   "type": "real"
+  },
+  "tvje": {
+   "instance": false,
+   "type": "real"
+  },
+  "tvjs": {
+   "instance": false,
+   "type": "real"
+  },
+  "type": {
+   "instance": false,
+   "type": "integer"
+  },
+  "va": {
+   "alias_of": "vaf",
+   "instance": false,
+   "type": "real"
+  },
+  "vaf": {
+   "instance": false,
+   "type": "real"
+  },
+  "var": {
+   "instance": false,
+   "type": "real"
+  },
+  "vb": {
+   "alias_of": "var",
+   "instance": false,
+   "type": "real"
+  },
+  "vbc_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "vbe_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "vce_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "vg": {
+   "instance": false,
+   "type": "real"
+  },
+  "vjc": {
+   "instance": false,
+   "type": "real"
+  },
+  "vje": {
+   "instance": false,
+   "type": "real"
+  },
+  "vjs": {
+   "instance": false,
+   "type": "real"
+  },
+  "vo": {
+   "instance": false,
+   "type": "real"
+  },
+  "vtf": {
+   "instance": false,
+   "type": "real"
+  },
+  "xcjc": {
+   "instance": false,
+   "type": "real"
+  },
+  "xtb": {
+   "instance": false,
+   "type": "real"
+  },
+  "xtf": {
+   "instance": false,
+   "type": "real"
+  },
+  "xti": {
+   "instance": false,
+   "type": "real"
+  }
+ },
+ "sp_bsim4v5": {
+  "a0": {
+   "instance": false,
+   "type": "real"
+  },
+  "a1": {
+   "instance": false,
+   "type": "real"
+  },
+  "a2": {
+   "instance": false,
+   "type": "real"
+  },
+  "acde": {
+   "instance": false,
+   "type": "real"
+  },
+  "acnqsmod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "ad": {
+   "instance": true,
+   "type": "real"
+  },
+  "af": {
+   "instance": false,
+   "type": "real"
+  },
+  "agidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "ags": {
+   "instance": false,
+   "type": "real"
+  },
+  "aigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "aigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "aigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "aigsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "alpha0": {
+   "instance": false,
+   "type": "real"
+  },
+  "alpha1": {
+   "instance": false,
+   "type": "real"
+  },
+  "as": {
+   "instance": true,
+   "type": "real"
+  },
+  "at": {
+   "instance": false,
+   "type": "real"
+  },
+  "b0": {
+   "instance": false,
+   "type": "real"
+  },
+  "b1": {
+   "instance": false,
+   "type": "real"
+  },
+  "beta0": {
+   "instance": false,
+   "type": "real"
+  },
+  "bgidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "bigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "bigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "bigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "bigsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "binunit": {
+   "instance": false,
+   "type": "integer"
+  },
+  "bvd": {
+   "instance": false,
+   "type": "real"
+  },
+  "bvs": {
+   "instance": false,
+   "type": "real"
+  },
+  "capmod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "cdsc": {
+   "instance": false,
+   "type": "real"
+  },
+  "cdscb": {
+   "instance": false,
+   "type": "real"
+  },
+  "cdscd": {
+   "instance": false,
+   "type": "real"
+  },
+  "cf": {
+   "instance": false,
+   "type": "real"
+  },
+  "cgbo": {
+   "instance": false,
+   "type": "real"
+  },
+  "cgdl": {
+   "instance": false,
+   "type": "real"
+  },
+  "cgdo": {
+   "instance": false,
+   "type": "real"
+  },
+  "cgidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "cgsl": {
+   "instance": false,
+   "type": "real"
+  },
+  "cgso": {
+   "instance": false,
+   "type": "real"
+  },
+  "cigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "cigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "cigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "cigsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "cit": {
+   "instance": false,
+   "type": "real"
+  },
+  "cjd": {
+   "instance": false,
+   "type": "real"
+  },
+  "cjs": {
+   "instance": false,
+   "type": "real"
+  },
+  "cjswd": {
+   "instance": false,
+   "type": "real"
+  },
+  "cjswgd": {
+   "instance": false,
+   "type": "real"
+  },
+  "cjswgs": {
+   "instance": false,
+   "type": "real"
+  },
+  "cjsws": {
+   "instance": false,
+   "type": "real"
+  },
+  "ckappad": {
+   "instance": false,
+   "type": "real"
+  },
+  "ckappas": {
+   "instance": false,
+   "type": "real"
+  },
+  "clc": {
+   "instance": false,
+   "type": "real"
+  },
+  "cle": {
+   "instance": false,
+   "type": "real"
+  },
+  "delta": {
+   "instance": false,
+   "type": "real"
+  },
+  "delvt0": {
+   "alias_of": "delvto",
+   "instance": true,
+   "type": "real"
+  },
+  "delvto": {
+   "instance": true,
+   "type": "real"
+  },
+  "diomod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "dlc": {
+   "instance": false,
+   "type": "real"
+  },
+  "dlcig": {
+   "instance": false,
+   "type": "real"
+  },
+  "dmcg": {
+   "instance": false,
+   "type": "real"
+  },
+  "dmcgt": {
+   "instance": false,
+   "type": "real"
+  },
+  "dmci": {
+   "instance": false,
+   "type": "real"
+  },
+  "dmdg": {
+   "instance": false,
+   "type": "real"
+  },
+  "drout": {
+   "instance": false,
+   "type": "real"
+  },
+  "dsub": {
+   "instance": false,
+   "type": "real"
+  },
+  "dtemp": {
+   "instance": true,
+   "type": "real"
+  },
+  "dtox": {
+   "instance": false,
+   "type": "real"
+  },
+  "dvt0": {
+   "instance": false,
+   "type": "real"
+  },
+  "dvt0w": {
+   "instance": false,
+   "type": "real"
+  },
+  "dvt1": {
+   "instance": false,
+   "type": "real"
+  },
+  "dvt1w": {
+   "instance": false,
+   "type": "real"
+  },
+  "dvt2": {
+   "instance": false,
+   "type": "real"
+  },
+  "dvt2w": {
+   "instance": false,
+   "type": "real"
+  },
+  "dvtp0": {
+   "instance": false,
+   "type": "real"
+  },
+  "dvtp1": {
+   "instance": false,
+   "type": "real"
+  },
+  "dwb": {
+   "instance": false,
+   "type": "real"
+  },
+  "dwc": {
+   "instance": false,
+   "type": "real"
+  },
+  "dwg": {
+   "instance": false,
+   "type": "real"
+  },
+  "dwj": {
+   "instance": false,
+   "type": "real"
+  },
+  "ef": {
+   "instance": false,
+   "type": "real"
+  },
+  "egidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "eigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "em": {
+   "instance": false,
+   "type": "real"
+  },
+  "epsrox": {
+   "instance": false,
+   "type": "real"
+  },
+  "eta0": {
+   "instance": false,
+   "type": "real"
+  },
+  "etab": {
+   "instance": false,
+   "type": "real"
+  },
+  "eu": {
+   "instance": false,
+   "type": "real"
+  },
+  "fnoimod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "fprout": {
+   "instance": false,
+   "type": "real"
+  },
+  "gamma1": {
+   "instance": false,
+   "type": "real"
+  },
+  "gamma2": {
+   "instance": false,
+   "type": "real"
+  },
+  "gbmin": {
+   "instance": false,
+   "type": "real"
+  },
+  "geomod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "igbmod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "igcmod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "ijthdfwd": {
+   "instance": false,
+   "type": "real"
+  },
+  "ijthdrev": {
+   "instance": false,
+   "type": "real"
+  },
+  "ijthsfwd": {
+   "instance": false,
+   "type": "real"
+  },
+  "ijthsrev": {
+   "instance": false,
+   "type": "real"
+  },
+  "instance_acnqsmod": {
+   "instance": true,
+   "type": "integer"
+  },
+  "instance_geomod": {
+   "instance": true,
+   "type": "integer"
+  },
+  "instance_min": {
+   "instance": true,
+   "type": "integer"
+  },
+  "instance_ngcon": {
+   "instance": true,
+   "type": "real"
+  },
+  "instance_rbdb": {
+   "instance": true,
+   "type": "real"
+  },
+  "instance_rbodymod": {
+   "instance": true,
+   "type": "integer"
+  },
+  "instance_rbpb": {
+   "instance": true,
+   "type": "real"
+  },
+  "instance_rbpd": {
+   "instance": true,
+   "type": "real"
+  },
+  "instance_rbps": {
+   "instance": true,
+   "type": "real"
+  },
+  "instance_rbsb": {
+   "instance": true,
+   "type": "real"
+  },
+  "instance_rgatemod": {
+   "instance": true,
+   "type": "integer"
+  },
+  "instance_rgeomod": {
+   "instance": true,
+   "type": "integer"
+  },
+  "instance_trnqsmod": {
+   "instance": true,
+   "type": "integer"
+  },
+  "instance_xgw": {
+   "instance": true,
+   "type": "real"
+  },
+  "jsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "jss": {
+   "instance": false,
+   "type": "real"
+  },
+  "jswd": {
+   "instance": false,
+   "type": "real"
+  },
+  "jswgd": {
+   "instance": false,
+   "type": "real"
+  },
+  "jswgs": {
+   "instance": false,
+   "type": "real"
+  },
+  "jsws": {
+   "instance": false,
+   "type": "real"
+  },
+  "jtsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "jtss": {
+   "instance": false,
+   "type": "real"
+  },
+  "jtsswd": {
+   "instance": false,
+   "type": "real"
+  },
+  "jtsswgd": {
+   "instance": false,
+   "type": "real"
+  },
+  "jtsswgs": {
+   "instance": false,
+   "type": "real"
+  },
+  "jtssws": {
+   "instance": false,
+   "type": "real"
+  },
+  "k1": {
+   "instance": false,
+   "type": "real"
+  },
+  "k2": {
+   "instance": false,
+   "type": "real"
+  },
+  "k2we": {
+   "instance": false,
+   "type": "real"
+  },
+  "k3": {
+   "instance": false,
+   "type": "real"
+  },
+  "k3b": {
+   "instance": false,
+   "type": "real"
+  },
+  "keta": {
+   "instance": false,
+   "type": "real"
+  },
+  "kf": {
+   "instance": false,
+   "type": "real"
+  },
+  "kt1": {
+   "instance": false,
+   "type": "real"
+  },
+  "kt1l": {
+   "instance": false,
+   "type": "real"
+  },
+  "kt2": {
+   "instance": false,
+   "type": "real"
+  },
+  "ku0": {
+   "instance": false,
+   "type": "real"
+  },
+  "ku0we": {
+   "instance": false,
+   "type": "real"
+  },
+  "kvsat": {
+   "instance": false,
+   "type": "real"
+  },
+  "kvth0": {
+   "instance": false,
+   "type": "real"
+  },
+  "kvth0we": {
+   "instance": false,
+   "type": "real"
+  },
+  "l": {
+   "instance": true,
+   "type": "real"
+  },
+  "la0": {
+   "instance": false,
+   "type": "real"
+  },
+  "la1": {
+   "instance": false,
+   "type": "real"
+  },
+  "la2": {
+   "instance": false,
+   "type": "real"
+  },
+  "lacde": {
+   "instance": false,
+   "type": "real"
+  },
+  "lagidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "lags": {
+   "instance": false,
+   "type": "real"
+  },
+  "laigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "laigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "laigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "laigsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "lalpha0": {
+   "instance": false,
+   "type": "real"
+  },
+  "lalpha1": {
+   "instance": false,
+   "type": "real"
+  },
+  "lambda": {
+   "instance": false,
+   "type": "real"
+  },
+  "lat": {
+   "instance": false,
+   "type": "real"
+  },
+  "lb0": {
+   "instance": false,
+   "type": "real"
+  },
+  "lb1": {
+   "instance": false,
+   "type": "real"
+  },
+  "lbeta0": {
+   "instance": false,
+   "type": "real"
+  },
+  "lbgidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "lbigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "lbigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "lbigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "lbigsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "lc": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcdsc": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcdscb": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcdscd": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcf": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcgdl": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcgidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcgsl": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcigsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcit": {
+   "instance": false,
+   "type": "real"
+  },
+  "lckappad": {
+   "instance": false,
+   "type": "real"
+  },
+  "lckappas": {
+   "instance": false,
+   "type": "real"
+  },
+  "lclc": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcle": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldelta": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldrout": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldsub": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldvt0": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldvt0w": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldvt1": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldvt1w": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldvt2": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldvt2w": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldvtp0": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldvtp1": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldwb": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldwg": {
+   "instance": false,
+   "type": "real"
+  },
+  "legidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "leigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "leta0": {
+   "instance": false,
+   "type": "real"
+  },
+  "letab": {
+   "instance": false,
+   "type": "real"
+  },
+  "leu": {
+   "instance": false,
+   "type": "real"
+  },
+  "lfprout": {
+   "instance": false,
+   "type": "real"
+  },
+  "lgamma1": {
+   "instance": false,
+   "type": "real"
+  },
+  "lgamma2": {
+   "instance": false,
+   "type": "real"
+  },
+  "lint": {
+   "instance": false,
+   "type": "real"
+  },
+  "lintnoi": {
+   "instance": false,
+   "type": "real"
+  },
+  "lk1": {
+   "instance": false,
+   "type": "real"
+  },
+  "lk2": {
+   "instance": false,
+   "type": "real"
+  },
+  "lk2we": {
+   "instance": false,
+   "type": "real"
+  },
+  "lk3": {
+   "instance": false,
+   "type": "real"
+  },
+  "lk3b": {
+   "instance": false,
+   "type": "real"
+  },
+  "lketa": {
+   "instance": false,
+   "type": "real"
+  },
+  "lkt1": {
+   "instance": false,
+   "type": "real"
+  },
+  "lkt1l": {
+   "instance": false,
+   "type": "real"
+  },
+  "lkt2": {
+   "instance": false,
+   "type": "real"
+  },
+  "lku0": {
+   "instance": false,
+   "type": "real"
+  },
+  "lku0we": {
+   "instance": false,
+   "type": "real"
+  },
+  "lkvth0": {
+   "instance": false,
+   "type": "real"
+  },
+  "lkvth0we": {
+   "instance": false,
+   "type": "real"
+  },
+  "ll": {
+   "instance": false,
+   "type": "real"
+  },
+  "llambda": {
+   "instance": false,
+   "type": "real"
+  },
+  "llc": {
+   "instance": false,
+   "type": "real"
+  },
+  "lln": {
+   "instance": false,
+   "type": "real"
+  },
+  "llodku0": {
+   "instance": false,
+   "type": "real"
+  },
+  "llodvth": {
+   "instance": false,
+   "type": "real"
+  },
+  "llp": {
+   "instance": false,
+   "type": "real"
+  },
+  "llpe0": {
+   "instance": false,
+   "type": "real"
+  },
+  "llpeb": {
+   "instance": false,
+   "type": "real"
+  },
+  "lmax": {
+   "instance": false,
+   "type": "real"
+  },
+  "lmin": {
+   "instance": false,
+   "type": "real"
+  },
+  "lminv": {
+   "instance": false,
+   "type": "real"
+  },
+  "lmoin": {
+   "instance": false,
+   "type": "real"
+  },
+  "lndep": {
+   "instance": false,
+   "type": "real"
+  },
+  "lnfactor": {
+   "instance": false,
+   "type": "real"
+  },
+  "lngate": {
+   "instance": false,
+   "type": "real"
+  },
+  "lnigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "lnigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "lnigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "lnoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "lnsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "lnsub": {
+   "instance": false,
+   "type": "real"
+  },
+  "lntox": {
+   "instance": false,
+   "type": "real"
+  },
+  "lodeta0": {
+   "instance": false,
+   "type": "real"
+  },
+  "lodk2": {
+   "instance": false,
+   "type": "real"
+  },
+  "lp": {
+   "instance": false,
+   "type": "real"
+  },
+  "lpclm": {
+   "instance": false,
+   "type": "real"
+  },
+  "lpdiblc1": {
+   "instance": false,
+   "type": "real"
+  },
+  "lpdiblc2": {
+   "instance": false,
+   "type": "real"
+  },
+  "lpdiblcb": {
+   "instance": false,
+   "type": "real"
+  },
+  "lpdits": {
+   "instance": false,
+   "type": "real"
+  },
+  "lpditsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "lpe0": {
+   "instance": false,
+   "type": "real"
+  },
+  "lpeb": {
+   "instance": false,
+   "type": "real"
+  },
+  "lphin": {
+   "instance": false,
+   "type": "real"
+  },
+  "lpigcd": {
+   "instance": false,
+   "type": "real"
+  },
+  "lpoxedge": {
+   "instance": false,
+   "type": "real"
+  },
+  "lprt": {
+   "instance": false,
+   "type": "real"
+  },
+  "lprwb": {
+   "instance": false,
+   "type": "real"
+  },
+  "lprwg": {
+   "instance": false,
+   "type": "real"
+  },
+  "lpscbe1": {
+   "instance": false,
+   "type": "real"
+  },
+  "lpscbe2": {
+   "instance": false,
+   "type": "real"
+  },
+  "lpvag": {
+   "instance": false,
+   "type": "real"
+  },
+  "lrdsw": {
+   "instance": false,
+   "type": "real"
+  },
+  "lrdw": {
+   "instance": false,
+   "type": "real"
+  },
+  "lrsw": {
+   "instance": false,
+   "type": "real"
+  },
+  "ltvfbsdoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "ltvoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "lu0": {
+   "instance": false,
+   "type": "real"
+  },
+  "lua": {
+   "instance": false,
+   "type": "real"
+  },
+  "lua1": {
+   "instance": false,
+   "type": "real"
+  },
+  "lub": {
+   "instance": false,
+   "type": "real"
+  },
+  "lub1": {
+   "instance": false,
+   "type": "real"
+  },
+  "luc": {
+   "instance": false,
+   "type": "real"
+  },
+  "luc1": {
+   "instance": false,
+   "type": "real"
+  },
+  "lud": {
+   "instance": false,
+   "type": "real"
+  },
+  "lud1": {
+   "instance": false,
+   "type": "real"
+  },
+  "lup": {
+   "instance": false,
+   "type": "real"
+  },
+  "lute": {
+   "instance": false,
+   "type": "real"
+  },
+  "lvbm": {
+   "instance": false,
+   "type": "real"
+  },
+  "lvbx": {
+   "instance": false,
+   "type": "real"
+  },
+  "lvfb": {
+   "instance": false,
+   "type": "real"
+  },
+  "lvfbcv": {
+   "instance": false,
+   "type": "real"
+  },
+  "lvfbsdoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "lvoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "lvoffcv": {
+   "instance": false,
+   "type": "real"
+  },
+  "lvsat": {
+   "instance": false,
+   "type": "real"
+  },
+  "lvth0": {
+   "instance": false,
+   "type": "real"
+  },
+  "lvtho": {
+   "alias_of": "lvth0",
+   "instance": false,
+   "type": "real"
+  },
+  "lvtl": {
+   "instance": false,
+   "type": "real"
+  },
+  "lw": {
+   "instance": false,
+   "type": "real"
+  },
+  "lw0": {
+   "instance": false,
+   "type": "real"
+  },
+  "lwc": {
+   "instance": false,
+   "type": "real"
+  },
+  "lwl": {
+   "instance": false,
+   "type": "real"
+  },
+  "lwlc": {
+   "instance": false,
+   "type": "real"
+  },
+  "lwn": {
+   "instance": false,
+   "type": "real"
+  },
+  "lwr": {
+   "instance": false,
+   "type": "real"
+  },
+  "lxj": {
+   "instance": false,
+   "type": "real"
+  },
+  "lxn": {
+   "instance": false,
+   "type": "real"
+  },
+  "lxrcrg1": {
+   "instance": false,
+   "type": "real"
+  },
+  "lxrcrg2": {
+   "instance": false,
+   "type": "real"
+  },
+  "lxt": {
+   "instance": false,
+   "type": "real"
+  },
+  "minv": {
+   "instance": false,
+   "type": "real"
+  },
+  "mjd": {
+   "instance": false,
+   "type": "real"
+  },
+  "mjs": {
+   "instance": false,
+   "type": "real"
+  },
+  "mjswd": {
+   "instance": false,
+   "type": "real"
+  },
+  "mjswgd": {
+   "instance": false,
+   "type": "real"
+  },
+  "mjswgs": {
+   "instance": false,
+   "type": "real"
+  },
+  "mjsws": {
+   "instance": false,
+   "type": "real"
+  },
+  "mobmod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "moin": {
+   "instance": false,
+   "type": "real"
+  },
+  "mulu0": {
+   "instance": true,
+   "type": "real"
+  },
+  "ndep": {
+   "instance": false,
+   "type": "real"
+  },
+  "nf": {
+   "instance": true,
+   "type": "real"
+  },
+  "nfactor": {
+   "instance": false,
+   "type": "real"
+  },
+  "ngate": {
+   "instance": false,
+   "type": "real"
+  },
+  "ngcon": {
+   "instance": false,
+   "type": "real"
+  },
+  "nigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "nigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "nigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "njd": {
+   "instance": false,
+   "type": "real"
+  },
+  "njs": {
+   "instance": false,
+   "type": "real"
+  },
+  "njts": {
+   "instance": false,
+   "type": "real"
+  },
+  "njtssw": {
+   "instance": false,
+   "type": "real"
+  },
+  "njtsswg": {
+   "instance": false,
+   "type": "real"
+  },
+  "noff": {
+   "instance": false,
+   "type": "real"
+  },
+  "noia": {
+   "instance": false,
+   "type": "real"
+  },
+  "noib": {
+   "instance": false,
+   "type": "real"
+  },
+  "noic": {
+   "instance": false,
+   "type": "real"
+  },
+  "nrd": {
+   "instance": true,
+   "type": "real"
+  },
+  "nrs": {
+   "instance": true,
+   "type": "real"
+  },
+  "nsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "nsub": {
+   "instance": false,
+   "type": "real"
+  },
+  "ntnoi": {
+   "instance": false,
+   "type": "real"
+  },
+  "ntox": {
+   "instance": false,
+   "type": "real"
+  },
+  "pa0": {
+   "instance": false,
+   "type": "real"
+  },
+  "pa1": {
+   "instance": false,
+   "type": "real"
+  },
+  "pa2": {
+   "instance": false,
+   "type": "real"
+  },
+  "pacde": {
+   "instance": false,
+   "type": "real"
+  },
+  "pagidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "pags": {
+   "instance": false,
+   "type": "real"
+  },
+  "paigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "paigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "paigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "paigsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "palpha0": {
+   "instance": false,
+   "type": "real"
+  },
+  "palpha1": {
+   "instance": false,
+   "type": "real"
+  },
+  "paramchk": {
+   "instance": false,
+   "type": "integer"
+  },
+  "pat": {
+   "instance": false,
+   "type": "real"
+  },
+  "pb0": {
+   "instance": false,
+   "type": "real"
+  },
+  "pb1": {
+   "instance": false,
+   "type": "real"
+  },
+  "pbd": {
+   "instance": false,
+   "type": "real"
+  },
+  "pbeta0": {
+   "instance": false,
+   "type": "real"
+  },
+  "pbgidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "pbigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "pbigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "pbigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "pbigsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "pbs": {
+   "instance": false,
+   "type": "real"
+  },
+  "pbswd": {
+   "instance": false,
+   "type": "real"
+  },
+  "pbswgd": {
+   "instance": false,
+   "type": "real"
+  },
+  "pbswgs": {
+   "instance": false,
+   "type": "real"
+  },
+  "pbsws": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcdsc": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcdscb": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcdscd": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcf": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcgdl": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcgidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcgsl": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcigsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcit": {
+   "instance": false,
+   "type": "real"
+  },
+  "pckappad": {
+   "instance": false,
+   "type": "real"
+  },
+  "pckappas": {
+   "instance": false,
+   "type": "real"
+  },
+  "pclc": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcle": {
+   "instance": false,
+   "type": "real"
+  },
+  "pclm": {
+   "instance": false,
+   "type": "real"
+  },
+  "pd": {
+   "instance": true,
+   "type": "real"
+  },
+  "pdelta": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdiblc1": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdiblc2": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdiblcb": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdits": {
+   "instance": false,
+   "type": "real"
+  },
+  "pditsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "pditsl": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdrout": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdsub": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdvt0": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdvt0w": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdvt1": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdvt1w": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdvt2": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdvt2w": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdvtp0": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdvtp1": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdwb": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdwg": {
+   "instance": false,
+   "type": "real"
+  },
+  "pegidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "peigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "permod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "peta0": {
+   "instance": false,
+   "type": "real"
+  },
+  "petab": {
+   "instance": false,
+   "type": "real"
+  },
+  "peu": {
+   "instance": false,
+   "type": "real"
+  },
+  "pfprout": {
+   "instance": false,
+   "type": "real"
+  },
+  "pgamma1": {
+   "instance": false,
+   "type": "real"
+  },
+  "pgamma2": {
+   "instance": false,
+   "type": "real"
+  },
+  "phin": {
+   "instance": false,
+   "type": "real"
+  },
+  "pigcd": {
+   "instance": false,
+   "type": "real"
+  },
+  "pk1": {
+   "instance": false,
+   "type": "real"
+  },
+  "pk2": {
+   "instance": false,
+   "type": "real"
+  },
+  "pk2we": {
+   "instance": false,
+   "type": "real"
+  },
+  "pk3": {
+   "instance": false,
+   "type": "real"
+  },
+  "pk3b": {
+   "instance": false,
+   "type": "real"
+  },
+  "pketa": {
+   "instance": false,
+   "type": "real"
+  },
+  "pkt1": {
+   "instance": false,
+   "type": "real"
+  },
+  "pkt1l": {
+   "instance": false,
+   "type": "real"
+  },
+  "pkt2": {
+   "instance": false,
+   "type": "real"
+  },
+  "pku0": {
+   "instance": false,
+   "type": "real"
+  },
+  "pku0we": {
+   "instance": false,
+   "type": "real"
+  },
+  "pkvth0": {
+   "instance": false,
+   "type": "real"
+  },
+  "pkvth0we": {
+   "instance": false,
+   "type": "real"
+  },
+  "plambda": {
+   "instance": false,
+   "type": "real"
+  },
+  "plp": {
+   "instance": false,
+   "type": "real"
+  },
+  "plpe0": {
+   "instance": false,
+   "type": "real"
+  },
+  "plpeb": {
+   "instance": false,
+   "type": "real"
+  },
+  "pminv": {
+   "instance": false,
+   "type": "real"
+  },
+  "pmoin": {
+   "instance": false,
+   "type": "real"
+  },
+  "pndep": {
+   "instance": false,
+   "type": "real"
+  },
+  "pnfactor": {
+   "instance": false,
+   "type": "real"
+  },
+  "pngate": {
+   "instance": false,
+   "type": "real"
+  },
+  "pnigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "pnigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "pnigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "pnoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "pnsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "pnsub": {
+   "instance": false,
+   "type": "real"
+  },
+  "pntox": {
+   "instance": false,
+   "type": "real"
+  },
+  "poxedge": {
+   "instance": false,
+   "type": "real"
+  },
+  "ppclm": {
+   "instance": false,
+   "type": "real"
+  },
+  "ppdiblc1": {
+   "instance": false,
+   "type": "real"
+  },
+  "ppdiblc2": {
+   "instance": false,
+   "type": "real"
+  },
+  "ppdiblcb": {
+   "instance": false,
+   "type": "real"
+  },
+  "ppdits": {
+   "instance": false,
+   "type": "real"
+  },
+  "ppditsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "pphin": {
+   "instance": false,
+   "type": "real"
+  },
+  "ppigcd": {
+   "instance": false,
+   "type": "real"
+  },
+  "ppoxedge": {
+   "instance": false,
+   "type": "real"
+  },
+  "pprt": {
+   "instance": false,
+   "type": "real"
+  },
+  "pprwb": {
+   "instance": false,
+   "type": "real"
+  },
+  "pprwg": {
+   "instance": false,
+   "type": "real"
+  },
+  "ppscbe1": {
+   "instance": false,
+   "type": "real"
+  },
+  "ppscbe2": {
+   "instance": false,
+   "type": "real"
+  },
+  "ppvag": {
+   "instance": false,
+   "type": "real"
+  },
+  "prdsw": {
+   "instance": false,
+   "type": "real"
+  },
+  "prdw": {
+   "instance": false,
+   "type": "real"
+  },
+  "prsw": {
+   "instance": false,
+   "type": "real"
+  },
+  "prt": {
+   "instance": false,
+   "type": "real"
+  },
+  "prwb": {
+   "instance": false,
+   "type": "real"
+  },
+  "prwg": {
+   "instance": false,
+   "type": "real"
+  },
+  "ps": {
+   "instance": true,
+   "type": "real"
+  },
+  "pscbe1": {
+   "instance": false,
+   "type": "real"
+  },
+  "pscbe2": {
+   "instance": false,
+   "type": "real"
+  },
+  "ptvfbsdoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "ptvoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "pu0": {
+   "instance": false,
+   "type": "real"
+  },
+  "pua": {
+   "instance": false,
+   "type": "real"
+  },
+  "pua1": {
+   "instance": false,
+   "type": "real"
+  },
+  "pub": {
+   "instance": false,
+   "type": "real"
+  },
+  "pub1": {
+   "instance": false,
+   "type": "real"
+  },
+  "puc": {
+   "instance": false,
+   "type": "real"
+  },
+  "puc1": {
+   "instance": false,
+   "type": "real"
+  },
+  "pud": {
+   "instance": false,
+   "type": "real"
+  },
+  "pud1": {
+   "instance": false,
+   "type": "real"
+  },
+  "pup": {
+   "instance": false,
+   "type": "real"
+  },
+  "pute": {
+   "instance": false,
+   "type": "real"
+  },
+  "pvag": {
+   "instance": false,
+   "type": "real"
+  },
+  "pvbm": {
+   "instance": false,
+   "type": "real"
+  },
+  "pvbx": {
+   "instance": false,
+   "type": "real"
+  },
+  "pvfb": {
+   "instance": false,
+   "type": "real"
+  },
+  "pvfbcv": {
+   "instance": false,
+   "type": "real"
+  },
+  "pvfbsdoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "pvoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "pvoffcv": {
+   "instance": false,
+   "type": "real"
+  },
+  "pvsat": {
+   "instance": false,
+   "type": "real"
+  },
+  "pvth0": {
+   "instance": false,
+   "type": "real"
+  },
+  "pvtho": {
+   "alias_of": "pvth0",
+   "instance": false,
+   "type": "real"
+  },
+  "pvtl": {
+   "instance": false,
+   "type": "real"
+  },
+  "pw0": {
+   "instance": false,
+   "type": "real"
+  },
+  "pwr": {
+   "instance": false,
+   "type": "real"
+  },
+  "pxj": {
+   "instance": false,
+   "type": "real"
+  },
+  "pxn": {
+   "instance": false,
+   "type": "real"
+  },
+  "pxrcrg1": {
+   "instance": false,
+   "type": "real"
+  },
+  "pxrcrg2": {
+   "instance": false,
+   "type": "real"
+  },
+  "pxt": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbdb": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbdbx0": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbdby0": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbodymod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "rbpb": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpbx0": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpbxl": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpbxnf": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpbxw": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpby0": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpbyl": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpbynf": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpbyw": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpd": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpd0": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpdl": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpdnf": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpdw": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbps": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbps0": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpsl": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpsnf": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpsw": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbsb": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbsbx0": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbsby0": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbsdbxl": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbsdbxnf": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbsdbxw": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbsdbyl": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbsdbynf": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbsdbyw": {
+   "instance": false,
+   "type": "real"
+  },
+  "rdsmod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "rdsw": {
+   "instance": false,
+   "type": "real"
+  },
+  "rdswmin": {
+   "instance": false,
+   "type": "real"
+  },
+  "rdw": {
+   "instance": false,
+   "type": "real"
+  },
+  "rdwmin": {
+   "instance": false,
+   "type": "real"
+  },
+  "rgatemod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "rgeomod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "rnoia": {
+   "instance": false,
+   "type": "real"
+  },
+  "rnoib": {
+   "instance": false,
+   "type": "real"
+  },
+  "rsh": {
+   "instance": false,
+   "type": "real"
+  },
+  "rshg": {
+   "instance": false,
+   "type": "real"
+  },
+  "rsw": {
+   "instance": false,
+   "type": "real"
+  },
+  "rswmin": {
+   "instance": false,
+   "type": "real"
+  },
+  "sa": {
+   "instance": true,
+   "type": "real"
+  },
+  "saref": {
+   "instance": false,
+   "type": "real"
+  },
+  "sb": {
+   "instance": true,
+   "type": "real"
+  },
+  "sbref": {
+   "instance": false,
+   "type": "real"
+  },
+  "sc": {
+   "instance": true,
+   "type": "real"
+  },
+  "sca": {
+   "instance": true,
+   "type": "real"
+  },
+  "scb": {
+   "instance": true,
+   "type": "real"
+  },
+  "scc": {
+   "instance": true,
+   "type": "real"
+  },
+  "scref": {
+   "instance": false,
+   "type": "real"
+  },
+  "sd": {
+   "instance": true,
+   "type": "real"
+  },
+  "steta0": {
+   "instance": false,
+   "type": "real"
+  },
+  "stk2": {
+   "instance": false,
+   "type": "real"
+  },
+  "tcj": {
+   "instance": false,
+   "type": "real"
+  },
+  "tcjsw": {
+   "instance": false,
+   "type": "real"
+  },
+  "tcjswg": {
+   "instance": false,
+   "type": "real"
+  },
+  "tempmod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "tku0": {
+   "instance": false,
+   "type": "real"
+  },
+  "tnjts": {
+   "instance": false,
+   "type": "real"
+  },
+  "tnjtssw": {
+   "instance": false,
+   "type": "real"
+  },
+  "tnjtsswg": {
+   "instance": false,
+   "type": "real"
+  },
+  "tnoia": {
+   "instance": false,
+   "type": "real"
+  },
+  "tnoib": {
+   "instance": false,
+   "type": "real"
+  },
+  "tnoimod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "tnom": {
+   "instance": false,
+   "type": "real"
+  },
+  "toxe": {
+   "instance": false,
+   "type": "real"
+  },
+  "toxm": {
+   "instance": false,
+   "type": "real"
+  },
+  "toxp": {
+   "instance": false,
+   "type": "real"
+  },
+  "toxref": {
+   "instance": false,
+   "type": "real"
+  },
+  "tpb": {
+   "instance": false,
+   "type": "real"
+  },
+  "tpbsw": {
+   "instance": false,
+   "type": "real"
+  },
+  "tpbswg": {
+   "instance": false,
+   "type": "real"
+  },
+  "trnqsmod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "tvfbsdoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "tvoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "type": {
+   "instance": false,
+   "type": "integer"
+  },
+  "u0": {
+   "instance": false,
+   "type": "real"
+  },
+  "ua": {
+   "instance": false,
+   "type": "real"
+  },
+  "ua1": {
+   "instance": false,
+   "type": "real"
+  },
+  "ub": {
+   "instance": false,
+   "type": "real"
+  },
+  "ub1": {
+   "instance": false,
+   "type": "real"
+  },
+  "uc": {
+   "instance": false,
+   "type": "real"
+  },
+  "uc1": {
+   "instance": false,
+   "type": "real"
+  },
+  "ud": {
+   "instance": false,
+   "type": "real"
+  },
+  "ud1": {
+   "instance": false,
+   "type": "real"
+  },
+  "up": {
+   "instance": false,
+   "type": "real"
+  },
+  "ute": {
+   "instance": false,
+   "type": "real"
+  },
+  "vbd_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "vbdr_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "vbm": {
+   "instance": false,
+   "type": "real"
+  },
+  "vbs_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "vbsr_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "vbx": {
+   "instance": false,
+   "type": "real"
+  },
+  "vds_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "version": {
+   "instance": false,
+   "type": "string"
+  },
+  "vfb": {
+   "instance": false,
+   "type": "real"
+  },
+  "vfbcv": {
+   "instance": false,
+   "type": "real"
+  },
+  "vfbsdoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "vgb_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "vgbr_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "vgd_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "vgdr_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "vgs_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "vgsr_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "voff": {
+   "instance": false,
+   "type": "real"
+  },
+  "voffcv": {
+   "instance": false,
+   "type": "real"
+  },
+  "voffl": {
+   "instance": false,
+   "type": "real"
+  },
+  "vsat": {
+   "instance": false,
+   "type": "real"
+  },
+  "vth0": {
+   "instance": false,
+   "type": "real"
+  },
+  "vtho": {
+   "alias_of": "vth0",
+   "instance": false,
+   "type": "real"
+  },
+  "vtl": {
+   "instance": false,
+   "type": "real"
+  },
+  "vtsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "vtss": {
+   "instance": false,
+   "type": "real"
+  },
+  "vtsswd": {
+   "instance": false,
+   "type": "real"
+  },
+  "vtsswgd": {
+   "instance": false,
+   "type": "real"
+  },
+  "vtsswgs": {
+   "instance": false,
+   "type": "real"
+  },
+  "vtssws": {
+   "instance": false,
+   "type": "real"
+  },
+  "w": {
+   "instance": true,
+   "type": "real"
+  },
+  "w0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wa0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wa1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wa2": {
+   "instance": false,
+   "type": "real"
+  },
+  "wacde": {
+   "instance": false,
+   "type": "real"
+  },
+  "wagidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "wags": {
+   "instance": false,
+   "type": "real"
+  },
+  "waigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "waigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "waigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "waigsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "walpha0": {
+   "instance": false,
+   "type": "real"
+  },
+  "walpha1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wat": {
+   "instance": false,
+   "type": "real"
+  },
+  "wb0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wb1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wbeta0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wbgidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "wbigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "wbigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "wbigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "wbigsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcdsc": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcdscb": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcdscd": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcf": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcgdl": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcgidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcgsl": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcigsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcit": {
+   "instance": false,
+   "type": "real"
+  },
+  "wckappad": {
+   "instance": false,
+   "type": "real"
+  },
+  "wckappas": {
+   "instance": false,
+   "type": "real"
+  },
+  "wclc": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcle": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdelta": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdrout": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdsub": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdvt0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdvt0w": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdvt1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdvt1w": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdvt2": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdvt2w": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdvtp0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdvtp1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdwb": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdwg": {
+   "instance": false,
+   "type": "real"
+  },
+  "web": {
+   "instance": false,
+   "type": "real"
+  },
+  "wec": {
+   "instance": false,
+   "type": "real"
+  },
+  "wegidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "weigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "weta0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wetab": {
+   "instance": false,
+   "type": "real"
+  },
+  "weu": {
+   "instance": false,
+   "type": "real"
+  },
+  "wfprout": {
+   "instance": false,
+   "type": "real"
+  },
+  "wgamma1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wgamma2": {
+   "instance": false,
+   "type": "real"
+  },
+  "wint": {
+   "instance": false,
+   "type": "real"
+  },
+  "wk1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wk2": {
+   "instance": false,
+   "type": "real"
+  },
+  "wk2we": {
+   "instance": false,
+   "type": "real"
+  },
+  "wk3": {
+   "instance": false,
+   "type": "real"
+  },
+  "wk3b": {
+   "instance": false,
+   "type": "real"
+  },
+  "wketa": {
+   "instance": false,
+   "type": "real"
+  },
+  "wkt1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wkt1l": {
+   "instance": false,
+   "type": "real"
+  },
+  "wkt2": {
+   "instance": false,
+   "type": "real"
+  },
+  "wku0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wku0we": {
+   "instance": false,
+   "type": "real"
+  },
+  "wkvth0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wkvth0we": {
+   "instance": false,
+   "type": "real"
+  },
+  "wl": {
+   "instance": false,
+   "type": "real"
+  },
+  "wlambda": {
+   "instance": false,
+   "type": "real"
+  },
+  "wlc": {
+   "instance": false,
+   "type": "real"
+  },
+  "wln": {
+   "instance": false,
+   "type": "real"
+  },
+  "wlod": {
+   "instance": false,
+   "type": "real"
+  },
+  "wlodku0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wlodvth": {
+   "instance": false,
+   "type": "real"
+  },
+  "wlp": {
+   "instance": false,
+   "type": "real"
+  },
+  "wlpe0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wlpeb": {
+   "instance": false,
+   "type": "real"
+  },
+  "wmax": {
+   "instance": false,
+   "type": "real"
+  },
+  "wmin": {
+   "instance": false,
+   "type": "real"
+  },
+  "wminv": {
+   "instance": false,
+   "type": "real"
+  },
+  "wmoin": {
+   "instance": false,
+   "type": "real"
+  },
+  "wndep": {
+   "instance": false,
+   "type": "real"
+  },
+  "wnfactor": {
+   "instance": false,
+   "type": "real"
+  },
+  "wngate": {
+   "instance": false,
+   "type": "real"
+  },
+  "wnigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "wnigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "wnigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "wnoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "wnsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "wnsub": {
+   "instance": false,
+   "type": "real"
+  },
+  "wntox": {
+   "instance": false,
+   "type": "real"
+  },
+  "wpclm": {
+   "instance": false,
+   "type": "real"
+  },
+  "wpdiblc1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wpdiblc2": {
+   "instance": false,
+   "type": "real"
+  },
+  "wpdiblcb": {
+   "instance": false,
+   "type": "real"
+  },
+  "wpdits": {
+   "instance": false,
+   "type": "real"
+  },
+  "wpditsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "wpemod": {
+   "instance": false,
+   "type": "real"
+  },
+  "wphin": {
+   "instance": false,
+   "type": "real"
+  },
+  "wpigcd": {
+   "instance": false,
+   "type": "real"
+  },
+  "wpoxedge": {
+   "instance": false,
+   "type": "real"
+  },
+  "wprt": {
+   "instance": false,
+   "type": "real"
+  },
+  "wprwb": {
+   "instance": false,
+   "type": "real"
+  },
+  "wprwg": {
+   "instance": false,
+   "type": "real"
+  },
+  "wpscbe1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wpscbe2": {
+   "instance": false,
+   "type": "real"
+  },
+  "wpvag": {
+   "instance": false,
+   "type": "real"
+  },
+  "wr": {
+   "instance": false,
+   "type": "real"
+  },
+  "wrdsw": {
+   "instance": false,
+   "type": "real"
+  },
+  "wrdw": {
+   "instance": false,
+   "type": "real"
+  },
+  "wrsw": {
+   "instance": false,
+   "type": "real"
+  },
+  "wtvfbsdoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "wtvoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "wu0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wua": {
+   "instance": false,
+   "type": "real"
+  },
+  "wua1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wub": {
+   "instance": false,
+   "type": "real"
+  },
+  "wub1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wuc": {
+   "instance": false,
+   "type": "real"
+  },
+  "wuc1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wud": {
+   "instance": false,
+   "type": "real"
+  },
+  "wud1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wup": {
+   "instance": false,
+   "type": "real"
+  },
+  "wute": {
+   "instance": false,
+   "type": "real"
+  },
+  "wvbm": {
+   "instance": false,
+   "type": "real"
+  },
+  "wvbx": {
+   "instance": false,
+   "type": "real"
+  },
+  "wvfb": {
+   "instance": false,
+   "type": "real"
+  },
+  "wvfbcv": {
+   "instance": false,
+   "type": "real"
+  },
+  "wvfbsdoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "wvoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "wvoffcv": {
+   "instance": false,
+   "type": "real"
+  },
+  "wvsat": {
+   "instance": false,
+   "type": "real"
+  },
+  "wvth0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wvtho": {
+   "alias_of": "wvth0",
+   "instance": false,
+   "type": "real"
+  },
+  "wvtl": {
+   "instance": false,
+   "type": "real"
+  },
+  "ww": {
+   "instance": false,
+   "type": "real"
+  },
+  "ww0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wwc": {
+   "instance": false,
+   "type": "real"
+  },
+  "wwl": {
+   "instance": false,
+   "type": "real"
+  },
+  "wwlc": {
+   "instance": false,
+   "type": "real"
+  },
+  "wwn": {
+   "instance": false,
+   "type": "real"
+  },
+  "wwr": {
+   "instance": false,
+   "type": "real"
+  },
+  "wxj": {
+   "instance": false,
+   "type": "real"
+  },
+  "wxn": {
+   "instance": false,
+   "type": "real"
+  },
+  "wxrcrg1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wxrcrg2": {
+   "instance": false,
+   "type": "real"
+  },
+  "wxt": {
+   "instance": false,
+   "type": "real"
+  },
+  "xgl": {
+   "instance": false,
+   "type": "real"
+  },
+  "xgw": {
+   "instance": false,
+   "type": "real"
+  },
+  "xj": {
+   "instance": false,
+   "type": "real"
+  },
+  "xjbvd": {
+   "instance": false,
+   "type": "real"
+  },
+  "xjbvs": {
+   "instance": false,
+   "type": "real"
+  },
+  "xl": {
+   "instance": false,
+   "type": "real"
+  },
+  "xn": {
+   "instance": false,
+   "type": "real"
+  },
+  "xpart": {
+   "instance": false,
+   "type": "real"
+  },
+  "xrcrg1": {
+   "instance": false,
+   "type": "real"
+  },
+  "xrcrg2": {
+   "instance": false,
+   "type": "real"
+  },
+  "xt": {
+   "instance": false,
+   "type": "real"
+  },
+  "xtid": {
+   "instance": false,
+   "type": "real"
+  },
+  "xtis": {
+   "instance": false,
+   "type": "real"
+  },
+  "xtsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "xtss": {
+   "instance": false,
+   "type": "real"
+  },
+  "xtsswd": {
+   "instance": false,
+   "type": "real"
+  },
+  "xtsswgd": {
+   "instance": false,
+   "type": "real"
+  },
+  "xtsswgs": {
+   "instance": false,
+   "type": "real"
+  },
+  "xtssws": {
+   "instance": false,
+   "type": "real"
+  },
+  "xw": {
+   "instance": false,
+   "type": "real"
+  }
+ },
+ "sp_bsim4v8": {
+  "a0": {
+   "instance": false,
+   "type": "real"
+  },
+  "a1": {
+   "instance": false,
+   "type": "real"
+  },
+  "a2": {
+   "instance": false,
+   "type": "real"
+  },
+  "acde": {
+   "instance": false,
+   "type": "real"
+  },
+  "acnqsmod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "ad": {
+   "instance": true,
+   "type": "real"
+  },
+  "ados": {
+   "instance": false,
+   "type": "real"
+  },
+  "af": {
+   "instance": false,
+   "type": "real"
+  },
+  "agidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "agisl": {
+   "instance": false,
+   "type": "real"
+  },
+  "ags": {
+   "instance": false,
+   "type": "real"
+  },
+  "aigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "aigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "aigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "aigd": {
+   "instance": false,
+   "type": "real"
+  },
+  "aigs": {
+   "instance": false,
+   "type": "real"
+  },
+  "aigsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "alpha0": {
+   "instance": false,
+   "type": "real"
+  },
+  "alpha1": {
+   "instance": false,
+   "type": "real"
+  },
+  "as": {
+   "instance": true,
+   "type": "real"
+  },
+  "at": {
+   "instance": false,
+   "type": "real"
+  },
+  "b0": {
+   "instance": false,
+   "type": "real"
+  },
+  "b1": {
+   "instance": false,
+   "type": "real"
+  },
+  "bdos": {
+   "instance": false,
+   "type": "real"
+  },
+  "beta0": {
+   "instance": false,
+   "type": "real"
+  },
+  "bg0sub": {
+   "instance": false,
+   "type": "real"
+  },
+  "bgidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "bgisl": {
+   "instance": false,
+   "type": "real"
+  },
+  "bigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "bigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "bigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "bigd": {
+   "instance": false,
+   "type": "real"
+  },
+  "bigs": {
+   "instance": false,
+   "type": "real"
+  },
+  "bigsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "binunit": {
+   "instance": false,
+   "type": "integer"
+  },
+  "bvd": {
+   "instance": false,
+   "type": "real"
+  },
+  "bvs": {
+   "instance": false,
+   "type": "real"
+  },
+  "capmod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "cdsc": {
+   "instance": false,
+   "type": "real"
+  },
+  "cdscb": {
+   "instance": false,
+   "type": "real"
+  },
+  "cdscd": {
+   "instance": false,
+   "type": "real"
+  },
+  "cf": {
+   "instance": false,
+   "type": "real"
+  },
+  "cgbo": {
+   "instance": false,
+   "type": "real"
+  },
+  "cgdl": {
+   "instance": false,
+   "type": "real"
+  },
+  "cgdo": {
+   "instance": false,
+   "type": "real"
+  },
+  "cgidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "cgisl": {
+   "instance": false,
+   "type": "real"
+  },
+  "cgsl": {
+   "instance": false,
+   "type": "real"
+  },
+  "cgso": {
+   "instance": false,
+   "type": "real"
+  },
+  "cigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "cigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "cigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "cigd": {
+   "instance": false,
+   "type": "real"
+  },
+  "cigs": {
+   "instance": false,
+   "type": "real"
+  },
+  "cigsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "cit": {
+   "instance": false,
+   "type": "real"
+  },
+  "cjd": {
+   "instance": false,
+   "type": "real"
+  },
+  "cjs": {
+   "instance": false,
+   "type": "real"
+  },
+  "cjswd": {
+   "instance": false,
+   "type": "real"
+  },
+  "cjswgd": {
+   "instance": false,
+   "type": "real"
+  },
+  "cjswgs": {
+   "instance": false,
+   "type": "real"
+  },
+  "cjsws": {
+   "instance": false,
+   "type": "real"
+  },
+  "ckappad": {
+   "instance": false,
+   "type": "real"
+  },
+  "ckappas": {
+   "instance": false,
+   "type": "real"
+  },
+  "clc": {
+   "instance": false,
+   "type": "real"
+  },
+  "cle": {
+   "instance": false,
+   "type": "real"
+  },
+  "cvchargemod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "delta": {
+   "instance": false,
+   "type": "real"
+  },
+  "delvt0": {
+   "alias_of": "delvto",
+   "instance": true,
+   "type": "real"
+  },
+  "delvto": {
+   "instance": true,
+   "type": "real"
+  },
+  "diomod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "dlc": {
+   "instance": false,
+   "type": "real"
+  },
+  "dlcig": {
+   "instance": false,
+   "type": "real"
+  },
+  "dlcigd": {
+   "instance": false,
+   "type": "real"
+  },
+  "dmcg": {
+   "instance": false,
+   "type": "real"
+  },
+  "dmcgt": {
+   "instance": false,
+   "type": "real"
+  },
+  "dmci": {
+   "instance": false,
+   "type": "real"
+  },
+  "dmdg": {
+   "instance": false,
+   "type": "real"
+  },
+  "drout": {
+   "instance": false,
+   "type": "real"
+  },
+  "dsub": {
+   "instance": false,
+   "type": "real"
+  },
+  "dtemp": {
+   "instance": true,
+   "type": "real"
+  },
+  "dtox": {
+   "instance": false,
+   "type": "real"
+  },
+  "dvt0": {
+   "instance": false,
+   "type": "real"
+  },
+  "dvt0w": {
+   "instance": false,
+   "type": "real"
+  },
+  "dvt1": {
+   "instance": false,
+   "type": "real"
+  },
+  "dvt1w": {
+   "instance": false,
+   "type": "real"
+  },
+  "dvt2": {
+   "instance": false,
+   "type": "real"
+  },
+  "dvt2w": {
+   "instance": false,
+   "type": "real"
+  },
+  "dvtp0": {
+   "instance": false,
+   "type": "real"
+  },
+  "dvtp1": {
+   "instance": false,
+   "type": "real"
+  },
+  "dvtp2": {
+   "instance": false,
+   "type": "real"
+  },
+  "dvtp3": {
+   "instance": false,
+   "type": "real"
+  },
+  "dvtp4": {
+   "instance": false,
+   "type": "real"
+  },
+  "dvtp5": {
+   "instance": false,
+   "type": "real"
+  },
+  "dwb": {
+   "instance": false,
+   "type": "real"
+  },
+  "dwc": {
+   "instance": false,
+   "type": "real"
+  },
+  "dwg": {
+   "instance": false,
+   "type": "real"
+  },
+  "dwj": {
+   "instance": false,
+   "type": "real"
+  },
+  "easub": {
+   "instance": false,
+   "type": "real"
+  },
+  "ef": {
+   "instance": false,
+   "type": "real"
+  },
+  "egidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "egisl": {
+   "instance": false,
+   "type": "real"
+  },
+  "eigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "em": {
+   "instance": false,
+   "type": "real"
+  },
+  "eot": {
+   "instance": false,
+   "type": "real"
+  },
+  "epsrgate": {
+   "instance": false,
+   "type": "real"
+  },
+  "epsrox": {
+   "instance": false,
+   "type": "real"
+  },
+  "epsrsub": {
+   "instance": false,
+   "type": "real"
+  },
+  "eta0": {
+   "instance": false,
+   "type": "real"
+  },
+  "etab": {
+   "instance": false,
+   "type": "real"
+  },
+  "eu": {
+   "instance": false,
+   "type": "real"
+  },
+  "fgidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "fgisl": {
+   "instance": false,
+   "type": "real"
+  },
+  "fnoimod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "fprout": {
+   "instance": false,
+   "type": "real"
+  },
+  "gamma1": {
+   "instance": false,
+   "type": "real"
+  },
+  "gamma2": {
+   "instance": false,
+   "type": "real"
+  },
+  "gbmin": {
+   "instance": false,
+   "type": "real"
+  },
+  "geomod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "gidlclamp": {
+   "instance": false,
+   "type": "real"
+  },
+  "gidlmod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "idovvds": {
+   "instance": false,
+   "type": "real"
+  },
+  "igbmod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "igcmod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "ijthdfwd": {
+   "instance": false,
+   "type": "real"
+  },
+  "ijthdrev": {
+   "instance": false,
+   "type": "real"
+  },
+  "ijthsfwd": {
+   "instance": false,
+   "type": "real"
+  },
+  "ijthsrev": {
+   "instance": false,
+   "type": "real"
+  },
+  "instance_acnqsmod": {
+   "instance": true,
+   "type": "integer"
+  },
+  "instance_geomod": {
+   "instance": true,
+   "type": "integer"
+  },
+  "instance_min": {
+   "instance": true,
+   "type": "integer"
+  },
+  "instance_ngcon": {
+   "instance": true,
+   "type": "real"
+  },
+  "instance_rbdb": {
+   "instance": true,
+   "type": "real"
+  },
+  "instance_rbodymod": {
+   "instance": true,
+   "type": "integer"
+  },
+  "instance_rbpb": {
+   "instance": true,
+   "type": "real"
+  },
+  "instance_rbpd": {
+   "instance": true,
+   "type": "real"
+  },
+  "instance_rbps": {
+   "instance": true,
+   "type": "real"
+  },
+  "instance_rbsb": {
+   "instance": true,
+   "type": "real"
+  },
+  "instance_rgatemod": {
+   "instance": true,
+   "type": "integer"
+  },
+  "instance_rgeomod": {
+   "instance": true,
+   "type": "integer"
+  },
+  "instance_trnqsmod": {
+   "instance": true,
+   "type": "integer"
+  },
+  "instance_xgw": {
+   "instance": true,
+   "type": "real"
+  },
+  "jsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "jss": {
+   "instance": false,
+   "type": "real"
+  },
+  "jswd": {
+   "instance": false,
+   "type": "real"
+  },
+  "jswgd": {
+   "instance": false,
+   "type": "real"
+  },
+  "jswgs": {
+   "instance": false,
+   "type": "real"
+  },
+  "jsws": {
+   "instance": false,
+   "type": "real"
+  },
+  "jtsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "jtss": {
+   "instance": false,
+   "type": "real"
+  },
+  "jtsswd": {
+   "instance": false,
+   "type": "real"
+  },
+  "jtsswgd": {
+   "instance": false,
+   "type": "real"
+  },
+  "jtsswgs": {
+   "instance": false,
+   "type": "real"
+  },
+  "jtssws": {
+   "instance": false,
+   "type": "real"
+  },
+  "jtweff": {
+   "instance": false,
+   "type": "real"
+  },
+  "k1": {
+   "instance": false,
+   "type": "real"
+  },
+  "k2": {
+   "instance": false,
+   "type": "real"
+  },
+  "k2we": {
+   "instance": false,
+   "type": "real"
+  },
+  "k3": {
+   "instance": false,
+   "type": "real"
+  },
+  "k3b": {
+   "instance": false,
+   "type": "real"
+  },
+  "keta": {
+   "instance": false,
+   "type": "real"
+  },
+  "ketac": {
+   "instance": false,
+   "type": "real"
+  },
+  "kf": {
+   "instance": false,
+   "type": "real"
+  },
+  "kgidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "kgisl": {
+   "instance": false,
+   "type": "real"
+  },
+  "kt1": {
+   "instance": false,
+   "type": "real"
+  },
+  "kt1l": {
+   "instance": false,
+   "type": "real"
+  },
+  "kt2": {
+   "instance": false,
+   "type": "real"
+  },
+  "ku0": {
+   "instance": false,
+   "type": "real"
+  },
+  "ku0we": {
+   "instance": false,
+   "type": "real"
+  },
+  "kvsat": {
+   "instance": false,
+   "type": "real"
+  },
+  "kvth0": {
+   "instance": false,
+   "type": "real"
+  },
+  "kvth0we": {
+   "instance": false,
+   "type": "real"
+  },
+  "l": {
+   "instance": true,
+   "type": "real"
+  },
+  "la0": {
+   "instance": false,
+   "type": "real"
+  },
+  "la1": {
+   "instance": false,
+   "type": "real"
+  },
+  "la2": {
+   "instance": false,
+   "type": "real"
+  },
+  "lacde": {
+   "instance": false,
+   "type": "real"
+  },
+  "lagidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "lagisl": {
+   "instance": false,
+   "type": "real"
+  },
+  "lags": {
+   "instance": false,
+   "type": "real"
+  },
+  "laigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "laigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "laigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "laigd": {
+   "instance": false,
+   "type": "real"
+  },
+  "laigs": {
+   "instance": false,
+   "type": "real"
+  },
+  "laigsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "lalpha0": {
+   "instance": false,
+   "type": "real"
+  },
+  "lalpha1": {
+   "instance": false,
+   "type": "real"
+  },
+  "lambda": {
+   "instance": false,
+   "type": "real"
+  },
+  "lat": {
+   "instance": false,
+   "type": "real"
+  },
+  "lb0": {
+   "instance": false,
+   "type": "real"
+  },
+  "lb1": {
+   "instance": false,
+   "type": "real"
+  },
+  "lbeta0": {
+   "instance": false,
+   "type": "real"
+  },
+  "lbgidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "lbgisl": {
+   "instance": false,
+   "type": "real"
+  },
+  "lbigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "lbigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "lbigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "lbigd": {
+   "instance": false,
+   "type": "real"
+  },
+  "lbigs": {
+   "instance": false,
+   "type": "real"
+  },
+  "lbigsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "lc": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcdsc": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcdscb": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcdscd": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcf": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcgdl": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcgidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcgisl": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcgsl": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcigd": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcigs": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcigsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcit": {
+   "instance": false,
+   "type": "real"
+  },
+  "lckappad": {
+   "instance": false,
+   "type": "real"
+  },
+  "lckappas": {
+   "instance": false,
+   "type": "real"
+  },
+  "lclc": {
+   "instance": false,
+   "type": "real"
+  },
+  "lcle": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldelta": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldrout": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldsub": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldvt0": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldvt0w": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldvt1": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldvt1w": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldvt2": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldvt2w": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldvtp0": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldvtp1": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldvtp2": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldvtp3": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldvtp4": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldvtp5": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldwb": {
+   "instance": false,
+   "type": "real"
+  },
+  "ldwg": {
+   "instance": false,
+   "type": "real"
+  },
+  "leffeot": {
+   "instance": false,
+   "type": "real"
+  },
+  "legidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "legisl": {
+   "instance": false,
+   "type": "real"
+  },
+  "leigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "leta0": {
+   "instance": false,
+   "type": "real"
+  },
+  "letab": {
+   "instance": false,
+   "type": "real"
+  },
+  "leu": {
+   "instance": false,
+   "type": "real"
+  },
+  "lfgidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "lfgisl": {
+   "instance": false,
+   "type": "real"
+  },
+  "lfprout": {
+   "instance": false,
+   "type": "real"
+  },
+  "lgamma1": {
+   "instance": false,
+   "type": "real"
+  },
+  "lgamma2": {
+   "instance": false,
+   "type": "real"
+  },
+  "lint": {
+   "instance": false,
+   "type": "real"
+  },
+  "lintnoi": {
+   "instance": false,
+   "type": "real"
+  },
+  "lk1": {
+   "instance": false,
+   "type": "real"
+  },
+  "lk2": {
+   "instance": false,
+   "type": "real"
+  },
+  "lk2we": {
+   "instance": false,
+   "type": "real"
+  },
+  "lk3": {
+   "instance": false,
+   "type": "real"
+  },
+  "lk3b": {
+   "instance": false,
+   "type": "real"
+  },
+  "lketa": {
+   "instance": false,
+   "type": "real"
+  },
+  "lketac": {
+   "instance": false,
+   "type": "real"
+  },
+  "lkgidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "lkgisl": {
+   "instance": false,
+   "type": "real"
+  },
+  "lkt1": {
+   "instance": false,
+   "type": "real"
+  },
+  "lkt1l": {
+   "instance": false,
+   "type": "real"
+  },
+  "lkt2": {
+   "instance": false,
+   "type": "real"
+  },
+  "lku0": {
+   "instance": false,
+   "type": "real"
+  },
+  "lku0we": {
+   "instance": false,
+   "type": "real"
+  },
+  "lkvth0": {
+   "instance": false,
+   "type": "real"
+  },
+  "lkvth0we": {
+   "instance": false,
+   "type": "real"
+  },
+  "ll": {
+   "instance": false,
+   "type": "real"
+  },
+  "llambda": {
+   "instance": false,
+   "type": "real"
+  },
+  "llc": {
+   "instance": false,
+   "type": "real"
+  },
+  "lln": {
+   "instance": false,
+   "type": "real"
+  },
+  "llodku0": {
+   "instance": false,
+   "type": "real"
+  },
+  "llodvth": {
+   "instance": false,
+   "type": "real"
+  },
+  "llp": {
+   "instance": false,
+   "type": "real"
+  },
+  "llpe0": {
+   "instance": false,
+   "type": "real"
+  },
+  "llpeb": {
+   "instance": false,
+   "type": "real"
+  },
+  "lmax": {
+   "instance": false,
+   "type": "real"
+  },
+  "lmin": {
+   "instance": false,
+   "type": "real"
+  },
+  "lminv": {
+   "instance": false,
+   "type": "real"
+  },
+  "lminvcv": {
+   "instance": false,
+   "type": "real"
+  },
+  "lmoin": {
+   "instance": false,
+   "type": "real"
+  },
+  "lndep": {
+   "instance": false,
+   "type": "real"
+  },
+  "lnfactor": {
+   "instance": false,
+   "type": "real"
+  },
+  "lngate": {
+   "instance": false,
+   "type": "real"
+  },
+  "lnigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "lnigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "lnigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "lnoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "lnsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "lnsub": {
+   "instance": false,
+   "type": "real"
+  },
+  "lntox": {
+   "instance": false,
+   "type": "real"
+  },
+  "lodeta0": {
+   "instance": false,
+   "type": "real"
+  },
+  "lodk2": {
+   "instance": false,
+   "type": "real"
+  },
+  "lp": {
+   "instance": false,
+   "type": "real"
+  },
+  "lpclm": {
+   "instance": false,
+   "type": "real"
+  },
+  "lpdiblc1": {
+   "instance": false,
+   "type": "real"
+  },
+  "lpdiblc2": {
+   "instance": false,
+   "type": "real"
+  },
+  "lpdiblcb": {
+   "instance": false,
+   "type": "real"
+  },
+  "lpdits": {
+   "instance": false,
+   "type": "real"
+  },
+  "lpditsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "lpe0": {
+   "instance": false,
+   "type": "real"
+  },
+  "lpeb": {
+   "instance": false,
+   "type": "real"
+  },
+  "lphin": {
+   "instance": false,
+   "type": "real"
+  },
+  "lpigcd": {
+   "instance": false,
+   "type": "real"
+  },
+  "lpoxedge": {
+   "instance": false,
+   "type": "real"
+  },
+  "lprt": {
+   "instance": false,
+   "type": "real"
+  },
+  "lprwb": {
+   "instance": false,
+   "type": "real"
+  },
+  "lprwg": {
+   "instance": false,
+   "type": "real"
+  },
+  "lpscbe1": {
+   "instance": false,
+   "type": "real"
+  },
+  "lpscbe2": {
+   "instance": false,
+   "type": "real"
+  },
+  "lpvag": {
+   "instance": false,
+   "type": "real"
+  },
+  "lrdsw": {
+   "instance": false,
+   "type": "real"
+  },
+  "lrdw": {
+   "instance": false,
+   "type": "real"
+  },
+  "lrgidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "lrgisl": {
+   "instance": false,
+   "type": "real"
+  },
+  "lrsw": {
+   "instance": false,
+   "type": "real"
+  },
+  "lteta0": {
+   "instance": false,
+   "type": "real"
+  },
+  "ltnfactor": {
+   "instance": false,
+   "type": "real"
+  },
+  "ltvfbsdoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "ltvoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "ltvoffcv": {
+   "instance": false,
+   "type": "real"
+  },
+  "lu0": {
+   "instance": false,
+   "type": "real"
+  },
+  "lua": {
+   "instance": false,
+   "type": "real"
+  },
+  "lua1": {
+   "instance": false,
+   "type": "real"
+  },
+  "lub": {
+   "instance": false,
+   "type": "real"
+  },
+  "lub1": {
+   "instance": false,
+   "type": "real"
+  },
+  "luc": {
+   "instance": false,
+   "type": "real"
+  },
+  "luc1": {
+   "instance": false,
+   "type": "real"
+  },
+  "lucs": {
+   "instance": false,
+   "type": "real"
+  },
+  "lucste": {
+   "instance": false,
+   "type": "real"
+  },
+  "lud": {
+   "instance": false,
+   "type": "real"
+  },
+  "lud1": {
+   "instance": false,
+   "type": "real"
+  },
+  "lup": {
+   "instance": false,
+   "type": "real"
+  },
+  "lute": {
+   "instance": false,
+   "type": "real"
+  },
+  "lvbm": {
+   "instance": false,
+   "type": "real"
+  },
+  "lvbx": {
+   "instance": false,
+   "type": "real"
+  },
+  "lvfb": {
+   "instance": false,
+   "type": "real"
+  },
+  "lvfbcv": {
+   "instance": false,
+   "type": "real"
+  },
+  "lvfbsdoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "lvoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "lvoffcv": {
+   "instance": false,
+   "type": "real"
+  },
+  "lvsat": {
+   "instance": false,
+   "type": "real"
+  },
+  "lvth0": {
+   "instance": false,
+   "type": "real"
+  },
+  "lvtho": {
+   "alias_of": "lvth0",
+   "instance": false,
+   "type": "real"
+  },
+  "lvtl": {
+   "instance": false,
+   "type": "real"
+  },
+  "lw": {
+   "instance": false,
+   "type": "real"
+  },
+  "lw0": {
+   "instance": false,
+   "type": "real"
+  },
+  "lwc": {
+   "instance": false,
+   "type": "real"
+  },
+  "lwl": {
+   "instance": false,
+   "type": "real"
+  },
+  "lwlc": {
+   "instance": false,
+   "type": "real"
+  },
+  "lwn": {
+   "instance": false,
+   "type": "real"
+  },
+  "lwr": {
+   "instance": false,
+   "type": "real"
+  },
+  "lxj": {
+   "instance": false,
+   "type": "real"
+  },
+  "lxn": {
+   "instance": false,
+   "type": "real"
+  },
+  "lxrcrg1": {
+   "instance": false,
+   "type": "real"
+  },
+  "lxrcrg2": {
+   "instance": false,
+   "type": "real"
+  },
+  "lxt": {
+   "instance": false,
+   "type": "real"
+  },
+  "minv": {
+   "instance": false,
+   "type": "real"
+  },
+  "minvcv": {
+   "instance": false,
+   "type": "real"
+  },
+  "mjd": {
+   "instance": false,
+   "type": "real"
+  },
+  "mjs": {
+   "instance": false,
+   "type": "real"
+  },
+  "mjswd": {
+   "instance": false,
+   "type": "real"
+  },
+  "mjswgd": {
+   "instance": false,
+   "type": "real"
+  },
+  "mjswgs": {
+   "instance": false,
+   "type": "real"
+  },
+  "mjsws": {
+   "instance": false,
+   "type": "real"
+  },
+  "mobmod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "moin": {
+   "instance": false,
+   "type": "real"
+  },
+  "mtrlcompatmod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "mtrlmod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "mult_fn": {
+   "instance": true,
+   "type": "real"
+  },
+  "mult_i": {
+   "instance": true,
+   "type": "real"
+  },
+  "mult_q": {
+   "instance": true,
+   "type": "real"
+  },
+  "mulu0": {
+   "instance": true,
+   "type": "real"
+  },
+  "ndep": {
+   "instance": false,
+   "type": "real"
+  },
+  "nf": {
+   "instance": true,
+   "type": "real"
+  },
+  "nfactor": {
+   "instance": false,
+   "type": "real"
+  },
+  "ngate": {
+   "instance": false,
+   "type": "real"
+  },
+  "ngcon": {
+   "instance": false,
+   "type": "real"
+  },
+  "ni0sub": {
+   "instance": false,
+   "type": "real"
+  },
+  "nigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "nigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "nigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "njd": {
+   "instance": false,
+   "type": "real"
+  },
+  "njs": {
+   "instance": false,
+   "type": "real"
+  },
+  "njts": {
+   "instance": false,
+   "type": "real"
+  },
+  "njtsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "njtssw": {
+   "instance": false,
+   "type": "real"
+  },
+  "njtsswd": {
+   "instance": false,
+   "type": "real"
+  },
+  "njtsswg": {
+   "instance": false,
+   "type": "real"
+  },
+  "njtsswgd": {
+   "instance": false,
+   "type": "real"
+  },
+  "noff": {
+   "instance": false,
+   "type": "real"
+  },
+  "noia": {
+   "instance": false,
+   "type": "real"
+  },
+  "noib": {
+   "instance": false,
+   "type": "real"
+  },
+  "noic": {
+   "instance": false,
+   "type": "real"
+  },
+  "nrd": {
+   "instance": true,
+   "type": "real"
+  },
+  "nrs": {
+   "instance": true,
+   "type": "real"
+  },
+  "nsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "nsub": {
+   "instance": false,
+   "type": "real"
+  },
+  "ntnoi": {
+   "instance": false,
+   "type": "real"
+  },
+  "ntox": {
+   "instance": false,
+   "type": "real"
+  },
+  "pa0": {
+   "instance": false,
+   "type": "real"
+  },
+  "pa1": {
+   "instance": false,
+   "type": "real"
+  },
+  "pa2": {
+   "instance": false,
+   "type": "real"
+  },
+  "pacde": {
+   "instance": false,
+   "type": "real"
+  },
+  "pagidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "pagisl": {
+   "instance": false,
+   "type": "real"
+  },
+  "pags": {
+   "instance": false,
+   "type": "real"
+  },
+  "paigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "paigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "paigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "paigd": {
+   "instance": false,
+   "type": "real"
+  },
+  "paigs": {
+   "instance": false,
+   "type": "real"
+  },
+  "paigsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "palpha0": {
+   "instance": false,
+   "type": "real"
+  },
+  "palpha1": {
+   "instance": false,
+   "type": "real"
+  },
+  "paramchk": {
+   "instance": false,
+   "type": "integer"
+  },
+  "pat": {
+   "instance": false,
+   "type": "real"
+  },
+  "pb0": {
+   "instance": false,
+   "type": "real"
+  },
+  "pb1": {
+   "instance": false,
+   "type": "real"
+  },
+  "pbd": {
+   "instance": false,
+   "type": "real"
+  },
+  "pbeta0": {
+   "instance": false,
+   "type": "real"
+  },
+  "pbgidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "pbgisl": {
+   "instance": false,
+   "type": "real"
+  },
+  "pbigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "pbigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "pbigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "pbigd": {
+   "instance": false,
+   "type": "real"
+  },
+  "pbigs": {
+   "instance": false,
+   "type": "real"
+  },
+  "pbigsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "pbs": {
+   "instance": false,
+   "type": "real"
+  },
+  "pbswd": {
+   "instance": false,
+   "type": "real"
+  },
+  "pbswgd": {
+   "instance": false,
+   "type": "real"
+  },
+  "pbswgs": {
+   "instance": false,
+   "type": "real"
+  },
+  "pbsws": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcdsc": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcdscb": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcdscd": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcf": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcgdl": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcgidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcgisl": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcgsl": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcigd": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcigs": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcigsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcit": {
+   "instance": false,
+   "type": "real"
+  },
+  "pckappad": {
+   "instance": false,
+   "type": "real"
+  },
+  "pckappas": {
+   "instance": false,
+   "type": "real"
+  },
+  "pclc": {
+   "instance": false,
+   "type": "real"
+  },
+  "pcle": {
+   "instance": false,
+   "type": "real"
+  },
+  "pclm": {
+   "instance": false,
+   "type": "real"
+  },
+  "pd": {
+   "instance": true,
+   "type": "real"
+  },
+  "pdelta": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdiblc1": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdiblc2": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdiblcb": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdits": {
+   "instance": false,
+   "type": "real"
+  },
+  "pditsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "pditsl": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdrout": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdsub": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdvt0": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdvt0w": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdvt1": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdvt1w": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdvt2": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdvt2w": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdvtp0": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdvtp1": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdvtp2": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdvtp3": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdvtp4": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdvtp5": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdwb": {
+   "instance": false,
+   "type": "real"
+  },
+  "pdwg": {
+   "instance": false,
+   "type": "real"
+  },
+  "pegidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "pegisl": {
+   "instance": false,
+   "type": "real"
+  },
+  "peigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "permod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "peta0": {
+   "instance": false,
+   "type": "real"
+  },
+  "petab": {
+   "instance": false,
+   "type": "real"
+  },
+  "peu": {
+   "instance": false,
+   "type": "real"
+  },
+  "pfgidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "pfgisl": {
+   "instance": false,
+   "type": "real"
+  },
+  "pfprout": {
+   "instance": false,
+   "type": "real"
+  },
+  "pgamma1": {
+   "instance": false,
+   "type": "real"
+  },
+  "pgamma2": {
+   "instance": false,
+   "type": "real"
+  },
+  "phig": {
+   "instance": false,
+   "type": "real"
+  },
+  "phin": {
+   "instance": false,
+   "type": "real"
+  },
+  "pigcd": {
+   "instance": false,
+   "type": "real"
+  },
+  "pk1": {
+   "instance": false,
+   "type": "real"
+  },
+  "pk2": {
+   "instance": false,
+   "type": "real"
+  },
+  "pk2we": {
+   "instance": false,
+   "type": "real"
+  },
+  "pk3": {
+   "instance": false,
+   "type": "real"
+  },
+  "pk3b": {
+   "instance": false,
+   "type": "real"
+  },
+  "pketa": {
+   "instance": false,
+   "type": "real"
+  },
+  "pketac": {
+   "instance": false,
+   "type": "real"
+  },
+  "pkgidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "pkgisl": {
+   "instance": false,
+   "type": "real"
+  },
+  "pkt1": {
+   "instance": false,
+   "type": "real"
+  },
+  "pkt1l": {
+   "instance": false,
+   "type": "real"
+  },
+  "pkt2": {
+   "instance": false,
+   "type": "real"
+  },
+  "pku0": {
+   "instance": false,
+   "type": "real"
+  },
+  "pku0we": {
+   "instance": false,
+   "type": "real"
+  },
+  "pkvth0": {
+   "instance": false,
+   "type": "real"
+  },
+  "pkvth0we": {
+   "instance": false,
+   "type": "real"
+  },
+  "plambda": {
+   "instance": false,
+   "type": "real"
+  },
+  "plp": {
+   "instance": false,
+   "type": "real"
+  },
+  "plpe0": {
+   "instance": false,
+   "type": "real"
+  },
+  "plpeb": {
+   "instance": false,
+   "type": "real"
+  },
+  "pminv": {
+   "instance": false,
+   "type": "real"
+  },
+  "pminvcv": {
+   "instance": false,
+   "type": "real"
+  },
+  "pmoin": {
+   "instance": false,
+   "type": "real"
+  },
+  "pndep": {
+   "instance": false,
+   "type": "real"
+  },
+  "pnfactor": {
+   "instance": false,
+   "type": "real"
+  },
+  "pngate": {
+   "instance": false,
+   "type": "real"
+  },
+  "pnigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "pnigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "pnigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "pnoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "pnsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "pnsub": {
+   "instance": false,
+   "type": "real"
+  },
+  "pntox": {
+   "instance": false,
+   "type": "real"
+  },
+  "poxedge": {
+   "instance": false,
+   "type": "real"
+  },
+  "ppclm": {
+   "instance": false,
+   "type": "real"
+  },
+  "ppdiblc1": {
+   "instance": false,
+   "type": "real"
+  },
+  "ppdiblc2": {
+   "instance": false,
+   "type": "real"
+  },
+  "ppdiblcb": {
+   "instance": false,
+   "type": "real"
+  },
+  "ppdits": {
+   "instance": false,
+   "type": "real"
+  },
+  "ppditsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "pphin": {
+   "instance": false,
+   "type": "real"
+  },
+  "ppigcd": {
+   "instance": false,
+   "type": "real"
+  },
+  "ppoxedge": {
+   "instance": false,
+   "type": "real"
+  },
+  "pprt": {
+   "instance": false,
+   "type": "real"
+  },
+  "pprwb": {
+   "instance": false,
+   "type": "real"
+  },
+  "pprwg": {
+   "instance": false,
+   "type": "real"
+  },
+  "ppscbe1": {
+   "instance": false,
+   "type": "real"
+  },
+  "ppscbe2": {
+   "instance": false,
+   "type": "real"
+  },
+  "ppvag": {
+   "instance": false,
+   "type": "real"
+  },
+  "prdsw": {
+   "instance": false,
+   "type": "real"
+  },
+  "prdw": {
+   "instance": false,
+   "type": "real"
+  },
+  "prgidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "prgisl": {
+   "instance": false,
+   "type": "real"
+  },
+  "prsw": {
+   "instance": false,
+   "type": "real"
+  },
+  "prt": {
+   "instance": false,
+   "type": "real"
+  },
+  "prwb": {
+   "instance": false,
+   "type": "real"
+  },
+  "prwg": {
+   "instance": false,
+   "type": "real"
+  },
+  "ps": {
+   "instance": true,
+   "type": "real"
+  },
+  "pscbe1": {
+   "instance": false,
+   "type": "real"
+  },
+  "pscbe2": {
+   "instance": false,
+   "type": "real"
+  },
+  "pteta0": {
+   "instance": false,
+   "type": "real"
+  },
+  "ptnfactor": {
+   "instance": false,
+   "type": "real"
+  },
+  "ptvfbsdoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "ptvoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "ptvoffcv": {
+   "instance": false,
+   "type": "real"
+  },
+  "pu0": {
+   "instance": false,
+   "type": "real"
+  },
+  "pua": {
+   "instance": false,
+   "type": "real"
+  },
+  "pua1": {
+   "instance": false,
+   "type": "real"
+  },
+  "pub": {
+   "instance": false,
+   "type": "real"
+  },
+  "pub1": {
+   "instance": false,
+   "type": "real"
+  },
+  "puc": {
+   "instance": false,
+   "type": "real"
+  },
+  "puc1": {
+   "instance": false,
+   "type": "real"
+  },
+  "pucs": {
+   "instance": false,
+   "type": "real"
+  },
+  "pucste": {
+   "instance": false,
+   "type": "real"
+  },
+  "pud": {
+   "instance": false,
+   "type": "real"
+  },
+  "pud1": {
+   "instance": false,
+   "type": "real"
+  },
+  "pup": {
+   "instance": false,
+   "type": "real"
+  },
+  "pute": {
+   "instance": false,
+   "type": "real"
+  },
+  "pvag": {
+   "instance": false,
+   "type": "real"
+  },
+  "pvbm": {
+   "instance": false,
+   "type": "real"
+  },
+  "pvbx": {
+   "instance": false,
+   "type": "real"
+  },
+  "pvfb": {
+   "instance": false,
+   "type": "real"
+  },
+  "pvfbcv": {
+   "instance": false,
+   "type": "real"
+  },
+  "pvfbsdoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "pvoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "pvoffcv": {
+   "instance": false,
+   "type": "real"
+  },
+  "pvsat": {
+   "instance": false,
+   "type": "real"
+  },
+  "pvth0": {
+   "instance": false,
+   "type": "real"
+  },
+  "pvtho": {
+   "alias_of": "pvth0",
+   "instance": false,
+   "type": "real"
+  },
+  "pvtl": {
+   "instance": false,
+   "type": "real"
+  },
+  "pw0": {
+   "instance": false,
+   "type": "real"
+  },
+  "pwr": {
+   "instance": false,
+   "type": "real"
+  },
+  "pxj": {
+   "instance": false,
+   "type": "real"
+  },
+  "pxn": {
+   "instance": false,
+   "type": "real"
+  },
+  "pxrcrg1": {
+   "instance": false,
+   "type": "real"
+  },
+  "pxrcrg2": {
+   "instance": false,
+   "type": "real"
+  },
+  "pxt": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbdb": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbdbx0": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbdby0": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbodymod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "rbpb": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpbx0": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpbxl": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpbxnf": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpbxw": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpby0": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpbyl": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpbynf": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpbyw": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpd": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpd0": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpdl": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpdnf": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpdw": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbps": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbps0": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpsl": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpsnf": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbpsw": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbsb": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbsbx0": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbsby0": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbsdbxl": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbsdbxnf": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbsdbxw": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbsdbyl": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbsdbynf": {
+   "instance": false,
+   "type": "real"
+  },
+  "rbsdbyw": {
+   "instance": false,
+   "type": "real"
+  },
+  "rdsmod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "rdsw": {
+   "instance": false,
+   "type": "real"
+  },
+  "rdswmin": {
+   "instance": false,
+   "type": "real"
+  },
+  "rdw": {
+   "instance": false,
+   "type": "real"
+  },
+  "rdwmin": {
+   "instance": false,
+   "type": "real"
+  },
+  "rgatemod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "rgidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "rgisl": {
+   "instance": false,
+   "type": "real"
+  },
+  "rnoia": {
+   "instance": false,
+   "type": "real"
+  },
+  "rnoib": {
+   "instance": false,
+   "type": "real"
+  },
+  "rnoic": {
+   "instance": false,
+   "type": "real"
+  },
+  "rsh": {
+   "instance": false,
+   "type": "real"
+  },
+  "rshg": {
+   "instance": false,
+   "type": "real"
+  },
+  "rsw": {
+   "instance": false,
+   "type": "real"
+  },
+  "rswmin": {
+   "instance": false,
+   "type": "real"
+  },
+  "sa": {
+   "instance": true,
+   "type": "real"
+  },
+  "saref": {
+   "instance": false,
+   "type": "real"
+  },
+  "sb": {
+   "instance": true,
+   "type": "real"
+  },
+  "sbref": {
+   "instance": false,
+   "type": "real"
+  },
+  "sc": {
+   "instance": true,
+   "type": "real"
+  },
+  "sca": {
+   "instance": true,
+   "type": "real"
+  },
+  "scb": {
+   "instance": true,
+   "type": "real"
+  },
+  "scc": {
+   "instance": true,
+   "type": "real"
+  },
+  "scref": {
+   "instance": false,
+   "type": "real"
+  },
+  "sd": {
+   "instance": true,
+   "type": "real"
+  },
+  "steta0": {
+   "instance": false,
+   "type": "real"
+  },
+  "stk2": {
+   "instance": false,
+   "type": "real"
+  },
+  "tbgasub": {
+   "instance": false,
+   "type": "real"
+  },
+  "tbgbsub": {
+   "instance": false,
+   "type": "real"
+  },
+  "tcj": {
+   "instance": false,
+   "type": "real"
+  },
+  "tcjsw": {
+   "instance": false,
+   "type": "real"
+  },
+  "tcjswg": {
+   "instance": false,
+   "type": "real"
+  },
+  "tempeot": {
+   "instance": false,
+   "type": "real"
+  },
+  "tempmod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "teta0": {
+   "instance": false,
+   "type": "real"
+  },
+  "tku0": {
+   "instance": false,
+   "type": "real"
+  },
+  "tnfactor": {
+   "instance": false,
+   "type": "real"
+  },
+  "tnjts": {
+   "instance": false,
+   "type": "real"
+  },
+  "tnjtsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "tnjtssw": {
+   "instance": false,
+   "type": "real"
+  },
+  "tnjtsswd": {
+   "instance": false,
+   "type": "real"
+  },
+  "tnjtsswg": {
+   "instance": false,
+   "type": "real"
+  },
+  "tnjtsswgd": {
+   "instance": false,
+   "type": "real"
+  },
+  "tnoia": {
+   "instance": false,
+   "type": "real"
+  },
+  "tnoib": {
+   "instance": false,
+   "type": "real"
+  },
+  "tnoic": {
+   "instance": false,
+   "type": "real"
+  },
+  "tnoimod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "tnom": {
+   "instance": false,
+   "type": "real"
+  },
+  "toxe": {
+   "instance": false,
+   "type": "real"
+  },
+  "toxm": {
+   "instance": false,
+   "type": "real"
+  },
+  "toxp": {
+   "instance": false,
+   "type": "real"
+  },
+  "toxref": {
+   "instance": false,
+   "type": "real"
+  },
+  "tpb": {
+   "instance": false,
+   "type": "real"
+  },
+  "tpbsw": {
+   "instance": false,
+   "type": "real"
+  },
+  "tpbswg": {
+   "instance": false,
+   "type": "real"
+  },
+  "trnqsmod": {
+   "instance": false,
+   "type": "integer"
+  },
+  "tvfbsdoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "tvoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "tvoffcv": {
+   "instance": false,
+   "type": "real"
+  },
+  "type": {
+   "instance": false,
+   "type": "integer"
+  },
+  "u0": {
+   "instance": false,
+   "type": "real"
+  },
+  "ua": {
+   "instance": false,
+   "type": "real"
+  },
+  "ua1": {
+   "instance": false,
+   "type": "real"
+  },
+  "ub": {
+   "instance": false,
+   "type": "real"
+  },
+  "ub1": {
+   "instance": false,
+   "type": "real"
+  },
+  "uc": {
+   "instance": false,
+   "type": "real"
+  },
+  "uc1": {
+   "instance": false,
+   "type": "real"
+  },
+  "ucs": {
+   "instance": false,
+   "type": "real"
+  },
+  "ucste": {
+   "instance": false,
+   "type": "real"
+  },
+  "ud": {
+   "instance": false,
+   "type": "real"
+  },
+  "ud1": {
+   "instance": false,
+   "type": "real"
+  },
+  "up": {
+   "instance": false,
+   "type": "real"
+  },
+  "ute": {
+   "instance": false,
+   "type": "real"
+  },
+  "vbd_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "vbdr_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "vbm": {
+   "instance": false,
+   "type": "real"
+  },
+  "vbs_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "vbsr_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "vbx": {
+   "instance": false,
+   "type": "real"
+  },
+  "vddeot": {
+   "instance": false,
+   "type": "real"
+  },
+  "vds_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "version": {
+   "instance": false,
+   "type": "string"
+  },
+  "vfb": {
+   "instance": false,
+   "type": "real"
+  },
+  "vfbcv": {
+   "instance": false,
+   "type": "real"
+  },
+  "vfbsdoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "vgb_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "vgbr_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "vgd_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "vgdr_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "vgs_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "vgsr_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "voff": {
+   "instance": false,
+   "type": "real"
+  },
+  "voffcv": {
+   "instance": false,
+   "type": "real"
+  },
+  "voffcvl": {
+   "instance": false,
+   "type": "real"
+  },
+  "voffl": {
+   "instance": false,
+   "type": "real"
+  },
+  "vsat": {
+   "instance": false,
+   "type": "real"
+  },
+  "vth0": {
+   "instance": false,
+   "type": "real"
+  },
+  "vtho": {
+   "alias_of": "vth0",
+   "instance": false,
+   "type": "real"
+  },
+  "vtl": {
+   "instance": false,
+   "type": "real"
+  },
+  "vtsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "vtss": {
+   "instance": false,
+   "type": "real"
+  },
+  "vtsswd": {
+   "instance": false,
+   "type": "real"
+  },
+  "vtsswgd": {
+   "instance": false,
+   "type": "real"
+  },
+  "vtsswgs": {
+   "instance": false,
+   "type": "real"
+  },
+  "vtssws": {
+   "instance": false,
+   "type": "real"
+  },
+  "w": {
+   "instance": true,
+   "type": "real"
+  },
+  "w0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wa0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wa1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wa2": {
+   "instance": false,
+   "type": "real"
+  },
+  "wacde": {
+   "instance": false,
+   "type": "real"
+  },
+  "wagidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "wagisl": {
+   "instance": false,
+   "type": "real"
+  },
+  "wags": {
+   "instance": false,
+   "type": "real"
+  },
+  "waigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "waigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "waigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "waigd": {
+   "instance": false,
+   "type": "real"
+  },
+  "waigs": {
+   "instance": false,
+   "type": "real"
+  },
+  "waigsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "walpha0": {
+   "instance": false,
+   "type": "real"
+  },
+  "walpha1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wat": {
+   "instance": false,
+   "type": "real"
+  },
+  "wb0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wb1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wbeta0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wbgidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "wbgisl": {
+   "instance": false,
+   "type": "real"
+  },
+  "wbigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "wbigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "wbigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "wbigd": {
+   "instance": false,
+   "type": "real"
+  },
+  "wbigs": {
+   "instance": false,
+   "type": "real"
+  },
+  "wbigsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcdsc": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcdscb": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcdscd": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcf": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcgdl": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcgidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcgisl": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcgsl": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcigd": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcigs": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcigsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcit": {
+   "instance": false,
+   "type": "real"
+  },
+  "wckappad": {
+   "instance": false,
+   "type": "real"
+  },
+  "wckappas": {
+   "instance": false,
+   "type": "real"
+  },
+  "wclc": {
+   "instance": false,
+   "type": "real"
+  },
+  "wcle": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdelta": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdrout": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdsub": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdvt0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdvt0w": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdvt1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdvt1w": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdvt2": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdvt2w": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdvtp0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdvtp1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdvtp2": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdvtp3": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdvtp4": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdvtp5": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdwb": {
+   "instance": false,
+   "type": "real"
+  },
+  "wdwg": {
+   "instance": false,
+   "type": "real"
+  },
+  "web": {
+   "instance": false,
+   "type": "real"
+  },
+  "wec": {
+   "instance": false,
+   "type": "real"
+  },
+  "weffeot": {
+   "instance": false,
+   "type": "real"
+  },
+  "wegidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "wegisl": {
+   "instance": false,
+   "type": "real"
+  },
+  "weigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "weta0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wetab": {
+   "instance": false,
+   "type": "real"
+  },
+  "weu": {
+   "instance": false,
+   "type": "real"
+  },
+  "wfgidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "wfgisl": {
+   "instance": false,
+   "type": "real"
+  },
+  "wfprout": {
+   "instance": false,
+   "type": "real"
+  },
+  "wgamma1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wgamma2": {
+   "instance": false,
+   "type": "real"
+  },
+  "wint": {
+   "instance": false,
+   "type": "real"
+  },
+  "wk1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wk2": {
+   "instance": false,
+   "type": "real"
+  },
+  "wk2we": {
+   "instance": false,
+   "type": "real"
+  },
+  "wk3": {
+   "instance": false,
+   "type": "real"
+  },
+  "wk3b": {
+   "instance": false,
+   "type": "real"
+  },
+  "wketa": {
+   "instance": false,
+   "type": "real"
+  },
+  "wketac": {
+   "instance": false,
+   "type": "real"
+  },
+  "wkgidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "wkgisl": {
+   "instance": false,
+   "type": "real"
+  },
+  "wkt1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wkt1l": {
+   "instance": false,
+   "type": "real"
+  },
+  "wkt2": {
+   "instance": false,
+   "type": "real"
+  },
+  "wku0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wku0we": {
+   "instance": false,
+   "type": "real"
+  },
+  "wkvth0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wkvth0we": {
+   "instance": false,
+   "type": "real"
+  },
+  "wl": {
+   "instance": false,
+   "type": "real"
+  },
+  "wlambda": {
+   "instance": false,
+   "type": "real"
+  },
+  "wlc": {
+   "instance": false,
+   "type": "real"
+  },
+  "wln": {
+   "instance": false,
+   "type": "real"
+  },
+  "wlod": {
+   "instance": false,
+   "type": "real"
+  },
+  "wlodku0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wlodvth": {
+   "instance": false,
+   "type": "real"
+  },
+  "wlp": {
+   "instance": false,
+   "type": "real"
+  },
+  "wlpe0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wlpeb": {
+   "instance": false,
+   "type": "real"
+  },
+  "wmax": {
+   "instance": false,
+   "type": "real"
+  },
+  "wmin": {
+   "instance": false,
+   "type": "real"
+  },
+  "wminv": {
+   "instance": false,
+   "type": "real"
+  },
+  "wminvcv": {
+   "instance": false,
+   "type": "real"
+  },
+  "wmoin": {
+   "instance": false,
+   "type": "real"
+  },
+  "wndep": {
+   "instance": false,
+   "type": "real"
+  },
+  "wnfactor": {
+   "instance": false,
+   "type": "real"
+  },
+  "wnflag": {
+   "instance": true,
+   "type": "integer"
+  },
+  "wngate": {
+   "instance": false,
+   "type": "real"
+  },
+  "wnigbacc": {
+   "instance": false,
+   "type": "real"
+  },
+  "wnigbinv": {
+   "instance": false,
+   "type": "real"
+  },
+  "wnigc": {
+   "instance": false,
+   "type": "real"
+  },
+  "wnoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "wnsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "wnsub": {
+   "instance": false,
+   "type": "real"
+  },
+  "wntox": {
+   "instance": false,
+   "type": "real"
+  },
+  "wpclm": {
+   "instance": false,
+   "type": "real"
+  },
+  "wpdiblc1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wpdiblc2": {
+   "instance": false,
+   "type": "real"
+  },
+  "wpdiblcb": {
+   "instance": false,
+   "type": "real"
+  },
+  "wpdits": {
+   "instance": false,
+   "type": "real"
+  },
+  "wpditsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "wpemod": {
+   "instance": false,
+   "type": "real"
+  },
+  "wphin": {
+   "instance": false,
+   "type": "real"
+  },
+  "wpigcd": {
+   "instance": false,
+   "type": "real"
+  },
+  "wpoxedge": {
+   "instance": false,
+   "type": "real"
+  },
+  "wprt": {
+   "instance": false,
+   "type": "real"
+  },
+  "wprwb": {
+   "instance": false,
+   "type": "real"
+  },
+  "wprwg": {
+   "instance": false,
+   "type": "real"
+  },
+  "wpscbe1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wpscbe2": {
+   "instance": false,
+   "type": "real"
+  },
+  "wpvag": {
+   "instance": false,
+   "type": "real"
+  },
+  "wr": {
+   "instance": false,
+   "type": "real"
+  },
+  "wrdsw": {
+   "instance": false,
+   "type": "real"
+  },
+  "wrdw": {
+   "instance": false,
+   "type": "real"
+  },
+  "wrgidl": {
+   "instance": false,
+   "type": "real"
+  },
+  "wrgisl": {
+   "instance": false,
+   "type": "real"
+  },
+  "wrsw": {
+   "instance": false,
+   "type": "real"
+  },
+  "wteta0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wtnfactor": {
+   "instance": false,
+   "type": "real"
+  },
+  "wtvfbsdoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "wtvoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "wtvoffcv": {
+   "instance": false,
+   "type": "real"
+  },
+  "wu0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wua": {
+   "instance": false,
+   "type": "real"
+  },
+  "wua1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wub": {
+   "instance": false,
+   "type": "real"
+  },
+  "wub1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wuc": {
+   "instance": false,
+   "type": "real"
+  },
+  "wuc1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wucs": {
+   "instance": false,
+   "type": "real"
+  },
+  "wucste": {
+   "instance": false,
+   "type": "real"
+  },
+  "wud": {
+   "instance": false,
+   "type": "real"
+  },
+  "wud1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wup": {
+   "instance": false,
+   "type": "real"
+  },
+  "wute": {
+   "instance": false,
+   "type": "real"
+  },
+  "wvbm": {
+   "instance": false,
+   "type": "real"
+  },
+  "wvbx": {
+   "instance": false,
+   "type": "real"
+  },
+  "wvfb": {
+   "instance": false,
+   "type": "real"
+  },
+  "wvfbcv": {
+   "instance": false,
+   "type": "real"
+  },
+  "wvfbsdoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "wvoff": {
+   "instance": false,
+   "type": "real"
+  },
+  "wvoffcv": {
+   "instance": false,
+   "type": "real"
+  },
+  "wvsat": {
+   "instance": false,
+   "type": "real"
+  },
+  "wvth0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wvtho": {
+   "alias_of": "wvth0",
+   "instance": false,
+   "type": "real"
+  },
+  "wvtl": {
+   "instance": false,
+   "type": "real"
+  },
+  "ww": {
+   "instance": false,
+   "type": "real"
+  },
+  "ww0": {
+   "instance": false,
+   "type": "real"
+  },
+  "wwc": {
+   "instance": false,
+   "type": "real"
+  },
+  "wwl": {
+   "instance": false,
+   "type": "real"
+  },
+  "wwlc": {
+   "instance": false,
+   "type": "real"
+  },
+  "wwn": {
+   "instance": false,
+   "type": "real"
+  },
+  "wwr": {
+   "instance": false,
+   "type": "real"
+  },
+  "wxj": {
+   "instance": false,
+   "type": "real"
+  },
+  "wxn": {
+   "instance": false,
+   "type": "real"
+  },
+  "wxrcrg1": {
+   "instance": false,
+   "type": "real"
+  },
+  "wxrcrg2": {
+   "instance": false,
+   "type": "real"
+  },
+  "wxt": {
+   "instance": false,
+   "type": "real"
+  },
+  "xgl": {
+   "instance": false,
+   "type": "real"
+  },
+  "xgw": {
+   "instance": false,
+   "type": "real"
+  },
+  "xj": {
+   "instance": false,
+   "type": "real"
+  },
+  "xjbvd": {
+   "instance": false,
+   "type": "real"
+  },
+  "xjbvs": {
+   "instance": false,
+   "type": "real"
+  },
+  "xl": {
+   "instance": false,
+   "type": "real"
+  },
+  "xn": {
+   "instance": false,
+   "type": "real"
+  },
+  "xpart": {
+   "instance": false,
+   "type": "real"
+  },
+  "xrcrg1": {
+   "instance": false,
+   "type": "real"
+  },
+  "xrcrg2": {
+   "instance": false,
+   "type": "real"
+  },
+  "xt": {
+   "instance": false,
+   "type": "real"
+  },
+  "xtid": {
+   "instance": false,
+   "type": "real"
+  },
+  "xtis": {
+   "instance": false,
+   "type": "real"
+  },
+  "xtsd": {
+   "instance": false,
+   "type": "real"
+  },
+  "xtss": {
+   "instance": false,
+   "type": "real"
+  },
+  "xtsswd": {
+   "instance": false,
+   "type": "real"
+  },
+  "xtsswgd": {
+   "instance": false,
+   "type": "real"
+  },
+  "xtsswgs": {
+   "instance": false,
+   "type": "real"
+  },
+  "xtssws": {
+   "instance": false,
+   "type": "real"
+  },
+  "xw": {
+   "instance": false,
+   "type": "real"
+  }
+ },
+ "sp_capacitor": {
+  "bv_max": {
+   "instance": true,
+   "type": "real"
+  },
+  "c": {
+   "alias_of": "capacitance",
+   "instance": true,
+   "type": "real"
+  },
+  "cap": {
+   "alias_of": "capacitance",
+   "instance": true,
+   "type": "real"
+  },
+  "capacitance": {
+   "instance": true,
+   "type": "real"
+  },
+  "capsw": {
+   "alias_of": "cjsw",
+   "instance": false,
+   "type": "real"
+  },
+  "cj": {
+   "instance": false,
+   "type": "real"
+  },
+  "cjsw": {
+   "instance": false,
+   "type": "real"
+  },
+  "cox": {
+   "alias_of": "cj",
+   "instance": false,
+   "type": "real"
+  },
+  "defl": {
+   "instance": false,
+   "type": "real"
+  },
+  "defw": {
+   "instance": false,
+   "type": "real"
+  },
+  "del": {
+   "instance": false,
+   "type": "real"
+  },
+  "di": {
+   "instance": false,
+   "type": "real"
+  },
+  "dtemp": {
+   "instance": true,
+   "type": "real"
+  },
+  "l": {
+   "instance": true,
+   "type": "real"
+  },
+  "model_bv_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "model_cap": {
+   "instance": false,
+   "type": "real"
+  },
+  "model_l": {
+   "alias_of": "defl",
+   "instance": false,
+   "type": "real"
+  },
+  "model_tc1": {
+   "instance": false,
+   "type": "real"
+  },
+  "model_tc2": {
+   "instance": false,
+   "type": "real"
+  },
+  "model_w": {
+   "alias_of": "defw",
+   "instance": false,
+   "type": "real"
+  },
+  "narrow": {
+   "instance": false,
+   "type": "real"
+  },
+  "scale": {
+   "instance": true,
+   "type": "real"
+  },
+  "short": {
+   "instance": false,
+   "type": "real"
+  },
+  "tc1": {
+   "instance": true,
+   "type": "real"
+  },
+  "tc2": {
+   "instance": true,
+   "type": "real"
+  },
+  "temp": {
+   "instance": true,
+   "type": "real"
+  },
+  "thick": {
+   "instance": false,
+   "type": "real"
+  },
+  "tnom": {
+   "instance": false,
+   "type": "real"
+  },
+  "w": {
+   "instance": true,
+   "type": "real"
+  }
+ },
+ "sp_diode": {
+  "af": {
+   "instance": false,
+   "type": "real"
+  },
+  "area": {
+   "instance": true,
+   "type": "real"
+  },
+  "bv": {
+   "instance": false,
+   "type": "real"
+  },
+  "bv_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "cj": {
+   "alias_of": "cjo",
+   "instance": false,
+   "type": "real"
+  },
+  "cj0": {
+   "alias_of": "cjo",
+   "instance": false,
+   "type": "real"
+  },
+  "cjo": {
+   "instance": false,
+   "type": "real"
+  },
+  "cjp": {
+   "instance": false,
+   "type": "real"
+  },
+  "cjsw": {
+   "alias_of": "cjp",
+   "instance": false,
+   "type": "real"
+  },
+  "cta": {
+   "instance": false,
+   "type": "real"
+  },
+  "ctc": {
+   "alias_of": "cta",
+   "instance": false,
+   "type": "real"
+  },
+  "ctp": {
+   "instance": false,
+   "type": "real"
+  },
+  "dtemp": {
+   "instance": true,
+   "type": "real"
+  },
+  "eg": {
+   "instance": false,
+   "type": "real"
+  },
+  "fc": {
+   "instance": false,
+   "type": "real"
+  },
+  "fcs": {
+   "instance": false,
+   "type": "real"
+  },
+  "fv_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "gap1": {
+   "instance": false,
+   "type": "real"
+  },
+  "gap2": {
+   "instance": false,
+   "type": "real"
+  },
+  "ib": {
+   "alias_of": "ibv",
+   "instance": false,
+   "type": "real"
+  },
+  "ibv": {
+   "instance": false,
+   "type": "real"
+  },
+  "id_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "ik": {
+   "alias_of": "ikf",
+   "instance": false,
+   "type": "real"
+  },
+  "ikf": {
+   "instance": false,
+   "type": "real"
+  },
+  "ikp": {
+   "instance": false,
+   "type": "real"
+  },
+  "ikr": {
+   "instance": false,
+   "type": "real"
+  },
+  "is": {
+   "instance": false,
+   "type": "real"
+  },
+  "isr": {
+   "instance": false,
+   "type": "real"
+  },
+  "isw": {
+   "alias_of": "jsw",
+   "instance": false,
+   "type": "real"
+  },
+  "js": {
+   "alias_of": "is",
+   "instance": false,
+   "type": "real"
+  },
+  "jsw": {
+   "instance": false,
+   "type": "real"
+  },
+  "jtun": {
+   "instance": false,
+   "type": "real"
+  },
+  "jtunsw": {
+   "instance": false,
+   "type": "real"
+  },
+  "keg": {
+   "instance": false,
+   "type": "real"
+  },
+  "kf": {
+   "instance": false,
+   "type": "real"
+  },
+  "l": {
+   "instance": true,
+   "type": "real"
+  },
+  "level": {
+   "instance": false,
+   "type": "integer"
+  },
+  "lm": {
+   "instance": true,
+   "type": "real"
+  },
+  "lp": {
+   "instance": true,
+   "type": "real"
+  },
+  "m": {
+   "instance": false,
+   "type": "real"
+  },
+  "mj": {
+   "alias_of": "m",
+   "instance": false,
+   "type": "real"
+  },
+  "mjsw": {
+   "instance": false,
+   "type": "real"
+  },
+  "model_area": {
+   "instance": false,
+   "type": "real"
+  },
+  "model_lm": {
+   "instance": false,
+   "type": "real"
+  },
+  "model_lp": {
+   "instance": false,
+   "type": "real"
+  },
+  "model_pj": {
+   "instance": false,
+   "type": "real"
+  },
+  "model_wm": {
+   "instance": false,
+   "type": "real"
+  },
+  "model_wp": {
+   "instance": false,
+   "type": "real"
+  },
+  "n": {
+   "instance": false,
+   "type": "real"
+  },
+  "nbv": {
+   "instance": false,
+   "type": "real"
+  },
+  "nr": {
+   "instance": false,
+   "type": "real"
+  },
+  "ns": {
+   "instance": false,
+   "type": "real"
+  },
+  "ntun": {
+   "instance": false,
+   "type": "real"
+  },
+  "nz": {
+   "alias_of": "nbv",
+   "instance": false,
+   "type": "real"
+  },
+  "pb": {
+   "alias_of": "vj",
+   "instance": false,
+   "type": "real"
+  },
+  "pd_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "perim": {
+   "alias_of": "pj",
+   "instance": true,
+   "type": "real"
+  },
+  "php": {
+   "instance": false,
+   "type": "real"
+  },
+  "pj": {
+   "instance": true,
+   "type": "real"
+  },
+  "qpscale": {
+   "instance": false,
+   "type": "real"
+  },
+  "rs": {
+   "instance": false,
+   "type": "real"
+  },
+  "rsw": {
+   "instance": false,
+   "type": "real"
+  },
+  "tbv1": {
+   "alias_of": "tcv",
+   "instance": false,
+   "type": "real"
+  },
+  "tcv": {
+   "instance": false,
+   "type": "real"
+  },
+  "te_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "temp": {
+   "instance": true,
+   "type": "real"
+  },
+  "tlev": {
+   "instance": false,
+   "type": "integer"
+  },
+  "tlevc": {
+   "instance": false,
+   "type": "integer"
+  },
+  "tm1": {
+   "instance": false,
+   "type": "real"
+  },
+  "tm2": {
+   "instance": false,
+   "type": "real"
+  },
+  "tnom": {
+   "instance": false,
+   "type": "real"
+  },
+  "tpb": {
+   "instance": false,
+   "type": "real"
+  },
+  "tphp": {
+   "instance": false,
+   "type": "real"
+  },
+  "tref": {
+   "alias_of": "tnom",
+   "instance": false,
+   "type": "real"
+  },
+  "trs": {
+   "instance": false,
+   "type": "real"
+  },
+  "trs1": {
+   "alias_of": "trs",
+   "instance": false,
+   "type": "real"
+  },
+  "trs2": {
+   "instance": false,
+   "type": "real"
+  },
+  "tt": {
+   "instance": false,
+   "type": "real"
+  },
+  "ttt1": {
+   "instance": false,
+   "type": "real"
+  },
+  "ttt2": {
+   "instance": false,
+   "type": "real"
+  },
+  "tvj": {
+   "alias_of": "tpb",
+   "instance": false,
+   "type": "real"
+  },
+  "var": {
+   "alias_of": "bv",
+   "instance": false,
+   "type": "real"
+  },
+  "vb": {
+   "alias_of": "bv",
+   "instance": false,
+   "type": "real"
+  },
+  "vj": {
+   "instance": false,
+   "type": "real"
+  },
+  "vjsw": {
+   "alias_of": "php",
+   "instance": false,
+   "type": "real"
+  },
+  "vp": {
+   "instance": false,
+   "type": "real"
+  },
+  "vrb": {
+   "alias_of": "bv",
+   "instance": false,
+   "type": "real"
+  },
+  "w": {
+   "instance": true,
+   "type": "real"
+  },
+  "wm": {
+   "instance": true,
+   "type": "real"
+  },
+  "wp": {
+   "instance": true,
+   "type": "real"
+  },
+  "xm": {
+   "instance": false,
+   "type": "real"
+  },
+  "xoi": {
+   "instance": false,
+   "type": "real"
+  },
+  "xom": {
+   "instance": false,
+   "type": "real"
+  },
+  "xp": {
+   "instance": false,
+   "type": "real"
+  },
+  "xti": {
+   "instance": false,
+   "type": "real"
+  },
+  "xtitun": {
+   "instance": false,
+   "type": "real"
+  },
+  "xw": {
+   "instance": false,
+   "type": "real"
+  }
+ },
+ "sp_resistor": {
+  "af": {
+   "instance": false,
+   "type": "real"
+  },
+  "bv_max": {
+   "instance": true,
+   "type": "real"
+  },
+  "defw": {
+   "instance": false,
+   "type": "real"
+  },
+  "dlr": {
+   "alias_of": "short",
+   "instance": false,
+   "type": "real"
+  },
+  "dtemp": {
+   "instance": true,
+   "type": "real"
+  },
+  "dw": {
+   "alias_of": "narrow",
+   "instance": false,
+   "type": "real"
+  },
+  "ef": {
+   "instance": false,
+   "type": "real"
+  },
+  "kf": {
+   "instance": false,
+   "type": "real"
+  },
+  "l": {
+   "instance": true,
+   "type": "real"
+  },
+  "lf": {
+   "instance": false,
+   "type": "real"
+  },
+  "model_bv_max": {
+   "instance": false,
+   "type": "real"
+  },
+  "model_l": {
+   "instance": false,
+   "type": "real"
+  },
+  "model_r": {
+   "instance": false,
+   "type": "real"
+  },
+  "model_tc1": {
+   "instance": false,
+   "type": "real"
+  },
+  "model_tc2": {
+   "instance": false,
+   "type": "real"
+  },
+  "model_tce": {
+   "instance": false,
+   "type": "real"
+  },
+  "model_w": {
+   "alias_of": "defw",
+   "instance": false,
+   "type": "real"
+  },
+  "narrow": {
+   "instance": false,
+   "type": "real"
+  },
+  "noise": {
+   "alias_of": "noisy",
+   "instance": true,
+   "type": "integer"
+  },
+  "noisy": {
+   "instance": true,
+   "type": "integer"
+  },
+  "r": {
+   "alias_of": "resistance",
+   "instance": true,
+   "type": "real"
+  },
+  "res": {
+   "alias_of": "model_r",
+   "instance": false,
+   "type": "real"
+  },
+  "resistance": {
+   "instance": true,
+   "type": "real"
+  },
+  "rsh": {
+   "instance": false,
+   "type": "real"
+  },
+  "scale": {
+   "instance": true,
+   "type": "real"
+  },
+  "short": {
+   "instance": false,
+   "type": "real"
+  },
+  "tc": {
+   "instance": true,
+   "type": "real"
+  },
+  "tc1": {
+   "alias_of": "tc",
+   "instance": true,
+   "type": "real"
+  },
+  "tc1r": {
+   "alias_of": "model_tc1",
+   "instance": false,
+   "type": "real"
+  },
+  "tc2": {
+   "instance": true,
+   "type": "real"
+  },
+  "tc2r": {
+   "alias_of": "model_tc2",
+   "instance": false,
+   "type": "real"
+  },
+  "tce": {
+   "instance": true,
+   "type": "real"
+  },
+  "temp": {
+   "instance": true,
+   "type": "real"
+  },
+  "tnom": {
+   "instance": false,
+   "type": "real"
+  },
+  "w": {
+   "instance": true,
+   "type": "real"
+  },
+  "wf": {
+   "instance": false,
+   "type": "real"
+  }
+ }
+}

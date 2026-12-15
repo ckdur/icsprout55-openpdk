@@ -98,7 +98,8 @@ This is a list of known features that ECOS offer, and their state in this reposi
 ## Missing PDK features
 
 The vendor PDK (`icsprout55-pdk`) now includes the SPICE models (HSPICE, adapted for ngspice in
-`icsprout55/libs.tech/ngspice`, see `demo_sim`) and the Calibre DRC/LVS runsets, whose layer maps give the GDS
+`icsprout55/libs.tech/ngspice`, see `demo_sim`, and translated from there for VACASK in
+`icsprout55/libs.tech/vacask`, see `hacking/vacask/README.md`) and the Calibre DRC/LVS runsets, whose layer maps give the GDS
 layer and datatype of every layer. Still missing for a reliable implementation:
 
 - A complete DRC document, to check the translated rules against.
