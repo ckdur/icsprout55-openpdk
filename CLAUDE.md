@@ -105,10 +105,17 @@ cd demo_sim && ./run.sh
 ## Relationship to icsprout55-pdk
 
 `icsprout55-pdk` is both the vendor data submodule here and, as a fork, the repository that ships the PDK. The open
-tool views are kept in sync between the two: `icsprout55/libs.tech/<tool>` here is `<tool>/` there, `hacking/
-{cdl_convert,cdl_to_spice,calibre_layers_to_klayout_drc,layermap*}.py` and `hacking/layermap` are `scripts/`, and the
-three demos are copied verbatim. The fork's `make openpdk` does there what `install.sh` does here (9-track, generated
-libraries, `ics55io`; no vendor IO) and installs into `ics55/` (`PDK_NAME`), so `PDK_ROOT=<fork> PDK=ics55`.
+tool views are kept in sync between the two. Fork layout (2026-12-21, restructured): `icsprout55/libs.tech/<tool>` here is
+`tech/<tool>/` there (klayout, librelane, magic, netgen, kpex, xschem), `hacking/{cdl_convert,cdl_to_spice,
+calibre_layers_to_klayout_drc,layermap*}.py` and `hacking/layermap` are `tech/scripts/`, `libs.tech/{ngspice,vacask}` are
+`model/{ngspice,vacask}`, the three demos are `demo/<demo>/` (copied verbatim except `run.sh`, which finds the PDK from its
+location in the installed tree), `stdcell_gen/<lib>` is `IP/STD_cell/<lib>`, `iocell_gen/ics55io` is `IP/IO/ics55io`,
+and `stdcell_fixed/<lib>/filldens` is `IP/STD_cell/<vendor lib dir or generated lib>/filldens` (vendor dirs
+`ICsprout55_SC9T_BASIC_{S,H,L}VT`). The 7-track `ics55_LLSC_H7C*` libraries (`stdcell_fixed`, `librelane/ics55_LLSC_H7C*`) are
+not in the fork at all. The fork's `make openpdk` does there what `install.sh` does here (9-track, generated libraries,
+`ics55io`; no vendor IO) and installs into `ics55/` (`PDK_NAME`) with the repository layout (`IP/`, `model/`, `demo/`,
+`prtech/`, and `tech/` as `libs.tech/`, the one name LibreLane hardcodes), so `PDK_ROOT=<fork> PDK=ics55`; its config.tcl
+resolves cell views under `IP/` (no `libs.ref`). Demos run from the installed `ics55/demo/<demo>`.
 The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this repository only.
 
 **Rebased onto upstream's v2 rewrite (2026-12-21):** the ECOS team force-pushed `openecos-projects/icsprout55-pdk` `main` (18 commits,
