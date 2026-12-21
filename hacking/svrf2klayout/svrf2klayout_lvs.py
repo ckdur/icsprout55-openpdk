@@ -17,6 +17,14 @@ Run-time variables (klayout -rd):
   tapless=true          library regression of tap-less cells: implies hier=1 and ties
                         the wells to tapless_power (VDD) / tapless_ground (VSS) in each cell
   implicit_nets="A B CELL:C"   join nets with these labels by name (connect_implicit)
+  blackbox_cells="RE1 RE2"     black boxes (Ruby regexps, blank separated, whole cell name,
+                        case-insensitive): each placement of a matching cell is compared as
+                        one device with the cell's texts as terminals (schematic: the subcircuit
+                        instances), the content is not compared (svrf_lvs_runtime.rb
+                        sv_lvs_blackbox_prepare)
+  blackbox_ignore_cells="RE1 RE2"   black boxes (also matched by blackbox_cells) that are not
+                        compared at all, neither in the layout nor in the schematic (IO fillers /
+                        corners); their metal stays in the nets
   thr / threads
   no_compare=1          only extract
   soft_connect=hard     SCONNECT as hard connections (the former behaviour; the deck switch
@@ -207,7 +215,7 @@ if $log
   end
 end
 
-$sv_verbose = false
+$sv_verbose = ($sv_verbose_flag.to_s == "1")   # -rd sv_verbose_flag=1: per layer times (> 0.5 s)
 $sv_strict = false
 $sv_select = nil
 $sv_unselect = nil
@@ -220,6 +228,8 @@ $sv_switches = {{}}
 
 POSTLUDE = r'''
 sv_lvs_extract
+netlist   # force the extraction here (the phase log below times it)
+sv_lvs_phase("nets extracted")
 # RC_EXTRACT=TRUE: MOS WPE / LOD properties (SA SB SCA SCB SCC) per placed device
 $sv_rc_extract = ($RC_EXTRACT.to_s.upcase == "TRUE")
 if $sv_rc_extract && $sv_flat && !(($hier.to_s == "1") || sv_bool_opt($tapless))
@@ -276,6 +286,7 @@ if $schematic
   schematic(tmp, reader)
   schematic.top_circuit_count  # force reading
   File.delete(tmp) rescue nil
+  sv_lvs_phase("schematic read")
 end
 
 # Calibre compares flat (no HCELLs): flatten unless -rd hier=1.
@@ -283,15 +294,20 @@ end
 $sv_tapless = sv_bool_opt($tapless)
 $sv_hier = ($hier.to_s == "1") || $sv_tapless
 $sv_top_name = $topcell || source.cell_name
+# -rd blackbox_cells: each black-box placement becomes a device (both netlists)
+sv_lvs_blackbox_prepare(netlist, $schematic && $no_compare.to_s != "1" ? schematic : nil, $sv_top_name)
 if !$sv_hier
   tc = netlist.circuit_by_name($sv_top_name)
   # ERC: the names of the top-level nets (Calibre TEXT DEPTH PRIMARY), before flattening
   erc_labels = tc ? sv_erc_top_labels(tc) : {}
   netlist.flatten_circuits(netlist.each_circuit.select { |c| c != tc }) if tc
+  sv_lvs_phase("layout flattened")
   # SCONNECT: resolve the soft connections (SOFT diodes) the Calibre way
   sv_resolve_soft(netlist, true)
+  sv_lvs_phase("soft connections")
   # ERC (LVS EXECUTE ERC YES): own report, does not change the netlist or the verdict
   sv_erc_run(tc, erc_labels)
+  sv_lvs_phase("ERC")
   # LVS FILTER <device> OPEN: remove the devices
   sv_apply_filters(netlist)
 else
@@ -316,6 +332,7 @@ begin
 end
 netlist.purge
 netlist.purge_nets
+sv_lvs_phase("layout reduced")
 
 if $target_netlist
   target_netlist($target_netlist, write_spice(true, false), "Extracted by KLayout with the ICS55 LVS deck")
@@ -329,6 +346,15 @@ if $schematic && $no_compare.to_s != "1"
   schematic.combine_devices
   schematic.combine_devices if sv_reduce_split_gates(schematic) > 0
   schematic.purge
+  sv_lvs_phase("schematic flattened and reduced")
+  # a top circuit present in one netlist only (the layout one purged because it has no devices,
+  # or the schematic has no subcircuit of that name): align would flatten the other one away and
+  # the two empty netlists would "match"
+  sv_top_missing = nil
+  if netlist.circuit_by_name($sv_top_name).nil? != schematic.circuit_by_name($sv_top_name).nil?
+    sv_top_missing = netlist.circuit_by_name($sv_top_name) ? "the schematic has no circuit #{$sv_top_name}" :
+                     "the layout circuit #{$sv_top_name} is empty (no devices, nothing to compare)"
+  end
   align
   # TRACE PROPERTY of the Calibre deck: the traced properties with their tolerance (percent),
   # every other parameter is ignored
@@ -363,7 +389,17 @@ if $schematic && $no_compare.to_s != "1"
     # reduced schematic netlist as it is compared (debugging aid)
     schematic.write($schematic_out, RBA::NetlistSpiceWriter::new, "Reduced schematic")
   end
+  sv_lvs_phase("aligned")
   ok = compare
+  sv_lvs_phase("compare")
+  if sv_top_missing
+    log("ERROR : #{sv_top_missing}")
+    ok = false
+  end
+  unless $sv_bb_lvs_fail.empty?
+    log("ERROR : black-box texts that are no schematic pins: " + $sv_bb_lvs_fail.join("; "))
+    ok = false
+  end
   unless $sv_soft_fail.empty?
     log("ERROR : soft-connection conflicts leave separate texted nets (Calibre: different numbers of ports / nets): " +
         $sv_soft_fail.join("; "))
@@ -427,6 +463,13 @@ def generate(svrf, out, name='ICS55'):
     text += open(os.path.join(HERE, 'svrf_runtime.rb')).read() + '\n'
     text += open(os.path.join(HERE, 'svrf_lvs_runtime.rb')).read() + '\n'
     text += '$sv_G = SvScope.new(self, nil, "GLOBAL")\n'
+    # the GDS layers of every SVRF LAYER (-rd blackbox_cells: sv_lvs_blackbox_strip_layout)
+    lnames = []
+    P.walk_stmts(deck.stmts, lambda s, p: lnames.append(s[1]) if s[0] == 'layer' else None)
+    text += '$sv_layer_specs = {\n'
+    for ln in sorted(set(x.upper() for x in lnames)):
+        text += '  %s => %s,\n' % (rb_str(ln), repr([list(x) for x in g.layer_specs(ln)]))
+    text += '}\n'
     # device property programs (DMACRO ... [PROPERTY ...] and inline blocks of DEVICE statements)
     text += '\n# ---- device property programs (Calibre DMACRO [PROPERTY ...]) ----\n'
     for pname in sorted(deck.prop_macro_src):

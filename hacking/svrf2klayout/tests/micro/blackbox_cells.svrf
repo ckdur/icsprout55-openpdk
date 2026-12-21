@@ -1,0 +1,31 @@
+// -rd blackbox_cells test (blackbox_cells_test.py); layer numbers as in the vendor deck
+LAYER PO 2015
+LAYER MAP 41 DATATYPE 1 2015
+LAYER CT 2028
+LAYER MAP 72 DATATYPE 1 2028
+LAYER M2 2040
+LAYER MAP 82 DATATYPE 1 2040
+M2_S_1 {
+    @ M2 space < 0.1 (inside the black boxes and once at chip level)
+    EXT M2 < 0.1 ABUT < 90 SINGULAR REGION
+}
+M2_W_1 {
+    @ M2 width < 0.1 (cell SUBV: in the black boxes and once at chip level)
+    INT M2 < 0.1 ABUT < 90 SINGULAR REGION
+}
+CT_EN_1 {
+    @ CT must be inside PO (the black boxes have CT without PO, like the vendor IO GDS)
+    CT NOT INSIDE PO
+}
+PO_D_1_min {
+    @ whole chip (no WINDOW): 12 % over the extent, 18 % without the black boxes
+    DENSITY PO < 0.14 PRINT d1.log
+}
+PO_D_2_min {
+    @ window rule: only the windows over the black boxes (no PO) fail
+    DENSITY PO < 0.15 WINDOW 100 STEP 50 BACKUP PRINT d2min.log
+}
+PO_D_2_max {
+    @ window rule: the core windows (18 %) fail, never skipped
+    DENSITY PO > 0.17 WINDOW 100 STEP 50 BACKUP PRINT d2max.log
+}

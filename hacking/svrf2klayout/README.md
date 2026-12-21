@@ -131,6 +131,152 @@ The alternative inside the vendor deck, NODRC (`ics55_sealring.py --nodrc-densit
 window marker that lies completely inside NODRC (`... NOT INSIDE NODRC` on the merged windows),
 i.e. NODRC 100 um deep into the core, which also waives every NODRC-exempt rule there.
 
+**Black-box cells: `blackbox_cells="RE1 RE2 ..."` (DRC, antenna and LVS deck; default empty = no
+change).** For IO libraries whose GDS cannot be checked, e.g. the vendor ICS55 v2 IO
+`IC055L_GPIO3P3V_CDG` (no AA 2;1 and no gate poly 41;1: no IO transistor can be extracted, the
+front-end rules `CT_EN_1` ... fire inside every cell, Calibre too). Value: Ruby regular
+expressions separated by blanks, each matched against the **whole** cell name (`\A(?:RE)\z`),
+case-insensitive; the top cell is never a black box; an invalid expression stops the run. Example
+for the vendor IO cells without their bond pads:
+`-rd blackbox_cells='P(ANA|CUT|DBSDU|DISDU|OSCX|VDD|VSS|FILL|CLAMP|CORNER).*'` (quote it for the
+shell; in a LibreLane `*_DEFINES` dict it is one value).
+
+* DRC / antenna (`svrf_runtime.rb` `sv_blackbox_setup`): the geometry of every matching cell and of
+  everything below it (all layers, shapes and texts) is removed from every rule input: the deck's
+  default source is replaced by one that does not descend into these cells (KLayout
+  `DRCSource#select("-<cell>")`; a sub cell that is also placed outside a black box keeps those
+  placements). EXTENT (the layout bounding box), SRINGBLK for `density_edge` / `chip_level=auto`
+  and the CHIPBLK of the top cell are read as before; the KLayout-only chip rules (`chip_rules.rb`)
+  skip the black boxes too. Flat and deep mode, `jobs=N` (forwarded). The log names them:
+  `SVRF: blackbox_cells: 5 instance(s) black-boxed (...): PCORNER x1 PDBSDU x1 ...`.
+  * Windowed density rules: a window whose measured area (the window, or with `INSIDE OF LAYER` the
+    bound inside it) overlaps the bounding box of a black-box placement is not checked and takes no
+    part in a gradient comparison: the `density_edge=skip` mechanism, applied whatever
+    `density_edge` says (`sv_verbose_flag=1` logs `blackbox_cells: n of m windows not checked`).
+  * Whole-chip density rules (no WINDOW: `ACT_D_4`, `PO_D_1`): measured over the extent **minus**
+    the black-box placements (layer area and window area). Counting the black-box area as it is in
+    the GDS would count the IO ring as 0 % AA / PO (the vendor GDS has none) and fail `ACT_D_4_min`
+    on any small chip (a 0.9 mm die with a 120 um ring: ~50 % of the area).
+  * Dummy fill rules (`*DUM_S_*`) and the chip-level rules run unchanged on what is left; note
+    that the vendor IO cells carry CHIPBLK 351;12 as their cell boundary, which goes with them
+    (the die CHIPBLK of the top cell stays).
+  * Antenna deck: the same removal. The metal of the black boxes then does not count for the
+    antenna ratios of the nets connected to them (and the vendor GDS has no diffusion, i.e. no
+    diode, either way): treat the antenna result of nets that enter an IO cell as unchecked.
+* LVS (`svrf_lvs_runtime.rb` `sv_lvs_blackbox_prepare`), like a Calibre `LVS BOX` cell: the
+  extraction runs on the interconnect of the black boxes (below), so the chip geometry connects
+  to the black-box metal as drawn (rails through abutted cells, pin stubs). Then each top-most placement of a matching cell
+  becomes one device of the class `<CELL>` in the top circuit, whose terminal `<TEXT>` is the net
+  found under each text of the cell itself (depth 0, on the text layers of the deck's ATTACH
+  statements, probed on the attach layer; texts of one placement with the same name are one
+  terminal, their nets are joined). The texts of the black boxes do not name nets. In the
+  schematic every instance of a matching subcircuit becomes a device of the same class (terminals
+  = the `.SUBCKT` pins). The devices are compared by class and terminal nets: the content is not
+  compared, but the chip-level connectivity of every pin is (a wrong or missing net on a pin is a
+  mismatch). Details:
+  * the terminals are the schematic pins; a pin without a layout text, or whose net leaves the
+    cell nowhere, or whose net connects nothing else (no other device, no port), is an open
+    terminal; the same rule opens the schematic terminals whose net connects nothing else (the
+    `*_nc` nets of a netlister), so an unused IO pin compares as open on both sides;
+  * a layout text that is not a pin of the schematic subcircuit fails the compare
+    (`ERROR : black-box texts that are no schematic pins`);
+  * before any layer is read, the cells that are only placed inside black boxes keep the
+    interconnect layers only (`sv_lvs_blackbox_strip_layout`, in memory): the GDS layers the
+    conductors and cuts of the CONNECTs with a cut are derived from whose conductors carry texts
+    and are no seed / pin layer of a MOS, diode or BJT (nor joined to one without a cut), plus the
+    ATTACH text layers; for ICS55 M1 .. M5, T4M2, the vias, RDL / pad and their texts (the log
+    lists them). Front end, wells and markers of the black boxes are not read (the vendor IO
+    cells: ~97 k shapes on the 0.9 mm chip, among them every contact);
+  * the polygons of these interconnect layers with more than 512 points (`-rd break_points`) are
+    broken before the connectivity (`sv_lvs_break`): the rails of the abutted IO cells merge
+    into one polygon along the ring, and the net extraction tested every via against it
+    (quadratic: a row of 12 / 24 / 48 vendor IO cells took 27 / 111 / > 480 s, broken 9 / 19 /
+    40 s, the same netlist);
+  * devices left in the black-box circuits and everything below them are removed (deep run
+    mode: by hierarchy; `run_mode=flat`: the devices whose position lies inside a black-box
+    placement); their nets stay;
+  * ERC (`LVS EXECUTE ERC`): the black-box devices do not count as devices (their nets are
+    treated as without the option, where the vendor IO cells extract nothing); otherwise the
+    PATHCHK of the unlabelled ring nets flattened the whole ring metal;
+  * a matching layout cell without a schematic subcircuit of that name gets no device (only its
+    devices are removed); the bond pad cells are better not black-boxed (no texts, metal only);
+  * `blackbox_ignore_cells="RE ..."` (LVS only, same syntax; applies only to cells that
+    `blackbox_cells` matches too): those black boxes are not compared at all. Their placements
+    get no device in the layout and their subcircuit instances are removed from the schematic
+    (no device either); their metal stays in the extraction like that of every black box (ring
+    continuity through abutted fillers / corners), and their content is removed. Meant for the IO
+    fillers and corners (`P(FILL|CORNER).*`): they have no function, and a netlister may leave
+    their ring pins unconnected (LibreLane writes `_unconnected_*` on POC / VDDD / VSSD of the
+    vendor `PFILL*`), which with plain `blackbox_cells` (as with Calibre `LVS BOX`) is a device
+    mismatch and splits the ring nets. A wrongly connected filler / corner is therefore not seen
+    (by design); the pads stay compared. The log line `blackbox_ignore_cells: not compared:
+    layout cells ...; schematic subcircuits ...` and the counts `N placement(s) not compared` /
+    `N instance(s) not compared` show what was dropped;
+  * works with the deep extraction (default) and `run_mode=flat`; with `hier=1` the black-box
+    devices are created in the top circuit only (a black box placed below a hierarchical cell
+    that is compared on its own will not match).
+  * The vendor IO cells have texts for every pin on MET4 / MET3 / MET2 text layers (84;6 / 83;6 /
+    82;6: signal pins at the core edge, the ring rails at both cell edges, PAD on the pad pin), the
+    same names as the `.SUBCKT` pins of `IC055L_GPIO3P3V_CDG.cdl` (made LVS-ready by
+    `hacking/cdl_convert.py --lef`, which also adds the empty physical-only subcircuits PCORNER,
+    PFILL*, PAD_*). The extracted (hierarchical) circuits of these cells were no usable black boxes:
+    the abutted ring rails merge into the parent cell (the cell circuit has no rail nets and no rail
+    pins) and every via cluster that touches the merged rails becomes an unnamed pin (PCORNER 57527,
+    PDBSDU 10432); hence the probe based devices above instead of `Circuit#blank`.
+
+**This is signoff with a hole.** With `blackbox_cells` nothing inside the black boxes is checked:
+neither their layout (DRC, antenna, density inside their area) nor their devices (LVS), nor the
+interface between them and the chip: spacing / enclosure / overlap between chip shapes and
+black-box shapes, chip metal touching unlabelled black-box metal (LVS sees it only if it shorts
+two pins, as in the layout), density windows overlapping them, latch-up / well rules across the
+boundary. It relies on the vendor's signoff of the cells and on placing them as the vendor
+intends (abutment, pin access). Tests: `tests/micro/blackbox_cells_test.py [--compare-old REV]`
+(DRC: plain and density rules, nested / shared cells, case, lists, top / no match, deep, jobs=2,
+invalid value; unset = byte identical to the deck without the option) and
+`tests/blackbox/vendorio_test.py IO.gds PAD.gds IO_LVS.cdl` (vendor IO test layout from
+`mk_vendorio_test.py`: DRC / antenna / LVS with and without the option, LVS negative tests).
+
+Results 2026-12-21 (vendor `IC055L_GPIO3P3V_CDG_6M_0901.gds` + `IC055L_PAD_1P6M_5IM_T4M2.gds`;
+test top: PCORNER, PDBSDU + bond pad, PVDD1, PVSS1, PFILL10 abutted, MET2 / MET4 wires to the
+pins, one deliberate 0.05 um MET2 space at x 300; full deck, `chip_level off`, 4 threads):
+
+| run | result |
+|---|---|
+| DRC flat, no option | 149 s, 177268 markers in 21 rules, 177249 inside the IO cells (CT_EN_1 161986, CT_S_2 15143, NW1_R_1 120, density) |
+| DRC flat, `blackbox_cells=P(...).*` | 6 s, 5 markers: M2_S_1 1 + M2_S_2 2 (the deliberate space), ACT_D_4_min 1 + PO_D_1_min 1 (whole chip: the test die has no AA / PO outside the IO); 0 inside the IO cells; every density window over the ring skipped |
+| DRC deep, same option | 467 s, the same 5 markers |
+| antenna, without / with | 71 s / 2 s, 0 markers (no gate in the layout) |
+| LVS, no option | no match: the layout top circuit is empty (before the fix: a false "match", see the LVS options) |
+| LVS deep / flat, option | match (84 s / 18 s): 5 devices on both sides, 6 open terminals on both sides (unused PDBSDU pins: PD PU S0 S1 S2 ST) |
+| LVS, A / C of the PDBSDU swapped in the schematic | no match (deep and flat) |
+| LVS, ie wire missing in the layout | no match (deep and flat) |
+| LVS, PFILL10 without pin POC in the schematic | no match (the POC text is no schematic pin) |
+| LVS, PFILL10 wrongly connected in the schematic (`_unconnected_*`, VDD / VSS swapped) | no match |
+| LVS, `blackbox_ignore_cells=P(FILL\|CORNER).*` as well (2026-12-22) | match (deep 29 s / flat 9 s): 3 devices on both sides, 2 placements / 2 instances not compared |
+| the same, PFILL10 wrongly connected | match (ignored by design) |
+| the same, A / C of the PDBSDU swapped | no match (the pads stay compared) |
+
+LVS run time on a LibreLane chip with the vendor IO (2026-12-22: 0.9 mm, 255 black-boxed IO /
+filler placements, ~14 k std cells, 7930 FILLDENS64, two counter macros, dummy fill, seal ring;
+deep, no `threads`): before, more than 80 min without a result (the front-end derivations of the IO
+cells, then the via test against the ring-long rail polygons); now 27.5 min + 3 min to write the
+337 MB lvsdb, 6.0 GB peak. Phases: layers derived 498 s, devices 50 s, nets 844 s (KLayout's
+hierarchical clustering 818 s), `blackbox_cells` steps 5 s, flatten 6 s, soft connections 13 s,
+ERC 237 s (PATHCHK `GROUND && !POWER`: 1125 nets, 194 s), compare 1 s. The ics55io chip
+(`demo_chip`, no option, the same deck and machine) spent 284 s on the layers and more than
+21 min on the nets before it was stopped: what is left is the chip itself, not the black boxes.
+Result there: 4237 of 4255 devices match; the 18 IO fillers `IO_FILL_IO_{NORTH,WEST}_<n>_27000`
+are `_unconnected_` on POC / VDDD / VSSD in the flow's CDL while the abutted ring connects them,
+so IOVDD / IOVSS / POC / VDD / VSS mismatch: a schematic (flow) problem, not a deck one. With
+`blackbox_ignore_cells='P(FILL|CORNER).*'` (2026-12-22, same chip and inputs): **match**, 1590 s +
+~190 s lvsdb, 6.0 GB peak; 32 pad devices compared (16 open pins on both sides, was 16 / 70),
+223 filler / corner placements and instances not compared; 4032 devices and 2387 nets match
+(942 more with a warning, the decap internal nets), 3 SOFTCHK conflicts logged (`$I9168 | VSS`,
+not part of the verdict).
+
+Not done: Calibre with `LVS BOX` / a DRC black box for comparison, the antenna deck with gates
+connected to a black-box pin, `run_mode=flat` on the chip.
+
 Memory: `release=0` (keep every computed layer to the end, the former behaviour, for comparisons),
 `release_check=1` (check the static dependencies, see below), `mem_log=1` (resident memory and the
 layers held after every rule), `trim=0` (no `malloc_trim` after the GC).
@@ -240,6 +386,21 @@ Prints `INFO : Congratulations! Netlists match.` or `ERROR : Netlists don't matc
 * `implicit_nets="VDD VSS CELL:LABEL"` — joins nets carrying the same label by name
   (KLayout `connect_implicit`, the counterpart of Calibre `VIRTUAL CONNECT NAME`), e.g. the supply
   rails of a standalone IO cell.
+* `blackbox_cells="RE ..."` — black-box cells compared by their texted pins only (see "Black-box
+  cells" above).
+* `blackbox_ignore_cells="RE ..."` — black-box cells (also matched by `blackbox_cells`) left out of
+  the comparison on both sides, their metal still in the nets (IO fillers / corners, see above).
+* `sv_verbose_flag=1` — the time of every derived layer over 0.5 s and of every device extraction
+  over 0.5 s. Without it the log has one line per phase (`SVRF LVS: phase <name>: <s> (total,
+  rss, peak)`: layers derived, devices extracted, nets extracted, schematic read, the
+  `blackbox_cells` steps, flattened, soft connections, ERC, reduced, aligned, compare). KLayout
+  buffers its log when the output is no terminal: run it under `script -qefc "klayout ..."
+  /dev/null` to follow it live.
+* A top circuit that exists in one netlist only (the layout one is purged when it has no device,
+  e.g. a layout of vendor IO cells only; or the schematic has no subcircuit of the top cell's name)
+  fails the compare (`ERROR : the layout circuit TOP is empty ...` / `the schematic has no circuit
+  ...`). Before 2026-12-21 `align` flattened the other top circuit away and the two empty
+  netlists "matched".
 
 ## Regression suite
 

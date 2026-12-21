@@ -438,7 +438,8 @@ def sv_text(specs)
   return $sv_text_cache[key] if $sv_text_cache[key]
   r = nil
   specs.each do |l, d|
-    x = labels(l, d)
+    # LVS -rd blackbox_cells: the texts of the black boxes are their ports, not net names
+    x = $sv_label_source ? $sv_label_source.labels(l, d) : labels(l, d)
     r = r ? (r + x) : x
   end
   r ||= labels(9999, 9999)
@@ -454,6 +455,128 @@ def sv_text_all
   ly = source.layout
   specs = ly.layer_indexes.collect { |li| ly.get_info(li) }.collect { |i| [i.layer, i.datatype] }.uniq
   $sv_text_cache[:all] = sv_text(specs)
+end
+
+# ---------------------------------------------------------------------------
+# Black-box cells: -rd blackbox_cells="RE1 RE2 ..." (DRC and antenna decks)
+# ---------------------------------------------------------------------------
+# Ruby regular expressions separated by blanks, each matched against the WHOLE cell name,
+# case-insensitive (Calibre LVS COMPARE CASE NO; the SPICE reader upper-cases the schematic).
+# Every cell below the top cell whose name matches (never the top cell itself) is a black box:
+#  * its geometry and everything below it in the hierarchy (shapes and texts of every layer)
+#    is removed from every rule input: the default source of the deck is replaced by one that
+#    does not descend into these cells (DRCSource#select "-<cell>"; a sub cell that is also
+#    placed outside a black box keeps those placements). The layout itself, EXTENT and the
+#    marker layers read directly from it (SRINGBLK for density_edge / chip_level=auto) are
+#    unchanged; the KLayout-only chip rules (chip_rules.rb) skip the black boxes as well.
+#  * density: the windows of the windowed DENSITY rules whose measured area overlaps the
+#    bounding box of a black-box instance are not checked (as density_edge=skip does for
+#    SRINGBLK, independent of density_edge); the whole-chip rules (no WINDOW) measure the
+#    window minus the black-box instance boxes (layer area and window area), because the
+#    black-box content is not checked (the vendor IO GDS has no AA / PO at all: counting its
+#    area as empty would fail ACT_D_4 / PO_D_1 on any small chip).
+# Empty / unset (default): nothing changes.
+def sv_blackbox_patterns
+  return $sv_bb_patterns if $sv_bb_patterns
+  $sv_bb_patterns = $blackbox_cells.to_s.split(/\s+/).reject(&:empty?).collect do |p|
+    begin
+      Regexp.new("\\A(?:#{p})\\z", Regexp::IGNORECASE)
+    rescue RegexpError => ex
+      raise "blackbox_cells: invalid regular expression '#{p}': #{ex}"
+    end
+  end
+end
+
+sv_blackbox_patterns   # a bad -rd blackbox_cells stops the run here
+
+# cell index => name of the matching cells below top (not top itself)
+def sv_blackbox_match(ly, top)
+  pats = sv_blackbox_patterns
+  res = {}
+  return res if pats.empty?
+  top.called_cells.each do |ci|
+    n = ly.cell(ci).name
+    res[ci] = n if pats.any? { |r| r =~ n }
+  end
+  res
+end
+
+# Top-most placements of the black boxes: [boxes in top cell coordinates (cell bbox), count per name].
+# Only cells with a black box below them are walked (not the standard cell rows).
+def sv_blackbox_instances(ly, top, bb)
+  below = {}
+  ly.each_cell_bottom_up do |ci|
+    c = ly.cell(ci)
+    below[ci] = c.each_child_cell.any? { |cc| bb[cc] || below[cc] }
+  end
+  boxes = []
+  cnt = Hash.new(0)
+  walk = nil
+  walk = lambda do |c, t|
+    c.each_inst do |inst|
+      ci = inst.cell_index
+      next unless bb[ci] || below[ci]
+      cb = ly.cell(ci).bbox
+      inst.cell_inst.each_cplx_trans do |tr|
+        tt = t * tr
+        if bb[ci]
+          boxes << cb.transformed(tt) unless cb.empty?
+          cnt[bb[ci]] += 1
+        else
+          walk.call(ly.cell(ci), tt)
+        end
+      end
+    end
+  end
+  walk.call(top, RBA::ICplxTrans::new)
+  [boxes, cnt]
+end
+
+# Called once after the layout is loaded (DRC / antenna decks, not in the jobs=N parent).
+def sv_blackbox_setup
+  $sv_bb_cells = {}
+  $sv_bb_zone = nil
+  return if sv_blackbox_patterns.empty?
+  ly = source.layout
+  top = source.cell_obj
+  bb = sv_blackbox_match(ly, top)
+  if sv_blackbox_patterns.any? { |r| r =~ top.name }
+    log("SVRF: blackbox_cells: the top cell #{top.name} matches, it is never black-boxed")
+  end
+  if bb.empty?
+    log("SVRF: blackbox_cells=#{$blackbox_cells}: no cell below #{top.name} matches, nothing black-boxed")
+    return
+  end
+  $sv_bb_cells = bb
+  boxes, cnt = sv_blackbox_instances(ly, top, bb)
+  raise "SVRF: blackbox_cells needs the default source of the KLayout DRC engine (@def_source)" unless instance_variable_defined?(:@def_source)
+  # glob patterns of DRCSource#select: the exact names, special characters escaped
+  sel = bb.values.sort.collect { |n| "-" + sv_glob_escape(n) }
+  @def_source = @def_source.select(*sel)
+  z = RBA::Region::new
+  boxes.each { |b| z.insert(b) }
+  z.merge
+  $sv_bb_zone = z.is_empty? ? nil : z
+  nested = bb.values.reject { |n| cnt[n] > 0 }
+  log("SVRF: blackbox_cells: #{cnt.values.sum} instance(s) black-boxed (geometry removed from every rule input, " +
+      "density windows over them not checked): " + cnt.sort.collect { |n, k| "#{n} x#{k}" }.join(" ") +
+      (nested.empty? ? "" : "; only inside other black boxes: #{nested.sort.join(' ')}"))
+end
+
+# a cell name as a KLayout glob pattern (DRCSource#select, connect_implicit)
+def sv_glob_escape(n)
+  n.gsub(/([\\*?\[\]{}()|^$.+,])/) { "\\" + $1 }
+end
+
+# merged black-box instance boxes or nil
+def sv_blackbox_zone
+  $sv_bb_zone
+end
+
+# a RecursiveShapeIterator of the layout without the black boxes (chip_rules.rb)
+def sv_blackbox_iter(it)
+  it.unselect_cells($sv_bb_cells.keys) if $sv_bb_cells && !$sv_bb_cells.empty?
+  it
 end
 
 # ---------------------------------------------------------------------------
@@ -2513,12 +2636,20 @@ def sv_density(layers, cons, opts = {})
   $sv_density_cache ||= {}
   hit = $sv_density_cache[key]
   dens = hit ? hit[2] : nil
+  # -rd blackbox_cells: a whole-chip window measures the window minus the black-box instances
+  bbz = sv_blackbox_zone
   unless dens
     lidx = sv_area_index(l.data)
     bidx = bound ? sv_area_index(bound.data) : nil
     dens = {}
     boxes.each do |bx|
-      if bidx
+      if win.nil? && bbz
+        m = bidx ? sv_area_local(bidx, bx) : RBA::Region::new(bx)
+        m -= bbz
+        wa = m.area
+        next if wa <= 0
+        a = (sv_area_local(lidx, bx) & m).area
+      elsif bidx
         wr = sv_area_local(bidx, bx)
         wa = wr.area
         next if wa <= 0
@@ -2535,9 +2666,13 @@ def sv_density(layers, cons, opts = {})
   # -rd density_edge=skip: the windows whose measured area overlaps the seal ring are not
   # checked (with INSIDE OF LAYER: the bound inside the window; the metal *_D_1 bounds already
   # leave SRINGBLK out, as in Calibre, so their windows are kept)
-  zone = win ? sv_density_edge_zone : nil
-  zone = zone & bflat if zone && bflat
-  if zone && !zone.is_empty?
+  # -rd blackbox_cells: the same for the windows whose measured area overlaps a black-box
+  # instance (whatever density_edge says)
+  [[win ? sv_density_edge_zone : nil, "density_edge=skip"],
+   [win ? bbz : nil, "blackbox_cells"]].each do |zone, what|
+    next unless zone
+    zone = zone & bflat if bflat
+    next if zone.is_empty?
     wr = RBA::Region::new
     wr.merged_semantics = false
     dens.each_key { |bx| wr.insert(bx) }
@@ -2545,7 +2680,7 @@ def sv_density(layers, cons, opts = {})
     wr.overlapping(zone).each { |p| skip[p.bbox] = true }
     unless skip.empty?
       dens = dens.reject { |bx, _| skip[bx] }
-      log("SVRF: density_edge=skip: #{skip.size} of #{skip.size + dens.size} windows not checked") if $sv_verbose
+      log("SVRF: #{what}: #{skip.size} of #{skip.size + dens.size} windows not checked") if $sv_verbose
     end
   end
   if opts[:gradient]

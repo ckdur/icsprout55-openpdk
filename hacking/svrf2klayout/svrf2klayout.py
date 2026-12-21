@@ -25,6 +25,10 @@ Run-time variables (klayout -rd):
                                   rules overlapping SRINGBLK are not checked (deliberate deviation
                                   from Calibre, svrf_runtime.rb sv_density_edge_mode); check =
                                   Calibre (all parity scripts)
+  blackbox_cells                  "RE1 RE2 ...": Ruby regexps (blank separated, whole cell name,
+                                  case-insensitive); the matching cells and everything below them
+                                  are removed from every rule input, density windows over them are
+                                  not checked (svrf_runtime.rb sv_blackbox_setup). Default: none
   <SWITCH>=<value>                override any #DEFINE switch (e.g. OPEN_RECOMMENDED_ON=YES)
 """
 
@@ -645,6 +649,9 @@ PRELUDE = r'''# frozen_string_literal: false
 # gradients) that overlap the seal ring (SRINGBLK 354;13 / 354;12); without SRINGBLK nothing
 # is skipped, whole-chip density rules are always checked. -rd density_edge=check gives the
 # Calibre result (used by every comparison against Calibre).
+#
+# -rd blackbox_cells="RE ...": the matching cells (and everything below them) are not checked
+# (signoff with a hole: their content and their interface to the chip are not checked).
 # ============================================================================
 
 require 'time'
@@ -711,7 +718,7 @@ $sv_overrides = {{}}
 $sv_switches = {{}}
 {overrides}
 # options handed to the child processes of -rd jobs=N
-$sv_fwd_vars = %w[input topcell flat densityRules chip_level density_edge sv_verbose_flag strict break_points release release_check mem_log trim{fwd}]
+$sv_fwd_vars = %w[input topcell flat densityRules chip_level density_edge blackbox_cells sv_verbose_flag strict break_points release release_check mem_log trim{fwd}]
 if $densityRules && $densityRules.to_s.downcase == "false"
   $sv_overrides["DENSITY_RULES"] = "NO"
 end
@@ -825,6 +832,9 @@ def generate(svrf, out, name='ICS55', runtime=None, extra=None):
     fwd = ''.join(' ' + d for d in sorted(set(x.upper() for x in defines)))
     text = PRELUDE.format(name=name, src=os.path.basename(svrf), overrides='\n'.join(ov), fwd=fwd)
     text += rt + '\n'
+    # -rd blackbox_cells: replace the default source before any layer is read (not in the
+    # jobs=N parent, which reads no layout)
+    text += 'sv_blackbox_setup unless $sv_parent\n'
     chip = [n for n in g.rule_names if CHIP_LEVEL_RX.match(n)]
     extra_text = ''
     for e in extra or []:

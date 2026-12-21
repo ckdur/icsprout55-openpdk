@@ -9,7 +9,8 @@
 #   CHIPBLK 351;12 (CHIPEDGE = CHIPBLK OR HOLES CHIPBLK, as in the deck, but only the shapes of
 #   the top cell: the die outline; library cells carry CHIPBLK as their cell boundary, which
 #   would make every cell a "die"), SRINGBLK 354;13 (deck) and 354;12 (DRM layer table),
-#   register frame 183;4 (top cell and below).
+#   register frame 183;4 (top cell and below). The cells of -rd blackbox_cells are skipped
+#   (sv_blackbox_iter), as they are for the translated rules.
 
 SV_CR_CHIPBLK = [[351, 12]]
 SV_CR_SRINGBLK = [[354, 13], [354, 12]]
@@ -29,7 +30,7 @@ def sv_cr_region(specs, box = nil, top_only = false)
     next unless li
     it = box ? RBA::RecursiveShapeIterator.new(ly, top, li, box, true) : RBA::RecursiveShapeIterator.new(ly, top, li)
     it.max_depth = 0 if top_only
-    r += RBA::Region.new(it)
+    r += RBA::Region.new(sv_blackbox_iter(it))
   end
   r.merged
 end
@@ -64,7 +65,7 @@ sv_rule("SR_CORNER_1", "DRM 3.3.46.4: no layout in the 35 um corner triangles of
           info = ly.get_info(li)
           next if SV_CR_NOT_LAYOUT.call(info.layer, info.datatype)
           tri.each do |t|
-            res += RBA::Region.new(RBA::RecursiveShapeIterator.new(ly, source.cell_obj, li, t.bbox, true)) & RBA::Region.new(t)
+            res += RBA::Region.new(sv_blackbox_iter(RBA::RecursiveShapeIterator.new(ly, source.cell_obj, li, t.bbox, true))) & RBA::Region.new(t)
           end
         end
       end

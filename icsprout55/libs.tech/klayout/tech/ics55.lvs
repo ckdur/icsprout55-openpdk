@@ -40,7 +40,7 @@ if $log
   end
 end
 
-$sv_verbose = false
+$sv_verbose = ($sv_verbose_flag.to_s == "1")   # -rd sv_verbose_flag=1: per layer times (> 0.5 s)
 $sv_strict = false
 $sv_select = nil
 $sv_unselect = nil
@@ -516,7 +516,8 @@ def sv_text(specs)
   return $sv_text_cache[key] if $sv_text_cache[key]
   r = nil
   specs.each do |l, d|
-    x = labels(l, d)
+    # LVS -rd blackbox_cells: the texts of the black boxes are their ports, not net names
+    x = $sv_label_source ? $sv_label_source.labels(l, d) : labels(l, d)
     r = r ? (r + x) : x
   end
   r ||= labels(9999, 9999)
@@ -532,6 +533,128 @@ def sv_text_all
   ly = source.layout
   specs = ly.layer_indexes.collect { |li| ly.get_info(li) }.collect { |i| [i.layer, i.datatype] }.uniq
   $sv_text_cache[:all] = sv_text(specs)
+end
+
+# ---------------------------------------------------------------------------
+# Black-box cells: -rd blackbox_cells="RE1 RE2 ..." (DRC and antenna decks)
+# ---------------------------------------------------------------------------
+# Ruby regular expressions separated by blanks, each matched against the WHOLE cell name,
+# case-insensitive (Calibre LVS COMPARE CASE NO; the SPICE reader upper-cases the schematic).
+# Every cell below the top cell whose name matches (never the top cell itself) is a black box:
+#  * its geometry and everything below it in the hierarchy (shapes and texts of every layer)
+#    is removed from every rule input: the default source of the deck is replaced by one that
+#    does not descend into these cells (DRCSource#select "-<cell>"; a sub cell that is also
+#    placed outside a black box keeps those placements). The layout itself, EXTENT and the
+#    marker layers read directly from it (SRINGBLK for density_edge / chip_level=auto) are
+#    unchanged; the KLayout-only chip rules (chip_rules.rb) skip the black boxes as well.
+#  * density: the windows of the windowed DENSITY rules whose measured area overlaps the
+#    bounding box of a black-box instance are not checked (as density_edge=skip does for
+#    SRINGBLK, independent of density_edge); the whole-chip rules (no WINDOW) measure the
+#    window minus the black-box instance boxes (layer area and window area), because the
+#    black-box content is not checked (the vendor IO GDS has no AA / PO at all: counting its
+#    area as empty would fail ACT_D_4 / PO_D_1 on any small chip).
+# Empty / unset (default): nothing changes.
+def sv_blackbox_patterns
+  return $sv_bb_patterns if $sv_bb_patterns
+  $sv_bb_patterns = $blackbox_cells.to_s.split(/\s+/).reject(&:empty?).collect do |p|
+    begin
+      Regexp.new("\\A(?:#{p})\\z", Regexp::IGNORECASE)
+    rescue RegexpError => ex
+      raise "blackbox_cells: invalid regular expression '#{p}': #{ex}"
+    end
+  end
+end
+
+sv_blackbox_patterns   # a bad -rd blackbox_cells stops the run here
+
+# cell index => name of the matching cells below top (not top itself)
+def sv_blackbox_match(ly, top)
+  pats = sv_blackbox_patterns
+  res = {}
+  return res if pats.empty?
+  top.called_cells.each do |ci|
+    n = ly.cell(ci).name
+    res[ci] = n if pats.any? { |r| r =~ n }
+  end
+  res
+end
+
+# Top-most placements of the black boxes: [boxes in top cell coordinates (cell bbox), count per name].
+# Only cells with a black box below them are walked (not the standard cell rows).
+def sv_blackbox_instances(ly, top, bb)
+  below = {}
+  ly.each_cell_bottom_up do |ci|
+    c = ly.cell(ci)
+    below[ci] = c.each_child_cell.any? { |cc| bb[cc] || below[cc] }
+  end
+  boxes = []
+  cnt = Hash.new(0)
+  walk = nil
+  walk = lambda do |c, t|
+    c.each_inst do |inst|
+      ci = inst.cell_index
+      next unless bb[ci] || below[ci]
+      cb = ly.cell(ci).bbox
+      inst.cell_inst.each_cplx_trans do |tr|
+        tt = t * tr
+        if bb[ci]
+          boxes << cb.transformed(tt) unless cb.empty?
+          cnt[bb[ci]] += 1
+        else
+          walk.call(ly.cell(ci), tt)
+        end
+      end
+    end
+  end
+  walk.call(top, RBA::ICplxTrans::new)
+  [boxes, cnt]
+end
+
+# Called once after the layout is loaded (DRC / antenna decks, not in the jobs=N parent).
+def sv_blackbox_setup
+  $sv_bb_cells = {}
+  $sv_bb_zone = nil
+  return if sv_blackbox_patterns.empty?
+  ly = source.layout
+  top = source.cell_obj
+  bb = sv_blackbox_match(ly, top)
+  if sv_blackbox_patterns.any? { |r| r =~ top.name }
+    log("SVRF: blackbox_cells: the top cell #{top.name} matches, it is never black-boxed")
+  end
+  if bb.empty?
+    log("SVRF: blackbox_cells=#{$blackbox_cells}: no cell below #{top.name} matches, nothing black-boxed")
+    return
+  end
+  $sv_bb_cells = bb
+  boxes, cnt = sv_blackbox_instances(ly, top, bb)
+  raise "SVRF: blackbox_cells needs the default source of the KLayout DRC engine (@def_source)" unless instance_variable_defined?(:@def_source)
+  # glob patterns of DRCSource#select: the exact names, special characters escaped
+  sel = bb.values.sort.collect { |n| "-" + sv_glob_escape(n) }
+  @def_source = @def_source.select(*sel)
+  z = RBA::Region::new
+  boxes.each { |b| z.insert(b) }
+  z.merge
+  $sv_bb_zone = z.is_empty? ? nil : z
+  nested = bb.values.reject { |n| cnt[n] > 0 }
+  log("SVRF: blackbox_cells: #{cnt.values.sum} instance(s) black-boxed (geometry removed from every rule input, " +
+      "density windows over them not checked): " + cnt.sort.collect { |n, k| "#{n} x#{k}" }.join(" ") +
+      (nested.empty? ? "" : "; only inside other black boxes: #{nested.sort.join(' ')}"))
+end
+
+# a cell name as a KLayout glob pattern (DRCSource#select, connect_implicit)
+def sv_glob_escape(n)
+  n.gsub(/([\\*?\[\]{}()|^$.+,])/) { "\\" + $1 }
+end
+
+# merged black-box instance boxes or nil
+def sv_blackbox_zone
+  $sv_bb_zone
+end
+
+# a RecursiveShapeIterator of the layout without the black boxes (chip_rules.rb)
+def sv_blackbox_iter(it)
+  it.unselect_cells($sv_bb_cells.keys) if $sv_bb_cells && !$sv_bb_cells.empty?
+  it
 end
 
 # ---------------------------------------------------------------------------
@@ -2591,12 +2714,20 @@ def sv_density(layers, cons, opts = {})
   $sv_density_cache ||= {}
   hit = $sv_density_cache[key]
   dens = hit ? hit[2] : nil
+  # -rd blackbox_cells: a whole-chip window measures the window minus the black-box instances
+  bbz = sv_blackbox_zone
   unless dens
     lidx = sv_area_index(l.data)
     bidx = bound ? sv_area_index(bound.data) : nil
     dens = {}
     boxes.each do |bx|
-      if bidx
+      if win.nil? && bbz
+        m = bidx ? sv_area_local(bidx, bx) : RBA::Region::new(bx)
+        m -= bbz
+        wa = m.area
+        next if wa <= 0
+        a = (sv_area_local(lidx, bx) & m).area
+      elsif bidx
         wr = sv_area_local(bidx, bx)
         wa = wr.area
         next if wa <= 0
@@ -2613,9 +2744,13 @@ def sv_density(layers, cons, opts = {})
   # -rd density_edge=skip: the windows whose measured area overlaps the seal ring are not
   # checked (with INSIDE OF LAYER: the bound inside the window; the metal *_D_1 bounds already
   # leave SRINGBLK out, as in Calibre, so their windows are kept)
-  zone = win ? sv_density_edge_zone : nil
-  zone = zone & bflat if zone && bflat
-  if zone && !zone.is_empty?
+  # -rd blackbox_cells: the same for the windows whose measured area overlaps a black-box
+  # instance (whatever density_edge says)
+  [[win ? sv_density_edge_zone : nil, "density_edge=skip"],
+   [win ? bbz : nil, "blackbox_cells"]].each do |zone, what|
+    next unless zone
+    zone = zone & bflat if bflat
+    next if zone.is_empty?
     wr = RBA::Region::new
     wr.merged_semantics = false
     dens.each_key { |bx| wr.insert(bx) }
@@ -2623,7 +2758,7 @@ def sv_density(layers, cons, opts = {})
     wr.overlapping(zone).each { |p| skip[p.bbox] = true }
     unless skip.empty?
       dens = dens.reject { |bx, _| skip[bx] }
-      log("SVRF: density_edge=skip: #{skip.size} of #{skip.size + dens.size} windows not checked") if $sv_verbose
+      log("SVRF: #{what}: #{skip.size} of #{skip.size + dens.size} windows not checked") if $sv_verbose
     end
   end
   if opts[:gradient]
@@ -4769,6 +4904,8 @@ end
 
 def sv_lvs_extract
   g = $sv_G
+  sv_lvs_blackbox_strip_layout
+  sv_lvs_blackbox_labels
   sv_implicit_nets
   # Evaluate all layers first: derived layers must exist before the first
   # connect statement is issued.
@@ -4782,6 +4919,7 @@ def sv_lvs_extract
     rescue => ex
     end
   end
+  sv_lvs_phase("layers derived")
   # connectivity
   n_ok = 0
   # SCONNECT upper lower.. [BY via]: KLayout soft connections, extracted as SOFT diodes and resolved
@@ -4790,7 +4928,7 @@ def sv_lvs_extract
   l2n_data.make_soft_connection_diodes = true if $sv_soft
   $sv_connects.each do |layers, via, soft|
     begin
-      ls = layers.collect { |n| sv_p(g[n]) }
+      ls = layers.collect { |n| sv_lvs_break(n, sv_p(g[n])) }
       if soft && $sv_soft
         if via
           v = sv_p(g[via])
@@ -4800,7 +4938,7 @@ def sv_lvs_extract
           ls[1..-1].each { |l| soft_connect(ls[0], l) }
         end
       elsif via
-        v = sv_p(g[via])
+        v = sv_lvs_break(via, sv_p(g[via]))
         ls.each { |l| connect(l, v) }
       else
         (1...ls.size).each { |i| connect(ls[0], ls[i]) }
@@ -4816,7 +4954,7 @@ def sv_lvs_extract
     begin
       t = sv_p(g[target])
       specs.each do |l, d|
-        connect(t, labels(l, d))
+        connect(t, $sv_label_source ? $sv_label_source.labels(l, d) : labels(l, d))
       end
     rescue => ex
       log("SVRF LVS: skipping ATTACH to #{target}: #{ex}")
@@ -4824,6 +4962,7 @@ def sv_lvs_extract
   end
   # devices
   sv_resolve_classes
+  t_dev = Time.now
   $sv_dev_order.each do |key|
     spec = $sv_devices[key]
     begin
@@ -4883,11 +5022,14 @@ def sv_lvs_extract
         covk << ck
       end
       ex = SvDeviceExtractor::new(spec[:name], spec[:kind], pins, spec, aux, cover_conn, covk)
+      t1 = Time.now
       extract_devices(ex, layers)
+      log("SVRF LVS: devices #{spec[:name]}: %.1f s" % (Time.now - t1)) if $sv_verbose && Time.now - t1 > 0.5
     rescue => e
       log("SVRF LVS: skipping DEVICE #{spec[:type]}(#{spec[:name]}): #{e}")
     end
   end
+  sv_lvs_phase("devices extracted")
 end
 
 
@@ -5073,11 +5215,467 @@ def sv_resolve_soft(nl, top = false)
   nconf
 end
 
+# progress: one log line per phase with its time, the time since the start and the memory
+$sv_phase_t = nil
+def sv_lvs_phase(what)
+  now = Time.now
+  $sv_phase_t ||= ($sv_exec_start || now)
+  m = sv_rss
+  log("SVRF LVS: phase %s: %.1f s (total %.1f s, rss %s MB peak %s MB)" %
+      [what, now - $sv_phase_t, now - ($sv_exec_start || now), m['VmRSS'] || '?', m['VmHWM'] || '?'])
+  $sv_phase_t = now
+end
+
 def sv_implicit_nets
   ($implicit_nets || "").split(/[\s,]+/).reject { |x| x.empty? }.each do |entry|
     cell, label = entry.split(":", 2)
     label ? connect_implicit(cell, label) : connect_implicit(cell)
   end
+end
+
+# ---------------------------------------------------------------------------
+# Black-box cells: -rd blackbox_cells="RE ..." (LVS)
+# ---------------------------------------------------------------------------
+# The pattern syntax of the DRC deck (svrf_runtime.rb sv_blackbox_patterns: blank separated Ruby
+# regexps, whole name, case-insensitive), matched against the layout cell names below the top
+# cell and the schematic subcircuit names. Like a Calibre LVS BOX cell, a black box is compared
+# through its texted ports only:
+#  * layout: the extraction runs on the full layout (the chip geometry connects to the metal of
+#    the black boxes as drawn). Then every top-most placement of a black-box cell becomes one
+#    device of the class <CELL> in the top circuit; its terminal <LABEL> is connected to the net
+#    found at each text of the cell itself (depth 0, the text layers of the deck's ATTACH
+#    statements, probed on the attach layer). Texts with the same name in one placement are one
+#    terminal (their nets are joined, Calibre: one port). The devices of the black-box circuits
+#    and of everything below them are removed (deep run mode: by hierarchy; run_mode=flat: the
+#    devices whose position lies inside a black-box placement); their metal stays, so the nets
+#    connect through it as drawn.
+#  * schematic: every subcircuit instance of a matching subcircuit becomes a device of the
+#    class <NAME> (terminals = the .SUBCKT pins, connected to the instance nets).
+#  * the terminals of the class are the schematic pins; a terminal without a layout text, whose
+#    net does not leave the cell or connects nothing else is left open (schematic: whose net
+#    connects nothing else, sv_lvs_open_dangling); a layout text that is no pin of the schematic
+#    subcircuit fails the compare. The comparer pairs the devices by class and terminal nets: a chip level
+#    net on the wrong pin or a missing connection is a mismatch; the content is not compared.
+#  * a matching cell without a schematic subcircuit of that name (schematic given): no device,
+#    only its devices are removed (its metal stays).
+$sv_bb_lvs_fail = []
+
+# The GDS layers the interconnect is derived from: the conductors and cuts of every CONNECT with a
+# cut layer whose conductors all carry texts (ATTACH targets) and are no seed or pin layer of an
+# active device or joined to one without a cut (M1s .. APs and their vias; not the contacts to
+# poly / diffusion), with
+# every layer they are derived from (static dependencies of the generator), plus the text layers.
+# nil if a dependency is unknown (then nothing is stripped).
+$sv_layer_specs ||= {}
+def sv_lvs_bb_keep_specs
+  targets = {}
+  $sv_attach.each { |specs, t| targets[t.upcase] = true }
+  # the seed and pin layers of the active devices (MOS, diodes, BJTs: gate poly, source / drain,
+  # wells, junctions) are front end; metal resistors / MOM capacitors have their pins on metal
+  devl = {}
+  $sv_devices.each_value do |spec|
+    next unless [:mos, :diode, :bjt].include?(sv_dev_kind(spec[:type], spec[:pins]))
+    (spec[:seeds] || []).each { |l| devl[l.upcase] = true }
+    (spec[:pins] || []).each { |l, p| devl[l.upcase] = true }
+  end
+  # ... and the layers joined to them without a cut (poly -> gate poly, diffusion -> source / drain)
+  loop do
+    n = devl.size
+    $sv_connects.each do |layers, via, soft|
+      next if via || !layers.any? { |l| devl[l.upcase] }
+      layers.each { |l| devl[l.upcase] = true }
+    end
+    break if devl.size == n
+  end
+  todo = []
+  $sv_connects.each do |layers, via, soft|
+    next unless via && layers.all? { |l| targets[l.upcase] && !devl[l.upcase] }
+    todo += layers + [via]
+  end
+  $sv_bb_keep_seeds = todo.collect(&:upcase).uniq.sort
+  keep = {}
+  seen = {}
+  until todo.empty?
+    k = todo.pop.upcase
+    next if seen[k]
+    seen[k] = true
+    if $sv_layer_specs[k]
+      $sv_layer_specs[k].each { |x| keep[x] = true }
+      next
+    end
+    deps = $sv_G.deps_of(k)
+    if deps.nil?
+      log("SVRF LVS: blackbox_cells: the dependencies of #{k} are unknown, black-box layout not stripped")
+      return nil
+    end
+    deps.each { |d| todo << d }
+  end
+  $sv_attach.each { |specs, t| specs.each { |x| keep[x] = true } }
+  keep
+end
+
+# -rd blackbox_cells: before any layer is read, the cells that are only placed inside black
+# boxes keep the interconnect layers only (sv_lvs_bb_keep_specs; the layout in memory, not the
+# file). Their devices are not compared anyway, and the front-end derivations of the vendor IO
+# cells (hundreds of thousands of contacts, wells, marker layers) took hours in deep mode.
+def sv_lvs_blackbox_strip_layout
+  return if sv_blackbox_patterns.empty?
+  ly = source.layout
+  top = source.cell_obj
+  bb = sv_blackbox_match(ly, top)
+  return if bb.empty?
+  keep = sv_lvs_bb_keep_specs
+  return unless keep
+  $sv_bb_keep_seeds.each { |n| $sv_bb_break[n] = true }
+  # cells reachable from the top cell without entering a black box
+  free = {}
+  stack = [top.cell_index]
+  until stack.empty?
+    ci = stack.pop
+    next if free[ci]
+    free[ci] = true
+    ly.cell(ci).each_child_cell { |cc| stack << cc unless bb[cc] }
+  end
+  under = {}
+  stack = bb.keys
+  until stack.empty?
+    ci = stack.pop
+    next if under[ci]
+    under[ci] = true
+    ly.cell(ci).each_child_cell { |cc| stack << cc }
+  end
+  shared = under.keys.select { |ci| free[ci] }
+  drop = ly.layer_indexes.reject { |li| i = ly.get_info(li); keep[[i.layer, i.datatype]] }
+  nsh = 0
+  under.each_key do |ci|
+    next if free[ci]
+    c = ly.cell(ci)
+    drop.each do |li|
+      sh = c.shapes(li)
+      next if sh.is_empty?
+      nsh += sh.size
+      sh.clear
+    end
+  end
+  kl = keep.keys.sort.collect { |l, d| "#{l};#{d}" }
+  log("SVRF LVS: blackbox_cells: #{under.size - shared.size} cell(s) below the black boxes keep the interconnect " +
+      "layers only (#{kl.join(' ')}, from #{$sv_bb_keep_seeds.join(' ')}): #{nsh} shapes on other layers not read" +
+      (shared.empty? ? "" : "; #{shared.size} cell(s) also placed outside the black boxes kept whole"))
+end
+
+# -rd blackbox_cells: the interconnect layers (sv_lvs_bb_keep_specs) are connected with their
+# polygons of more than SV_BREAK_POINTS points broken. The rails of abutted IO cells merge into
+# one polygon along the whole pad ring (deep mode: propagated into the top cell), and the net
+# extraction tests every via against it: quadratic in the ring length (vendor IO row of 12 / 24 /
+# 48 cells: 27 / 111 / > 480 s; broken: 9 / 19 / 40 s; same netlist). Only these layers: the
+# device layers are measured (source / drain area and perimeter).
+$sv_bb_break = {}
+$sv_bb_broken = {}
+def sv_lvs_break(name, l)
+  return l unless $sv_bb_break[name.upcase]
+  d = l.data
+  return l unless d.is_a?(RBA::Region)
+  return l if $sv_bb_broken[d.object_id]
+  $sv_bb_broken[d.object_id] = true
+  t0 = Time.now
+  d.break(SV_BREAK_POINTS, 0.0)
+  log("SVRF LVS: blackbox_cells: #{name} polygons over #{SV_BREAK_POINTS} points broken, %.1f s" % (Time.now - t0)) if $sv_verbose
+  l
+end
+
+# the texts of the black boxes do not name nets (they are read as ports by sv_lvs_blackbox_prepare).
+# Flat run mode: the ATTACH texts come from a source without the black boxes. Deep run mode (a
+# second source is refused there): the nets of the black-box circuits lose their names in
+# sv_lvs_strip_devices (a text in a cell names nets of that cell only).
+def sv_lvs_blackbox_labels
+  return if sv_blackbox_patterns.empty? || !$sv_flat
+  bb = sv_blackbox_match(source.layout, source.cell_obj)
+  return if bb.empty?
+  $sv_label_source = source.select(*bb.values.sort.collect { |n| "-" + sv_glob_escape(n) })
+end
+
+# depth 0 texts of a cell on the ATTACH text layers: [[target layer name, text, Point], ...]
+def sv_lvs_bb_texts(ly, cell)
+  res = []
+  $sv_attach.each do |specs, target|
+    specs.each do |l, d|
+      li = ly.find_layer(l, d)
+      next unless li
+      cell.shapes(li).each do |sh|
+        next unless sh.is_text?
+        v = sh.text_pos   # a Vector (displacement of the text)
+        res << [target, sh.text_string, RBA::Point::new(v.x, v.y)]
+      end
+    end
+  end
+  res
+end
+
+# the net of the top circuit for a probed net (net inside a subcircuit: made a pin on the way up)
+def sv_lvs_net_to_top(net, path)
+  path.reverse.each do |sc|
+    c = sc.circuit_ref
+    pid = nil
+    net.each_pin { |pr| pid ||= pr.pin_id }
+    unless pid
+      pin = c.create_pin("")
+      c.connect_pin(pin, net)
+      pid = pin.id
+    end
+    net = sc.net_for_pin(pid)
+    return nil unless net   # not connected outside the cell: an open pin
+  end
+  net
+end
+
+# the top circuit net at point p (dbu, top cell) on layer: [net or nil (open), found]; a text on
+# the edge of its shape is probed 1 dbu around as well
+def sv_lvs_probe(layer, p, tc)
+  dirs = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]
+  dirs.each do |dx, dy|
+    path = []
+    n = l2n_data.probe_net(layer, RBA::Point::new(p.x + dx, p.y + dy), path)
+    next unless n
+    return [path.empty? ? n : sv_lvs_net_to_top(n, path), true]
+  end
+  [nil, false]
+end
+
+$sv_bb_classes = {}
+def sv_lvs_device_class(nl, name, pins)
+  dc = nl.device_class_by_name(name)
+  return dc if dc
+  dc = RBA::DeviceClass::new
+  dc.name = name
+  $sv_bb_classes[name] = true
+  dc.description = "black box #{name} (-rd blackbox_cells)"
+  pins.each { |p| dc.add_terminal(RBA::DeviceTerminalDefinition::new(p, "black-box pin")) }
+  nl.add(dc)
+  dc
+end
+
+# a black-box terminal whose net connects nothing else (no other terminal, no pin, no sub
+# circuit; in the layout also no name, i.e. no text: the texted top level nets become the ports)
+# is an open pin: disconnected, in both netlists alike
+def sv_lvs_open_dangling(devs, keep_named)
+  n = 0
+  devs.each do |d|
+    d.device_class.terminal_definitions.each do |td|
+      net = d.net_for_terminal(td.id)
+      next unless net
+      next if net.terminal_count > 1 || net.pin_count > 0 || net.subcircuit_pin_count > 0
+      next if keep_named && !net.name.to_s.empty?
+      d.disconnect_terminal(td.id)
+      n += 1
+    end
+  end
+  n
+end
+
+# remove the devices of circuit c and below (sub circuits flattened into c) and the net names
+def sv_lvs_strip_devices(c)
+  10000.times do
+    scs = c.each_subcircuit.to_a
+    break if scs.empty?
+    scs.each { |sc| c.flatten_subcircuit(sc) }
+  end
+  n = 0
+  c.each_device.to_a.each { |d| c.remove_device(d); n += 1 }
+  c.each_net { |x| x.name = "" }
+  n
+end
+
+# -rd blackbox_ignore_cells="RE ...": the black boxes (cells blackbox_cells matches) that are not
+# compared at all: neither as devices in the layout nor as subcircuit instances in the schematic
+# (IO fillers / corners: no function; netlisters leave their ring pins unconnected). Their metal
+# stays in the extraction (ring continuity). Same syntax as blackbox_cells.
+def sv_bb_ignore_patterns
+  return $sv_bb_ign_patterns if $sv_bb_ign_patterns
+  $sv_bb_ign_patterns = $blackbox_ignore_cells.to_s.split(/\s+/).reject(&:empty?).collect do |p|
+    begin
+      Regexp.new("\\A(?:#{p})\\z", Regexp::IGNORECASE)
+    rescue RegexpError => ex
+      raise "blackbox_ignore_cells: invalid regular expression '#{p}': #{ex}"
+    end
+  end
+end
+
+sv_bb_ignore_patterns   # a bad -rd blackbox_ignore_cells stops the run here
+
+def sv_bb_ignored?(name)
+  sv_bb_ignore_patterns.any? { |r| r =~ name }
+end
+
+# called after the extraction and the reading of the schematic (sch nil: extraction only)
+def sv_lvs_blackbox_prepare(nl, sch, top_name)
+  return {} if sv_blackbox_patterns.empty?
+  ly = source.layout
+  top = source.cell_obj
+  tc = nl.circuit_by_name(top_name)
+  bb = sv_blackbox_match(ly, top)
+  # schematic subcircuits: upcased name -> circuit
+  scs = {}
+  if sch
+    sch.each_circuit do |c|
+      next if c.name.upcase == top_name.to_s.upcase
+      scs[c.name.upcase] = c if sv_blackbox_patterns.any? { |r| r =~ c.name }
+    end
+  end
+  log("SVRF LVS: blackbox_cells: layout cells " + (bb.empty? ? "(none)" : bb.values.sort.join(" ")) +
+      (sch ? "; schematic subcircuits " + (scs.empty? ? "(none)" : scs.keys.sort.join(" ")) : ""))
+  unless sv_bb_ignore_patterns.empty?
+    il = bb.values.select { |n| sv_bb_ignored?(n) }.sort
+    is = scs.keys.select { |n| sv_bb_ignored?(n) }.sort
+    log("SVRF LVS: blackbox_ignore_cells: not compared: layout cells " + (il.empty? ? "(none)" : il.join(" ")) +
+        (sch ? "; schematic subcircuits " + (is.empty? ? "(none)" : is.join(" ")) : ""))
+  end
+  nign = 0
+  pins_of = {}
+  bb.each_value do |n|
+    k = n.upcase
+    pins_of[k] = scs[k].each_pin.collect { |p| p.name.upcase } if scs[k]
+  end
+  # ---- layout: one device per top-most placement, terminals at the texts
+  if tc
+    boxes = []
+    ndev = 0
+    nopen = 0
+    nolay = 0
+    njoin = 0
+    ldevs = []
+    # nets joined by texts of the same name: cluster id -> the id it was joined into
+    alias_of = {}
+    res = lambda { |x| x = alias_of[x] while alias_of[x]; x }
+    texts = {}
+    below = {}
+    ly.each_cell_bottom_up do |ci|
+      below[ci] = ly.cell(ci).each_child_cell.any? { |cc| bb[cc] || below[cc] }
+    end
+    walk = nil
+    walk = lambda do |c, t|
+      c.each_inst do |inst|
+        ci = inst.cell_index
+        nm = bb[ci]
+        inst.cell_inst.each_cplx_trans do |tr|
+          tt = t * tr
+          if nm
+            boxes << ly.cell(ci).bbox.transformed(tt)
+            k = nm.upcase
+            if sv_bb_ignored?(nm)
+              nign += 1   # blackbox_ignore_cells: no device (the metal stays in the nets)
+              next
+            end
+            next if sch && !pins_of[k]
+            texts[ci] ||= sv_lvs_bb_texts(ly, ly.cell(ci))
+            byname = {}
+            texts[ci].each do |target, s, p|
+              net, found = sv_lvs_probe(sv_p($sv_G[target]).data, tt * p, tc)
+              nolay += 1 unless found
+              (byname[s.upcase] ||= []) << (net ? net.cluster_id : nil)
+            end
+            pins = pins_of[k] || byname.keys.sort
+            extra = byname.keys - pins
+            $sv_bb_lvs_fail << "#{nm} at #{tt.disp}: texts #{extra.sort.join(' ')} are no pins of the schematic subcircuit" unless extra.empty?
+            # a layout-only marker device on the net of each such text fails the compare in the report too
+            extra.each do |x|
+              id = (byname[x] || []).compact.collect { |y| res.call(y) }.first
+              next unless id
+              mk = nl.device_class_by_name("BLACKBOX_TEXT_NOT_A_PIN")
+              unless mk
+                mk = RBA::DeviceClass::new
+                mk.name = "BLACKBOX_TEXT_NOT_A_PIN"
+                mk.add_terminal(RBA::DeviceTerminalDefinition::new("N", "net of a black-box text that is no schematic pin"))
+                nl.add(mk)
+              end
+              md = tc.create_device(mk, "#{k}_#{x}")
+              md.connect_terminal(mk.terminal_id("N"), tc.net_by_cluster_id(id))
+            end
+            dc = sv_lvs_device_class(nl, k, pins)
+            d = tc.create_device(dc, "#{k}_#{ndev}")
+            ldevs << d
+            d.trans = RBA::DCplxTrans::new(1.0, tt.angle, tt.is_mirror?, RBA::DVector::new(tt.disp.x * ly.dbu, tt.disp.y * ly.dbu))
+            pins.each do |pn|
+              ids = (byname[pn] || []).compact.collect { |x| res.call(x) }.uniq
+              if ids.empty?
+                nopen += 1   # no text, or not connected outside the cell: terminal left open
+                next
+              end
+              net = tc.net_by_cluster_id(ids[0])
+              ids[1..-1].each do |o|
+                tc.join_nets(net, tc.net_by_cluster_id(o))
+                alias_of[o] = ids[0]
+                njoin += 1
+              end
+              d.connect_terminal(dc.terminal_id(pn), net)
+            end
+            ndev += 1
+            log("SVRF LVS: blackbox_cells: #{ndev} layout devices, %.1f s" % (Time.now - $sv_phase_t)) if ndev % 50 == 0
+          elsif below[ci]
+            walk.call(ly.cell(ci), tt)
+          end
+        end
+      end
+    end
+    sv_lvs_phase("blackbox_cells: layout circuits listed")
+    walk.call(top, RBA::ICplxTrans::new)
+    sv_lvs_phase("blackbox_cells: #{ndev} layout devices, texts probed")
+    nopen += sv_lvs_open_dangling(ldevs, true)
+    # the content of the black boxes is not compared
+    nrm = 0
+    if $sv_flat
+      tc.each_device.to_a.each do |d|
+        next if bb.values.any? { |n| n.upcase == d.device_class.name }
+        next if %w[BLACKBOX_TEXT_NOT_A_PIN SOFTCHK_SEPARATE_NET].include?(d.device_class.name)
+        p = RBA::Point::new((d.trans.disp.x / ly.dbu).round, (d.trans.disp.y / ly.dbu).round)
+        if boxes.any? { |b| b.contains?(p) }
+          tc.remove_device(d)
+          nrm += 1
+        end
+      end
+    else
+      bbn = {}
+      bb.each_value { |n| bbn[n] = true }
+      nl.each_circuit { |c| nrm += sv_lvs_strip_devices(c) if bbn[c.name] }
+    end
+    sv_lvs_phase("blackbox_cells: content removed")
+    log("SVRF LVS: blackbox_cells: #{ndev} black-box device(s) in #{top_name}, #{nopen} open pin(s) (no text, or not " +
+        "connected outside the cell), #{nolay} text(s) not on a shape of their layer, #{njoin} net(s) joined by same-name texts, " +
+        "#{nrm} device(s) inside the black boxes removed" +
+        (sv_bb_ignore_patterns.empty? ? "" : ", #{nign} placement(s) not compared (blackbox_ignore_cells)"))
+  end
+  # ---- schematic: subcircuit instances -> devices
+  if sch
+    nsd = 0
+    nsi = 0
+    sdevs = []
+    scs.each do |k, c|
+      if sv_bb_ignored?(k)
+        # blackbox_ignore_cells: the instances are not compared
+        c.each_ref.to_a.each { |sc| sc.circuit.remove_subcircuit(sc); nsi += 1 }
+        next
+      end
+      pins = c.each_pin.collect { |p| p.name.upcase }
+      dc = sv_lvs_device_class(sch, k, pins)
+      c.each_ref.to_a.each do |sc|
+        parent = sc.circuit
+        d = parent.create_device(dc, sc.name)
+        sdevs << d
+        c.each_pin do |p|
+          n = sc.net_for_pin(p.id)
+          next unless n
+          d.connect_terminal(dc.terminal_id(p.name.upcase), n)
+        end
+        parent.remove_subcircuit(sc)
+        nsd += 1
+      end
+    end
+    nso = sv_lvs_open_dangling(sdevs, false)
+    sv_lvs_phase("blackbox_cells: schematic devices")
+    log("SVRF LVS: blackbox_cells: #{nsd} schematic subcircuit instance(s) compared as black-box devices, #{nso} open pin(s)" +
+        (sv_bb_ignore_patterns.empty? ? "" : ", #{nsi} instance(s) not compared (blackbox_ignore_cells)"))
+  end
+  $sv_bb_lvs_fail.each { |m| log("ERROR : blackbox #{m}") }
+  {}
 end
 
 # A labelled net of a cell is a port even if the parent does not connect it
@@ -5321,6 +5919,9 @@ def sv_erc_build(tc, labels)
   tc.each_device do |d|
     cls = d.device_class
     next if cls.name == "SOFT" || cls.name == "SOFTCHK_SEPARATE_NET"
+    # -rd blackbox_cells: the black boxes are not checked (their nets count as without devices,
+    # as without the option: the vendor IO cells extract no device)
+    next if $sv_bb_classes[cls.name] || cls.name == "BLACKBOX_TEXT_NOT_A_PIN"
     tn = {}
     cls.terminal_definitions.each do |td|
       n = d.net_for_terminal(td.id)
@@ -5478,6 +6079,7 @@ def sv_erc_run(tc, labels)
   end
   t0 = Time.now
   $sv_erc = sv_erc_build(tc, labels)
+  log("SVRF ERC: net graph built, %.1f s" % (Time.now - t0))
   dbu = source.layout.dbu
   rdb = RBA::ReportDatabase::new("ERC")
   rdb.description = "ERC (translated from the Calibre LVS runset)"
@@ -5497,6 +6099,7 @@ def sv_erc_run(tc, labels)
       next
     end
     cat = rdb.create_category(name)
+    tc0 = Time.now
     nets = sv_erc_pathchk_nets(cond, opts)
     np = 0
     nets.each do |e|
@@ -5510,13 +6113,14 @@ def sv_erc_run(tc, labels)
       np += r.count
       add.call(cat, r.each.to_a, "net #{e[:net].expanded_name}")
     end
-    summary << [name, nets.size, "#{nets.size} nets, #{np} polygons"]
+    summary << [name, nets.size, "#{nets.size} nets, #{np} polygons, %.1f s" % (Time.now - tc0)]
   end
   # ERC SELECT CHECK: the selected checks (all if none is selected), in deck order
   $sv_erc_rules.each do |name, desc, blk, deps|
     next unless $sv_erc_selected.empty? || $sv_erc_selected.include?(name)
     cat = rdb.create_category(name)
     cat.description = desc
+    tc0 = Time.now
     begin
       outs = []
       blk.call(outs)
@@ -5535,7 +6139,7 @@ def sv_erc_run(tc, labels)
         end
         n += d.count
       end
-      summary << [name, n, "#{n} results"]
+      summary << [name, n, "#{n} results, %.1f s" % (Time.now - tc0)]
     rescue => ex
       summary << [name, -1, "FAILED: #{ex}"]
       log("SVRF ERC check #{name} FAILED: #{ex}")
@@ -5573,6 +6177,266 @@ def sv_net_has_terminals(n)
 end
 
 $sv_G = SvScope.new(self, nil, "GLOBAL")
+$sv_layer_specs = {
+  "ACT" => [[2, 1]],
+  "ACTDM" => [[2, 2]],
+  "ACTDMBLK" => [[2, 3]],
+  "ACTOPCBLK" => [[2, 5]],
+  "ACTRES" => [[2, 4]],
+  "ALPAD" => [[122, 1]],
+  "ALPADRES" => [[122, 4]],
+  "ALPADSLOT" => [[122, 8]],
+  "ALPADSLOTBLK" => [[122, 9]],
+  "ALPADTEXT" => [],
+  "BJT" => [[195, 12]],
+  "CAP" => [[271, 12]],
+  "CB" => [[121, 1]],
+  "CBTEXT" => [],
+  "CHIPBLK" => [[351, 12]],
+  "CORE" => [[151, 12]],
+  "COVER" => [[124, 1]],
+  "CT" => [[72, 1]],
+  "CTBAR" => [[72, 7]],
+  "CTOPCBLK" => [[72, 5]],
+  "DEUPAD" => [[381, 12]],
+  "DGOX" => [[27, 1]],
+  "DIODE" => [[191, 12]],
+  "DMYBLK" => [[359, 12]],
+  "DNW" => [[7, 1]],
+  "EFUSEALL" => [[293, 12]],
+  "ESD" => [[55, 1]],
+  "ESDIOE" => [[232, 12]],
+  "ESDIOT" => [[231, 12]],
+  "FUSEALL" => [[292, 12]],
+  "FUSEDRC" => [[322, 12]],
+  "FUTR" => [[291, 12]],
+  "GRBLK" => [[353, 12]],
+  "HRP" => [[54, 1]],
+  "HRPBLK" => [[385, 12]],
+  "INDALL" => [[302, 12]],
+  "INDDMY" => [[301, 12]],
+  "INDVIA" => [[303, 12]],
+  "IO" => [[150, 12]],
+  "LATCHUP" => [[316, 12]],
+  "LDMOS" => [[211, 12]],
+  "LDMOSSTI" => [[321, 12]],
+  "LOGO" => [[355, 12]],
+  "M1SLOT" => [[81, 8]],
+  "M1SLOTBLK" => [[81, 9]],
+  "M2SLOT" => [[82, 8]],
+  "M2SLOTBLK" => [[82, 9]],
+  "M3SLOT" => [[83, 8]],
+  "M3SLOTBLK" => [[83, 9]],
+  "M4SLOT" => [[84, 8]],
+  "M4SLOTBLK" => [[84, 9]],
+  "M6SLOT" => [[86, 8]],
+  "M6SLOTBLK" => [[86, 9]],
+  "M7SLOT" => [[87, 8]],
+  "M7SLOTBLK" => [[87, 9]],
+  "M8SLOT" => [[88, 8]],
+  "M8SLOTBLK" => [[88, 9]],
+  "MET1" => [[81, 1]],
+  "MET1DM" => [[81, 2]],
+  "MET1DMBLK" => [[81, 3]],
+  "MET1MOM" => [[81, 10]],
+  "MET1OPCBLK" => [[81, 5]],
+  "MET1RES" => [[81, 4]],
+  "MET1TEXT" => [],
+  "MET2" => [[82, 1]],
+  "MET2DM" => [[82, 2]],
+  "MET2DMBLK" => [[82, 3]],
+  "MET2MOM" => [[82, 10]],
+  "MET2OPCBLK" => [[82, 5]],
+  "MET2RES" => [[82, 4]],
+  "MET2TEXT" => [],
+  "MET3" => [[83, 1]],
+  "MET3DM" => [[83, 2]],
+  "MET3DMBLK" => [[83, 3]],
+  "MET3MOM" => [[83, 10]],
+  "MET3OPCBLK" => [[83, 5]],
+  "MET3RES" => [[83, 4]],
+  "MET3TEXT" => [],
+  "MET4" => [[84, 1]],
+  "MET4DM" => [[84, 2]],
+  "MET4DMBLK" => [[84, 3]],
+  "MET4MOM" => [[84, 10]],
+  "MET4OPCBLK" => [[84, 5]],
+  "MET4RES" => [[84, 4]],
+  "MET4TEXT" => [],
+  "MET5" => [[85, 1]],
+  "MET5DM" => [[85, 2]],
+  "MET5DMBLK" => [[85, 3]],
+  "MET5MOM" => [[85, 10]],
+  "MET5OPCBLK" => [[85, 5]],
+  "MET5RES" => [[85, 4]],
+  "MET5SLOT" => [[85, 8]],
+  "MET5SLOTBLK" => [[85, 9]],
+  "MET5TEXT" => [],
+  "MET6" => [[86, 1]],
+  "MET6DM" => [[86, 2]],
+  "MET6DMBLK" => [[86, 3]],
+  "MET6MOM" => [[86, 10]],
+  "MET6OPCBLK" => [[86, 5]],
+  "MET6RES" => [[86, 4]],
+  "MET6TEXT" => [],
+  "MET7" => [[87, 1]],
+  "MET7DM" => [[87, 2]],
+  "MET7DMBLK" => [[87, 3]],
+  "MET7MOM" => [[87, 10]],
+  "MET7OPCBLK" => [[87, 5]],
+  "MET7RES" => [[87, 4]],
+  "MET7TEXT" => [],
+  "MET8" => [[88, 1]],
+  "MET8DM" => [[88, 2]],
+  "MET8DMBLK" => [[88, 3]],
+  "MET8MOM" => [[88, 10]],
+  "MET8OPCBLK" => [[88, 5]],
+  "MET8RES" => [[88, 4]],
+  "MET8TEXT" => [],
+  "METBLK" => [[361, 12]],
+  "MOMCAP" => [[281, 12]],
+  "MOMLVS1" => [[323, 12]],
+  "MOMLVS2" => [[324, 12]],
+  "MOMLVS3" => [[325, 12]],
+  "MOMLVS4" => [[326, 12]],
+  "MOMLVS5" => [[327, 12]],
+  "MOMLVS6" => [[328, 12]],
+  "MOMTER" => [[282, 12]],
+  "MOSCKTLVS" => [[315, 12]],
+  "MOSMF" => [[312, 12]],
+  "NODRC" => [[357, 12]],
+  "NOEBBLK" => [[360, 12]],
+  "NOLVS" => [[311, 12]],
+  "NOSHRINK" => [[356, 12]],
+  "NP" => [[52, 1]],
+  "NPD" => [[43, 1]],
+  "NPR" => [[384, 12]],
+  "NVT1" => [[17, 1]],
+  "NVT3" => [[21, 1]],
+  "NW" => [[9, 1]],
+  "NW1RES" => [[9, 4]],
+  "OD" => [[154, 12]],
+  "OPCBLKALL" => [[358, 12]],
+  "POEFUSEBLK" => [[294, 12]],
+  "POLY" => [[41, 1]],
+  "POLYBAR" => [[41, 7]],
+  "POLYDM" => [[41, 2]],
+  "POLYDMBLK" => [[41, 3]],
+  "POLYOPCBLK" => [[41, 5]],
+  "POLYRES" => [[41, 4]],
+  "POLYTEXT" => [],
+  "PP" => [[53, 1]],
+  "PSUB" => [[261, 12]],
+  "PVT1" => [[18, 1]],
+  "PVT3" => [[22, 1]],
+  "RDL" => [[123, 1]],
+  "RDLTEXT" => [],
+  "RES3TPOLY" => [[329, 12]],
+  "RESCKTLVS" => [[314, 12]],
+  "RF5TERLVS" => [[318, 12]],
+  "RF6TERLVS" => [[319, 12]],
+  "RFALL" => [[241, 12]],
+  "RFD" => [[242, 12]],
+  "RFSDLVS" => [[317, 12]],
+  "RFTER" => [[243, 12]],
+  "RV" => [[120, 1]],
+  "SAB" => [[71, 1]],
+  "SRAM6THD" => [[173, 12]],
+  "SRAM6THS" => [[174, 12]],
+  "SRAM8THD" => [[176, 12]],
+  "SRAM8THS" => [[177, 12]],
+  "SRAMALL" => [[171, 12]],
+  "SRAMPG" => [[172, 12]],
+  "SRBLK" => [[352, 12]],
+  "SRINGBLK" => [[354, 12]],
+  "SUBCKTLVS" => [[313, 12]],
+  "SUBTXT" => [[387, 12]],
+  "T2M1" => [[100, 1]],
+  "T2M1DM" => [[100, 2]],
+  "T2M1DMBLK" => [[100, 3]],
+  "T2M1OPCBLK" => [[100, 5]],
+  "T2M1RES" => [[100, 4]],
+  "T2M1SLOT" => [[100, 8]],
+  "T2M1SLOTBLK" => [[100, 9]],
+  "T2M1TEXT" => [],
+  "T2M2" => [[101, 1]],
+  "T2M2DM" => [[101, 2]],
+  "T2M2DMBLK" => [[101, 3]],
+  "T2M2OPCBLK" => [[101, 5]],
+  "T2M2RES" => [[101, 4]],
+  "T2M2SLOT" => [[101, 8]],
+  "T2M2SLOTBLK" => [[101, 9]],
+  "T2M2TEXT" => [],
+  "T2V1" => [[110, 1]],
+  "T2V1BAR" => [[110, 7]],
+  "T2V2" => [[111, 1]],
+  "T2V2BAR" => [[111, 7]],
+  "T4M1" => [[102, 1]],
+  "T4M1DM" => [[102, 2]],
+  "T4M1DMBLK" => [[102, 3]],
+  "T4M1OPCBLK" => [[102, 5]],
+  "T4M1RES" => [[102, 4]],
+  "T4M1SLOT" => [[102, 8]],
+  "T4M1SLOTBLK" => [[102, 9]],
+  "T4M1TEXT" => [],
+  "T4M2" => [[103, 1]],
+  "T4M2DM" => [[103, 2]],
+  "T4M2DMBLK" => [[103, 3]],
+  "T4M2OPCBLK" => [[103, 5]],
+  "T4M2RES" => [[103, 4]],
+  "T4M2SLOT" => [[103, 8]],
+  "T4M2SLOTBLK" => [[103, 9]],
+  "T4M2TEXT" => [],
+  "T4V1" => [[112, 1]],
+  "T4V1BAR" => [[112, 7]],
+  "T4V2" => [[113, 1]],
+  "T4V2BAR" => [[113, 7]],
+  "T8M1" => [[104, 1]],
+  "T8M1DM" => [[104, 2]],
+  "T8M1DMBLK" => [[104, 3]],
+  "T8M1OPCBLK" => [[104, 5]],
+  "T8M1RES" => [[104, 4]],
+  "T8M1SLOT" => [[104, 8]],
+  "T8M1SLOTBLK" => [[104, 9]],
+  "T8M1TEXT" => [],
+  "T8M2" => [[105, 1]],
+  "T8M2DM" => [[105, 2]],
+  "T8M2DMBLK" => [[105, 3]],
+  "T8M2OPCBLK" => [[105, 5]],
+  "T8M2RES" => [[105, 4]],
+  "T8M2SLOT" => [[105, 8]],
+  "T8M2SLOTBLK" => [[105, 9]],
+  "T8M2TEXT" => [],
+  "T8V1" => [[114, 1]],
+  "T8V1BAR" => [[114, 7]],
+  "T8V2" => [[115, 1]],
+  "T8V2BAR" => [[115, 7]],
+  "TGOX" => [[28, 1]],
+  "TTXT" => [[386, 12]],
+  "UD" => [[153, 12]],
+  "ULLD" => [[152, 12]],
+  "VARA" => [[192, 12]],
+  "VARAJ" => [[194, 12]],
+  "VARAJMRK" => [[320, 12]],
+  "VARAM" => [[193, 12]],
+  "VDD" => [[382, 12]],
+  "VIA1" => [[91, 1]],
+  "VIA1BAR" => [[91, 7]],
+  "VIA2" => [[92, 1]],
+  "VIA2BAR" => [[92, 7]],
+  "VIA3" => [[93, 1]],
+  "VIA3BAR" => [[93, 7]],
+  "VIA4" => [[94, 1]],
+  "VIA4BAR" => [[94, 7]],
+  "VIA5" => [[95, 1]],
+  "VIA5BAR" => [[95, 7]],
+  "VIA6" => [[96, 1]],
+  "VIA6BAR" => [[96, 7]],
+  "VIA7" => [[97, 1]],
+  "VIA7BAR" => [[97, 7]],
+  "VSS" => [[383, 12]],
+  "WELTXT" => [[388, 12]],
+}
 
 # ---- device property programs (Calibre DMACRO [PROPERTY ...]) ----
 sv_prop_macro("BJT_PRO", ["seedlayer"], ["seedlayer"], ["A", "M", "MULTI"]) do |m|
@@ -13324,6 +14188,8 @@ $sv_G.define("lod_PROP", ["AA", "ALL_SD", "GATE_ALL"]) { sv_enc_meas("lod_PROP",
 # PARSE ERROR: [ PER_NETID_2 = NETPROPERTY ( gate_all__AA__enc__TVF_tmp_13.side , NETID , 2 ) ]
 
 sv_lvs_extract
+netlist   # force the extraction here (the phase log below times it)
+sv_lvs_phase("nets extracted")
 # RC_EXTRACT=TRUE: MOS WPE / LOD properties (SA SB SCA SCB SCC) per placed device
 $sv_rc_extract = ($RC_EXTRACT.to_s.upcase == "TRUE")
 if $sv_rc_extract && $sv_flat && !(($hier.to_s == "1") || sv_bool_opt($tapless))
@@ -13380,6 +14246,7 @@ if $schematic
   schematic(tmp, reader)
   schematic.top_circuit_count  # force reading
   File.delete(tmp) rescue nil
+  sv_lvs_phase("schematic read")
 end
 
 # Calibre compares flat (no HCELLs): flatten unless -rd hier=1.
@@ -13387,15 +14254,20 @@ end
 $sv_tapless = sv_bool_opt($tapless)
 $sv_hier = ($hier.to_s == "1") || $sv_tapless
 $sv_top_name = $topcell || source.cell_name
+# -rd blackbox_cells: each black-box placement becomes a device (both netlists)
+sv_lvs_blackbox_prepare(netlist, $schematic && $no_compare.to_s != "1" ? schematic : nil, $sv_top_name)
 if !$sv_hier
   tc = netlist.circuit_by_name($sv_top_name)
   # ERC: the names of the top-level nets (Calibre TEXT DEPTH PRIMARY), before flattening
   erc_labels = tc ? sv_erc_top_labels(tc) : {}
   netlist.flatten_circuits(netlist.each_circuit.select { |c| c != tc }) if tc
+  sv_lvs_phase("layout flattened")
   # SCONNECT: resolve the soft connections (SOFT diodes) the Calibre way
   sv_resolve_soft(netlist, true)
+  sv_lvs_phase("soft connections")
   # ERC (LVS EXECUTE ERC YES): own report, does not change the netlist or the verdict
   sv_erc_run(tc, erc_labels)
+  sv_lvs_phase("ERC")
   # LVS FILTER <device> OPEN: remove the devices
   sv_apply_filters(netlist)
 else
@@ -13420,6 +14292,7 @@ begin
 end
 netlist.purge
 netlist.purge_nets
+sv_lvs_phase("layout reduced")
 
 if $target_netlist
   target_netlist($target_netlist, write_spice(true, false), "Extracted by KLayout with the ICS55 LVS deck")
@@ -13433,6 +14306,15 @@ if $schematic && $no_compare.to_s != "1"
   schematic.combine_devices
   schematic.combine_devices if sv_reduce_split_gates(schematic) > 0
   schematic.purge
+  sv_lvs_phase("schematic flattened and reduced")
+  # a top circuit present in one netlist only (the layout one purged because it has no devices,
+  # or the schematic has no subcircuit of that name): align would flatten the other one away and
+  # the two empty netlists would "match"
+  sv_top_missing = nil
+  if netlist.circuit_by_name($sv_top_name).nil? != schematic.circuit_by_name($sv_top_name).nil?
+    sv_top_missing = netlist.circuit_by_name($sv_top_name) ? "the schematic has no circuit #{$sv_top_name}" :
+                     "the layout circuit #{$sv_top_name} is empty (no devices, nothing to compare)"
+  end
   align
   # TRACE PROPERTY of the Calibre deck: the traced properties with their tolerance (percent),
   # every other parameter is ignored
@@ -13467,7 +14349,17 @@ if $schematic && $no_compare.to_s != "1"
     # reduced schematic netlist as it is compared (debugging aid)
     schematic.write($schematic_out, RBA::NetlistSpiceWriter::new, "Reduced schematic")
   end
+  sv_lvs_phase("aligned")
   ok = compare
+  sv_lvs_phase("compare")
+  if sv_top_missing
+    log("ERROR : #{sv_top_missing}")
+    ok = false
+  end
+  unless $sv_bb_lvs_fail.empty?
+    log("ERROR : black-box texts that are no schematic pins: " + $sv_bb_lvs_fail.join("; "))
+    ok = false
+  end
   unless $sv_soft_fail.empty?
     log("ERROR : soft-connection conflicts leave separate texted nets (Calibre: different numbers of ports / nets): " +
         $sv_soft_fail.join("; "))
