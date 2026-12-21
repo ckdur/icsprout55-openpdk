@@ -3,9 +3,9 @@
 # devices of the DRC deck and pass ESDN_* / ESDP_* / ESD_*; robustness only estimated,
 # hacking/io_gen/ESD_ESTIMATES.md), no power-on control: VDD must be up before IOVDD
 # and IOVDD down before VDD (power-on control: SYMBI-91).
-# The only IO library of this PDK and the default (`--pad ics55io`); the views and the liberty
-# files are picked in the PDK config.tcl. The vendor IC055L_GPIO3P3V_CDG is excluded (its GDS has
-# no active / gate poly layers, SYMBI-94).
+# The default IO library of this PDK (`--pad ics55io`); the views and the liberty files are picked
+# in the PDK config.tcl. The vendor IC055L_GPIO3P3V_CDG is selectable (--pad IC055L_GPIO3P3V_CDG), but its
+# IO cells are black boxes at signoff: its GDS has no active / gate poly layers (SYMBI-94).
 
 # Sites of the LEF: ics55io_site 1 x 180 um (the narrowest filler, IO cells are 80 um wide) and
 # ics55io_corner_site 180 x 180 um. The cells have their pad side at y = 0 and the core side at

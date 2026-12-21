@@ -8,18 +8,29 @@ if { ![info exist ::env(STD_CELL_LIBRARY)] } {
     set ::env(STD_CELL_LIBRARY) "ICsprout55_9TSVT_basic"
 }
 
-# IO library: the generated ics55io is the only one (views selected further down, ring settings in
-# libs.tech/librelane/ics55io/config.tcl). The vendor v2 IO IC055L_GPIO3P3V_CDG is excluded from this
-# PDK (decision of 2026-12-06): its GDS has no active / gate poly layers, so LVS and the front-end DRC
-# cannot be used on it (SYMBI-94); it is not installed. The vendor v1 IO
-# ICsprout_55LLULP1233_IO_251013 is deprecated and not installed either.
+# IO library (views selected further down, ring settings in libs.tech/librelane/<pad library>/config.tcl):
+#   ics55io (default)       generated IO cells: complete layout, LVS and DRC clean (experimental)
+#   IC055L_GPIO3P3V_CDG     the vendor v2 IO (--pad IC055L_GPIO3P3V_CDG): usable for place and route, but its GDS
+#                           has no active / gate poly layers (SYMBI-94), so LVS cannot extract its transistors and
+#                           the front-end DRC rules fire inside it. The IO cells are therefore BLACK BOXES at
+#                           signoff (see io_blackbox below): the IO cell internals and their interface to the
+#                           chip level rules are NOT checked.
 if { ![info exist ::env(PAD_CELL_LIBRARY)] } {
 	set ::env(PAD_CELL_LIBRARY) "ics55io"
 }
-if { $::env(PAD_CELL_LIBRARY) ne "ics55io" } {
-	error "PAD_CELL_LIBRARY '$::env(PAD_CELL_LIBRARY)' is not part of this PDK: the only IO library is ics55io\
- (the vendor IC055L_GPIO3P3V_CDG is excluded, its GDS has no active / gate poly layers, SYMBI-94)"
+if { $::env(PAD_CELL_LIBRARY) ne "ics55io" && $::env(PAD_CELL_LIBRARY) ne "IC055L_GPIO3P3V_CDG" } {
+	error "PAD_CELL_LIBRARY '$::env(PAD_CELL_LIBRARY)' is not part of this PDK: ics55io (default) or IC055L_GPIO3P3V_CDG"
 }
+# cells of the vendor IO that are black boxes in DRC / LVS / antenna (deck option blackbox_cells: blank separated Ruby
+# regexps, each must match the whole cell name, case insensitive; no brackets: LibreLane's Tcl bridge): the IO cells,
+# the corner and the fillers. The bond pads (PAD_P*, metal only, no texts) stay checked.
+set io_blackbox "P(ANA|CUT|DBSDU|DISDU|OSCX|VDD|VSS|FILL|CLAMP|CORNER).*"
+# LVS only (deck option blackbox_ignore_cells, same syntax, only cells that are also black boxes): fillers and corners have no
+# function and their pins are left open in the schematic written by the flow while the abutted ring joins them in the
+# layout, so they are not compared as devices (their metal still joins the ring nets)
+set io_lvs_ignore "P(FILL|CORNER).*"
+# dummy fill (ics55_fill.py exclude_cells, a Python regex searched in the cell name): no fill into the IO cells
+set io_fill_exclude "^P(ANA|CUT|DBSDU|DISDU|OSCX|VDD|VSS|FILL|CLAMP|CORNER)"
 
 # Power/ground pins
 set ::env(VDD_NET) "VDD"
@@ -140,6 +151,19 @@ if { $::env(PAD_CELL_LIBRARY) eq "ics55io" } {
     set ::env(KLAYOUT_FILLER_DEFINES) [dict create exclude_cells "^C4MIO_" ]
 }
 
+if { $::env(PAD_CELL_LIBRARY) eq "IC055L_GPIO3P3V_CDG" } {
+    # black-box signoff: the deck removes the IO cells from every DRC / antenna rule input (density windows over
+    # them are skipped) and compares the chip level netlist with the IO cells as black boxes (instances, pins and
+    # their connections). A wrong pad connection at chip level is still an LVS error.
+    set ::env(KLAYOUT_DRC_DEFINES) [dict create densityRules False flat 1 jobs 2 blackbox_cells $io_blackbox ]
+    set ::env(KLAYOUT_DENSITY_DEFINES) [dict create flat 1 density_edge skip select _D_. blackbox_cells $io_blackbox ]
+    set ::env(KLAYOUT_ANTENNA_DEFINES) [dict create flat 1 blackbox_cells $io_blackbox ]
+    set ::env(KLAYOUT_LVS_OPTIONS) [dict create run_mode deep blackbox_cells $io_blackbox blackbox_ignore_cells $io_lvs_ignore ]
+    # dummy fill: nothing inside the IO cells (the script's default exclude pattern is the vendor IO, P65_1233_*, of
+    # ICS55 v1: set for the v2 cells)
+    set ::env(KLAYOUT_FILLER_DEFINES) [dict create exclude_cells $io_fill_exclude ]
+}
+
 set ::env(NETGEN_SETUP) "$::env(PDK_ROOT)/$::env(PDK)/libs.tech/netgen/ics55_setup.tcl"
 
 # OpenRCX rules, field solved (FasterCap 2D) from the vendor StarRC ITF of each RC
@@ -256,19 +280,40 @@ if { [info exists scl_fill_views] } {
     set ::env(CELL_CDLS) [list "$scl_dir/cdl/$::env(STD_CELL_LIBRARY).cdl" "$fill_cdl"]
 }
 
-# Generated IO cells (iocell_gen/ics55io, ics55io/config.tcl): one GDS / LEF with the IO cells,
-# corner, fillers and the bond pad. Liberty: ngspice characterization of the netlists
-# (pre-layout, hacking/io_gen/sim/char.py), one file per STA corner.
-set ::env(PAD_LEFS) [list "$io_dir/lef/ics55io.lef"]
-set ::env(PAD_GDS) [list "$io_dir/gds/ics55io.gds"]
-set ::env(PAD_VERILOG_MODELS) "$io_dir/verilog/ics55io.v"
-set ::env(PAD_SPICE_MODELS) "$io_dir/spice/ics55io_lvs.spice"
-set ::env(PAD_CDLS) "$io_dir/cdl/ics55io.cdl"
-set io_lib_tt "$io_dir/liberty/ics55io_tt_025C_1v20.lib"
-set io_lib_ss "$io_dir/liberty/ics55io_ss_125C_1v08.lib"
-set io_lib_ff "$io_dir/liberty/ics55io_ff_n40C_1v32.lib"
-set io_lib_ss_cold "$io_dir/liberty/ics55io_ss_n40C_1v08.lib"
-set io_lib_ff_hot "$io_dir/liberty/ics55io_ff_125C_1v32.lib"
+if { $::env(PAD_CELL_LIBRARY) eq "ics55io" } {
+    # Generated IO cells (iocell_gen/ics55io, ics55io/config.tcl): one GDS / LEF with the IO cells,
+    # corner, fillers and the bond pad. Liberty: ngspice characterization of the netlists
+    # (pre-layout, hacking/io_gen/sim/char.py), one file per STA corner.
+    set ::env(PAD_LEFS) [list "$io_dir/lef/ics55io.lef"]
+    set ::env(PAD_GDS) [list "$io_dir/gds/ics55io.gds"]
+    set ::env(PAD_VERILOG_MODELS) "$io_dir/verilog/ics55io.v"
+    set ::env(PAD_SPICE_MODELS) "$io_dir/spice/ics55io_lvs.spice"
+    set ::env(PAD_CDLS) "$io_dir/cdl/ics55io.cdl"
+    set io_lib_tt "$io_dir/liberty/ics55io_tt_025C_1v20.lib"
+    set io_lib_ss "$io_dir/liberty/ics55io_ss_125C_1v08.lib"
+    set io_lib_ff "$io_dir/liberty/ics55io_ff_n40C_1v32.lib"
+    set io_lib_ss_cold "$io_dir/liberty/ics55io_ss_n40C_1v08.lib"
+    set io_lib_ff_hot "$io_dir/liberty/ics55io_ff_125C_1v32.lib"
+} else {
+    # IO cells and their separate bond pad cells (IC055L_GPIO3P3V_CDG/config.tcl)
+    set ::env(PAD_LEFS) [list \
+        "$io_dir/lef/IC055L_GPIO3P3V_CDG_6M.lef" \
+        "$io_dir/lef/IC055L_PAD_1P6M_5IM_T4M2.lef" \
+    ]
+    set ::env(PAD_GDS) [list \
+        "$io_dir/gds/IC055L_GPIO3P3V_CDG_6M_0901.gds" \
+        "$io_dir/gds/IC055L_PAD_1P6M_5IM_T4M2.gds" \
+    ]
+    # with the supply pins of the LEF (hacking/io_verilog.py, install.sh)
+    set ::env(PAD_VERILOG_MODELS) "$io_dir/verilog/IC055L_GPIO3P3V_CDG_openpdk.v"
+    set ::env(PAD_SPICE_MODELS) "$io_dir/spice/IC055L_GPIO3P3V_CDG_lvs.spice"
+    set ::env(PAD_CDLS) "$io_dir/cdl/IC055L_GPIO3P3V_CDG.cdl"
+    set io_lib_tt "$io_dir/liberty/ic055l_gpio3p3v_cdg_tt_v1p20_v3p30_25c_nldm.lib"
+    set io_lib_ss "$io_dir/liberty/ic055l_gpio3p3v_cdg_ss_v1p08_v2p97_125c_nldm.lib"
+    set io_lib_ff "$io_dir/liberty/ic055l_gpio3p3v_cdg_ff_v1p32_v3p63_m40c_nldm.lib"
+    set io_lib_ss_cold "$io_dir/liberty/ic055l_gpio3p3v_cdg_ss_v1p08_v2p97_m40c_nldm.lib"
+    set io_lib_ff_hot "$io_dir/liberty/ic055l_gpio3p3v_cdg_ff_v1p32_v3p63_125c_nldm.lib"
+}
 
 # --- Timing libraries (tech.yml: sta.libs) ------------------------------------
 # Exactly one entry must match DEFAULT_CORNER (nom_tt_025C_1v20). The RC corner
