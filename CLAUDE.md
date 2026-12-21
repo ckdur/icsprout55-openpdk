@@ -12,8 +12,8 @@ and the scripts used to derive them.
 ## ICS55 v2 (moved 2026-11-27)
 
 The `icsprout55-pdk` submodule is upstream's ICS55 v2: **default std cells `ICsprout55_9TSVT_basic`** (public vendor
-9-track, also HVT / LVT) and IO `IC055L_GPIO3P3V_CDG` with separate bond pad cells, **which is excluded from our
-PDK** (see below). The vendor 7-track is
+9-track, also HVT / LVT) and IO `IC055L_GPIO3P3V_CDG` with separate bond pad cells, **usable only with black-box signoff**
+(see below). The vendor 7-track is
 deprecated: no more tests or work on it, and `install.sh` no longer installs it or the former IO (its LibreLane
 configs, `stdcell_fixed/` and `hacking/stdcell_fix/` are still in the tree). Where the text below says 7-track default, "private" 9-track or the
 `ICsprout_55LLULP1233` IO, it describes the state before this move. `adpll_gen` is a submodule (larger 9-track
@@ -22,8 +22,8 @@ test design, own OpenROAD flow: `cd adpll_gen && make PDK=ics55`).
 - `install.sh` fetches only the archives it needs (checksums of the submodule; `ASSET_DIR=`, `STD_LIBERTY=all`).
   It prepares the views for the open tools: `hacking/lef_implants.py` (implant geometry of the
   VNW / VPW pins removed from the 9-track LEF; Magic cannot take it), `cdl_convert.py`, `lvs_netlist.py --tie-pins
-  VNW=VDD,VPW=VSS` (netgen does not check the 9-track wells; KLayout LVS does). The vendor IO preparation
-  (`hacking/gds_order.py`, `hacking/io_verilog.py`) was removed with the vendor IO (2026-12-06).
+  VNW=VDD,VPW=VSS` (netgen does not check the 9-track wells; KLayout LVS does). The vendor v2 IO preparation
+  (`hacking/gds_order.py`, `hacking/io_verilog.py`, `hacking/pad_lef.py`) is back since 2026-12-21 (black-box signoff, below).
 - The tools container's entrypoint replaces `PDK` from the contents of `PDK_ROOT`: set it after the entrypoint
   (`docker run ... <image> env PDK=...`) or inside the shell.
 - 9-track timing: 9 STA corners (ss / ff at -40 and 125 C), synthesis excludes delay, clock and scan cells.
@@ -38,13 +38,24 @@ test design, own OpenROAD flow: `cd adpll_gen && make PDK=ics55`).
 - State: `demo_counter` passes (Netgen + KLayout LVS, KLayout DRC only `CHIPEDGE_EN_1` unless `chip_level off`, see below); `adpll_gen` routes with
   0 violations, both LVS match, KLayout DRC = Calibre (density, CHIPEDGE), setup timing not met in its 1 GHz
   digital paths. `demo_antenna` (4 mm die) and `demo_sim` use 9-track cells. `demo_chip` (since 2026-12-06): small `ics55io` chip, 0.9 x 0.9 mm, 16 pads (one IOVDD / IOVSS pair per side), seal ring + fill; Netgen and full-chip KLayout LVS match, KLayout DRC (flat and deep, `chip_level auto`) 0 markers, KLayout / Calibre / OpenROAD antenna 0, density 5 since the ics55io density change of 2026-12-08 (run `ics55io_dens`, full flow 60 min, 5.5 GB: KLayout DRC flat 0, Netgen + KLayout LVS match, Calibre full deck = KLayout: ACT_D_3 4 + PO_D_2_min 1, nothing else; 7 in `ics55io_fill`, 29 before the density aware fill; see WP4); 2026-12-08 final run `final_fd` (FILLDENS fillers in the chip rows and in the re-run demo_counter macro, 54.6 min, 5.0 GB): every check 0 / match as before, density 1 marker (PO_D_2_min: 218 windows with `density_edge check` = Calibre, identical window set; 154 with the deck default skip; the only core window left is (500,500) at 19.3 %), see Known gaps; 2026-12-10 run `step5_final` (density closure step 5: AA / PO lattice of `ics55_fill.py`, thinner ics55io tap strips + AA dummies + guard ring tie, io_gen README Step 10; 67.7 min, 4.9 GB): **density 0 markers with `density_edge` skip and check** (no PO window below 20 %, lowest 20.1 %), KLayout DRC (flat, chip_level auto) 0, Calibre full deck on the final GDS 0 (713 rules), Magic DRC 0, Netgen + KLayout LVS match (no SOFTCHK conflict), route DRC / OpenROAD + KLayout antenna / power grid 0, IR drop 3.0 mV, setup / hold WS 8.47 / 0.10 ns; Calibre full deck of the 2026-12-06 chip: the same 25 density markers it had then (identical boxes), 0 else. The former 1.6 mm run is kept as `demo_chip/runs/ics55io_1p6mm`. The regression (`testing/`) has 9-track and new IO testcases only.
-- **The generated `ics55io` is the only IO library** (default since 2026-12-03). **The vendor v2 IO
-  `IC055L_GPIO3P3V_CDG` is excluded from our PDK by decision of 2026-12-06** (SYMBI-94): its GDS has no active (2/1)
-  and no drawn gate poly (41/1) layers, so no IO transistor can be extracted (LVS gave `no_layout_devices`, never a
-  pass) and the front-end DRC rules (`CT_EN_1` etc.) fire on it (Calibre too): neither LVS nor DRC is usable.
-  `install.sh` / the fork's `make openpdk` do not install it, `libs.tech/librelane/IC055L_GPIO3P3V_CDG/` and the
-  `drc_io` / `lvs_io` regression testcases are gone, and the PDK `config.tcl` stops with an error for any
-  `PAD_CELL_LIBRARY` other than `ics55io`. The v1 IO `ICsprout_55LLULP1233_IO_251013` stays deprecated as it was.
+- **IO libraries: the generated `ics55io` is the default** (since 2026-12-03); **the vendor v2 IO
+  `IC055L_GPIO3P3V_CDG` is selectable again (`--pad IC055L_GPIO3P3V_CDG`, 2026-12-21) with BLACK-BOX SIGNOFF** (SYMBI-94):
+  its GDS has no active (2/1) and no drawn gate poly (41/1) layers, so no IO transistor can be extracted (LVS gave
+  `no_layout_devices`, never a pass) and the front-end DRC rules (`CT_EN_1` etc.) fire on it (Calibre too). Place and
+  route works (LEF / liberty); the PDK `config.tcl` (`io_blackbox`) passes the deck option `blackbox_cells` (blank
+  separated Ruby regexps, whole cell name, `hacking/svrf2klayout/README.md`) to the DRC / density / antenna / LVS
+  decks: the IO cells (`P(ANA|CUT|DBSDU|DISDU|OSCX|VDD|VSS|FILL|CLAMP|CORNER).*`; the bond pads `PAD_P*` stay checked)
+  are removed from every DRC rule input (density windows over them skipped), and LVS (like Calibre's `LVS BOX`) compares
+  instances, pins and their connections of the IO cells, not their devices (a wrong pad connection still fails). LVS option `blackbox_ignore_cells` (`P(FILL|CORNER).*`, only cells that are also black boxes): fillers / corners are not compared at all (the flow's CDL leaves their pins open, the abutted ring joins them in the layout); a wrongly wired filler is not seen. Full chip LVS 27 min / 6 GB (`demo_chip_vendor_io`: match; KLayout DRC 9 MET4 interface markers + 1 density, reported not failed).
+  **The IO cell internals and the IO / chip interface (spacing, enclosure, latch-up across the boundary) are not
+  verified**; the flow logs `SVRF: blackbox_cells: N instance(s) black-boxed`. Install: `install.sh` (`libs.ref/IC055L_GPIO3P3V_CDG`; the
+  bond pad LEF made CLASS COVER with a T4M2 pin for `place_bondpad`, `hacking/pad_lef.py`), the fork's `make openpdk`
+  (`install-vendor-io`). `demo_chip_vendor_io` (fork: `demo/`) is the example; its terminals are made on the MET4 pad pins
+  by `ics55_pad_supply_terminals` (no `PAD_PLACE_IO_TERMINALS`), pad nets are special nets (no routing), IR drop report
+  off and `ERROR_ON_PDN_VIOLATIONS: false` (PSM stops on the ring strips of the vendor LEF abstract; the core grid is
+  connected). The `drc_io` / `lvs_io` regression testcases stay gone; the option has micro tests
+  (`hacking/svrf2klayout/tests/micro/blackbox_cells_test.py`, `tests/blackbox/vendorio_test.py`).
+  The v1 IO `ICsprout_55LLULP1233_IO_251013` stays deprecated as it was.
   The 7-track tickets SYMBI-27..33 are cancelled.
 
 **KLayout DRC memory:** flat DRC of a filled chip is very large (4 jobs: ~54 GB, 2026-11-28; the system closed
@@ -70,7 +81,7 @@ docker run --rm -v "$PWD":/work -w /work factory.symbioticeda.com/asic-all:dev b
 bash ./install.sh                     # init submodule, download vendor IP, populate icsprout55/libs.ref
 export PDK_ROOT=$(pwd) PDK=icsprout55
 
-# LibreLane: default 9-track ICsprout55_9TSVT_basic (also 9THVT / 9TLVT) and IO ics55io (the only IO library)
+# LibreLane: default 9-track ICsprout55_9TSVT_basic (also 9THVT / 9TLVT) and IO ics55io (default; --pad IC055L_GPIO3P3V_CDG = vendor v2 IO, black-box signoff)
 librelane --pdk icsprout55 --manual-pdk config.json
 # ... with the generated standard cells (stdcell_gen/)
 librelane --pdk icsprout55 --scl ics55t9 --manual-pdk config.json
@@ -112,9 +123,9 @@ calibre_layers_to_klayout_drc,layermap*}.py` and `hacking/layermap` are `tech/sc
 and `stdcell_fixed/<lib>/filldens` is `IP/STD_cell/<vendor lib dir or generated lib>/filldens` (vendor dirs
 `ICsprout55_SC9T_BASIC_{S,H,L}VT`). The 7-track `ics55_LLSC_H7C*` libraries (`stdcell_fixed`, `librelane/ics55_LLSC_H7C*`) are
 not in the fork at all. The fork's `make openpdk` does there what `install.sh` does here (9-track, generated libraries,
-`ics55io`; no vendor IO) and installs into `ics55/` (`PDK_NAME`) the OpenPDK layout as before: `libs.ref/<lib>` (cell libraries from
-`IP/STD_cell/*` and `IP/IO/ics55io`, filldens files inside gds / lef / cdl / spice, plus `prtech`) and `libs.tech/` (`tech/<tool>` and
-`model/{ngspice,vacask,hspice}`), so `PDK_ROOT=<fork> PDK=ics55`. The demos and `tech/scripts` are not installed (run from the repository).
+`ics55io`, vendor v2 IO `IC055L_GPIO3P3V_CDG` as `libs.ref/IC055L_GPIO3P3V_CDG`) and installs into `ics55/` (`PDK_NAME`) the OpenPDK layout as before: `libs.ref/<lib>` (cell libraries from
+`IP/STD_cell/*`, `IP/IO/ics55io` and the vendor `IP/IO` views, filldens files inside gds / lef / cdl / spice, plus `prtech`) and `libs.tech/` (`tech/<tool>` and
+`model/{ngspice,vacask}`; the vendor `model/hspice` is not installed), so `PDK_ROOT=<fork> PDK=ics55`. The demos and `tech/scripts` are not installed (run from the repository).
 The fork's README keeps upstream's "Contents" tree unchanged and only adds to it; the generated libraries are described as made by a standard cell generator (no `stdcell-gen` name in the fork).
 The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this repository only.
 
@@ -122,7 +133,7 @@ The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this 
 `e288cdc`, old history only on their `backup` / `ics55-v1` branches). The fork's `main` is now those 18 commits + 5 of ours
 (open tool views, models, cell libraries, generators + demos, `make openpdk` / README); the old fork history is
 `legacy/main-2026-12-21` (+ a bundle in `/opt/ext/ics55-backup/`). Upstream owns `IP`, `pv`, `techfile` (`itf/`, `tech/`,
-`preRoute/`, `signoff/`), `model` (incl. `model/hspice`, installed as `libs.tech/hspice`), `sha256/`, `docs`; the fork no longer
+`preRoute/`, `signoff/`), `model` (incl. `model/hspice`, not installed by the fork's `make openpdk`), `sha256/`, `docs`; the fork no longer
 has `hspice/` or `release-*.sha256` at the top. The submodule here is pinned to `e288cdc`; **`install.sh` runs
 `git submodule update --init`, which resets the submodule to the commit in the index: stage a bump (`git add icsprout55-pdk`)
 before installing**. pv decks differ from the old base by whitespace only (decks not regenerated); installed views identical
@@ -420,7 +431,7 @@ before installing**. pv decks differ from the old base by whitespace only (decks
   matching `.SUBCKT ALL`); `check_cells.py` runs the same DRC (+ LVS with `--cdl`) on a few cells in seconds, IO LVS runs per cell. Results are compared against
   `golden/*.json`; known remaining findings are explained in `testing/README.md`.
 - `ics55io` — generated IO library (c4m-flexio port, `hacking/io_gen`; views committed in
-  `iocell_gen/ics55io`, installed by install.sh; the only IO library and the default, the vendor IO is excluded).
+  `iocell_gen/ics55io`, installed by install.sh; the default IO library, the vendor IO is the black-box alternative).
   **Experimental: not silicon proven, not ESD / latch-up qualified, power-on control since 2026-12-07 (patch 0016, forces Hi-Z while VDD is off; residual pulse while IOVDD ramps with VDD off accepted, bring VDD up first; the cells are usable, open points are foundry data, SYMBI-96..98).**
   IO devices `nmod3p3_lp` / `pmod3p3_lp` (v2 OD): deck switches `IO=1825` / `TGOX_25`, set by the
   PDK config.tcl when `PAD_CELL_LIBRARY` is ics55io. Cells `C4MIO_*` 80 x 180 um, separate bond

@@ -146,12 +146,16 @@ The vendor 7-track libraries (ICS55 v1) are deprecated and no longer installed.
 
 ## IO cells
 
-The only IO library of this PDK is `ics55io` (the default, `--pad ics55io`): our own, generated with c4m-flexio
+The default IO library of this PDK is `ics55io` (`--pad ics55io`): our own, generated with c4m-flexio
 (`hacking/io_gen`, `iocell_gen/ics55io`), **experimental**, DRC / LVS checked; see below. The vendor ICS55 v2 IO
-library `IC055L_GPIO3P3V_CDG` (separate bond pads) is **excluded** (decision of 2026-12-06): its GDS has no active
-and no gate poly layers, so it cannot be checked by LVS or by the front-end DRC rules, nor signed off as delivered.
-`install.sh` does not install it and the LibreLane config refuses any other `--pad`. The ICS55 v1 IO
-(`ICsprout_55LLULP1233_IO_251013`) is deprecated and not installed either.
+library `IC055L_GPIO3P3V_CDG` (separate bond pads, `--pad IC055L_GPIO3P3V_CDG`) can be used for place and route, but its
+GDS has no active and no gate poly layers: LVS cannot extract the transistors of the IO cells and the front-end DRC
+rules fire inside them. The LibreLane config therefore treats its cells as **black boxes at signoff**: DRC and antenna
+skip the IO cells (density windows over them are not checked), LVS compares the chip level netlist with the IO cells as
+black boxes (instances, pins and their connections; a wrong pad connection is still an error). **The IO cell
+internals and their interface to the chip level rules are not verified**; the flow logs the black-boxed instances.
+Use `ics55io` for a design that needs a complete check. The ICS55 v1 IO (`ICsprout_55LLULP1233_IO_251013`) is
+deprecated and not installed.
 
 `ics55io` is not silicon proven and **not ESD or latch-up qualified** (the ESD MOS layout rules are not
 evaluated on it). It has a power-on control (outputs Hi-Z while VDD is off); **bring VDD up before IOVDD** to avoid a short pulse while IOVDD ramps. Its
