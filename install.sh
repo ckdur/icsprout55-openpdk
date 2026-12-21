@@ -26,8 +26,8 @@ RELEASE_URL=${RELEASE_URL:-https://github.com/openecos-projects/icsprout55-pdk/r
 # liberty is far bigger than the NLDM one) and installs into the submodule, so it is not used.
 fetch_asset() {
   local name=$1 sum
-  sum=$(awk -v n="$name" '$2 == n {print $1}' $PDK_SRC/release-assets.sha256)
-  [ -n "$sum" ] || { echo "$name is not in $PDK_SRC/release-assets.sha256" >&2; return 1; }
+  sum=$(awk -v n="$name" '$2 == n {print $1}' $PDK_SRC/sha256/release-assets.sha256)
+  [ -n "$sum" ] || { echo "$name is not in $PDK_SRC/sha256/release-assets.sha256" >&2; return 1; }
   mkdir -p "$ASSET_DIR"
   if [ ! -f "$ASSET_DIR/$name" ]; then
     echo "[download] $RELEASE_TAG: $name" >&2

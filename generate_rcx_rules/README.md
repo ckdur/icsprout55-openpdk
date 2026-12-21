@@ -4,7 +4,7 @@ The OpenRCX rules in `icsprout55/libs.tech/librelane/rcx/`, the per corner tech 
 `icsprout55/libs.tech/librelane/N551P6M_ecos{,_max,_min}.lef` and `rcx/layers_rc.tcl` (`LAYERS_RC`,
 `VIAS_R`) are generated here from the StarRC ITF files of the public `icsprout55-pdk` (ICS55 v2, since `70ca233`):
 
-    ../icsprout55-pdk/techfile/ICsprout55_<corner>.itf
+    ../icsprout55-pdk/techfile/itf/ICsprout55_<corner>.itf
 
 (byte identical to the vendor kit's `StarRC/ITF/ICsprout_55LLULP_StarRC_1P6M_5Ic_V1p1_<corner>.itf` except for the
 `TECHNOLOGY` line, which has `_StarRC` removed)
@@ -17,10 +17,10 @@ kit) gives exactly the layer heights that `itf.py` computes.
 
 ## Public source: upstream `techfile/*.tech`
 
-Upstream icsprout55-pdk (ICS55 v2, `techfile/ICsprout55_<corner>.tech`) publishes the same cross-section
+Upstream icsprout55-pdk (ICS55 v2, `techfile/tech/ICsprout55_<corner>.tech`) publishes the same cross-section
 for the five corners, without the poly / diffusion conductors and the contacts, which OpenRCX does not use.
 `itf.py` reads both formats (by the `.tech` suffix), so every command below also works with
-`ITF=../icsprout55-pdk/techfile/ICsprout55` and `<corner>.tech` (the submodule has the files once it is
+`ITF=../icsprout55-pdk/techfile/itf/ICsprout55` and `<corner>.tech` (the submodule has the files once it is
 moved to ICS55 v2). Checked 2026-11-27: metals, vias and the permittivity profile are identical to the ITF in
 all five corners (ILD1b1 is written 0.035 um thinner only because the ITF measures it from the gate oxide
 and so includes ILD1a), and the shipped rules, `layers_rc.tcl` and tech LEF resistances come out the same
@@ -63,7 +63,7 @@ make
 
 ```bash
 export FASTERCAP=/path/to/FasterCap
-ITF=../icsprout55-pdk/techfile/ICsprout55
+ITF=../icsprout55-pdk/techfile/itf/ICsprout55
 LT=../icsprout55/libs.tech/librelane
 # rules (~4 h per corner on 32 cores; FasterCap uses 8 OpenMP threads per run, so -j = cores / 8)
 python3 itf2rcx.py ${ITF}_TYP.itf     $LT/rcx/ics55_typ.rules     --csv solutions/TYP.csv     -j 4
@@ -95,7 +95,7 @@ python3 ../hacking/spacing2lef.py $LT/N551P6M_ecos.lef $LT/N551P6M_ecos_max.lef 
 ```
 
 The shipped files were written with `--from-csv` (rules and `--tcl`); TYP / RCworst / RCbest (rules, Tcl, tech LEFs)
-from the upstream `techfile/ICsprout55_<corner>.tech`, Cworst / Cbest from the vendor `.itf` (the header line names
+from the upstream `techfile/tech/ICsprout55_<corner>.tech`, Cworst / Cbest from the vendor `.itf` (the header line names
 the source; the values differ by at most 1e-5 relative, rounding in the last printed digit). With these sources
 every output reproduces byte-identically (checked 2026-12-12).
 

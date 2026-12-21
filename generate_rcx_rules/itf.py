@@ -95,7 +95,7 @@ _TECH_BLOCK = re.compile(r"^(dielectric|metal|via)\s+(\S+)\s*\{(.*?)^\}", re.M |
 
 
 def read_tech(path):
-    """The corner technology files of upstream icsprout55-pdk (techfile/ICsprout55_<corner>.tech):
+    """The corner technology files of upstream icsprout55-pdk (techfile/tech/ICsprout55_<corner>.tech):
     the same cross-section as the ITF without the front end conductors and contacts. Every block
     names the one below it (``above``); a metal sits on that one and does not raise the stack."""
     text = open(path, encoding="latin-1").read().replace("\r", "")
