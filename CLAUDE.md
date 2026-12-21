@@ -111,6 +111,16 @@ three demos are copied verbatim. The fork's `make openpdk` does there what `inst
 libraries, `ics55io`; no vendor IO) and installs into `ics55/` (`PDK_NAME`), so `PDK_ROOT=<fork> PDK=ics55`.
 The KLayout DRC/LVS regression (`libs.tech/klayout/tech/testing`) stays in this repository only.
 
+**Rebased onto upstream's v2 rewrite (2026-12-21):** the ECOS team force-pushed `openecos-projects/icsprout55-pdk` `main` (18 commits,
+`e288cdc`, old history only on their `backup` / `ics55-v1` branches). The fork's `main` is now those 18 commits + 5 of ours
+(open tool views, models, cell libraries, generators + demos, `make openpdk` / README); the old fork history is
+`legacy/main-2026-12-21` (+ a bundle in `/opt/ext/ics55-backup/`). Upstream owns `IP`, `pv`, `techfile` (`itf/`, `tech/`,
+`preRoute/`, `signoff/`), `model` (incl. `model/hspice`, installed as `libs.tech/hspice`), `sha256/`, `docs`; the fork no longer
+has `hspice/` or `release-*.sha256` at the top. The submodule here is pinned to `e288cdc`; **`install.sh` runs
+`git submodule update --init`, which resets the submodule to the commit in the index: stage a bump (`git add icsprout55-pdk`)
+before installing**. pv decks differ from the old base by whitespace only (decks not regenerated); installed views identical
+(liberty / LEF / GDS / CDL), demo_counter and the 4-testcase regression unchanged.
+
 ## Architecture
 
 - `icsprout55/libs.tech/librelane/config.tcl` — LibreLane PDK config (std cell lib `ics55_LLSC_H7C{R,H,L}`, IO lib
