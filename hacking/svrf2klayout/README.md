@@ -186,7 +186,15 @@ shell; in a LibreLane `*_DEFINES` dict it is one value).
     and are no seed / pin layer of a MOS, diode or BJT (nor joined to one without a cut), plus the
     ATTACH text layers; for ICS55 M1 .. M5, T4M2, the vias, RDL / pad and their texts (the log
     lists them). Front end, wells and markers of the black boxes are not read (the vendor IO
-    cells: ~97 k shapes on the 0.9 mm chip, among them every contact);
+    cells: ~97 k shapes on the 0.9 mm chip, among them every contact). A black box with a pin text
+    on any other conductor is kept whole, sub cells included: the standard cells have their well
+    pins VNW / VPW as texts on the n-well / substrate (388;12 / 387;12), and the net of such a pin
+    (tied to the supply by a tap cell of the row) exists only with the wells and taps as drawn.
+    The front end of such cells is read as without the option. The SOFT devices (well tap
+    connections) inside black boxes are kept when the other devices are removed;
+  * after the reduction the black-box devices of both netlists are turned into instances of an
+    empty circuit `<CELL>` with the same pins (`sv_lvs_bb_to_subcircuits`): the lvsdb lists black
+    boxes as sub circuits, not as devices (ECC counts them that way). Not with `hier=1`;
   * the polygons of these interconnect layers with more than 512 points (`-rd break_points`) are
     broken before the connectivity (`sv_lvs_break`): the rails of the abutted IO cells merge
     into one polygon along the ring, and the net extraction tested every via against it
@@ -234,7 +242,10 @@ intends (abutment, pin access). Tests: `tests/micro/blackbox_cells_test.py [--co
 (DRC: plain and density rules, nested / shared cells, case, lists, top / no match, deep, jobs=2,
 invalid value; unset = byte identical to the deck without the option) and
 `tests/blackbox/vendorio_test.py IO.gds PAD.gds IO_LVS.cdl` (vendor IO test layout from
-`mk_vendorio_test.py`: DRC / antenna / LVS with and without the option, LVS negative tests).
+`mk_vendorio_test.py`: DRC / antenna / LVS with and without the option, LVS negative tests) and
+`tests/blackbox/stdcell_test.py` (LVS of black-boxed 9-track cells with well pins: 12 cases, deep and
+flat; tap cell compared, ignored, outside the black boxes or missing, short, open, swapped pins, wrong
+well, cells in one netlist only).
 
 Results 2026-12-21 (vendor `IC055L_GPIO3P3V_CDG_6M_0901.gds` + `IC055L_PAD_1P6M_5IM_T4M2.gds`;
 test top: PCORNER, PDBSDU + bond pad, PVDD1, PVSS1, PFILL10 abutted, MET2 / MET4 wires to the

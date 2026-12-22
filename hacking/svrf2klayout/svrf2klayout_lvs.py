@@ -356,6 +356,7 @@ if $schematic && $no_compare.to_s != "1"
                      "the layout circuit #{$sv_top_name} is empty (no devices, nothing to compare)"
   end
   align
+  sv_lvs_bb_to_subcircuits([netlist, schematic], $sv_top_name) unless $sv_hier
   # TRACE PROPERTY of the Calibre deck: the traced properties with their tolerance (percent),
   # every other parameter is ignored
   ntr = sv_apply_traces(netlist)
@@ -382,6 +383,7 @@ if $schematic && $no_compare.to_s != "1"
     next unless tcx
     cnt = Hash.new(0)
     tcx.each_device { |d| cnt[d.device_class.name.downcase] += 1 }
+    tcx.each_subcircuit { |x| cnt[x.circuit_ref.name.downcase] += 1 } unless $sv_bb_classes.empty?
     log("SVRF LVS: #{what} #{tcn}: #{tcx.each_net.count} nets, devices " +
         cnt.sort.collect { |k, v| "#{k}=#{v}" }.join(" "))
   end
